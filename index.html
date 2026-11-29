@@ -1,0 +1,1929 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>DukaanSathi - Saral Vyapaar App</title>
+  <link rel="manifest" href='data:application/manifest+json,{"name":"DukaanSathi - Saral Vyapaar","short_name":"DukaanSathi","start_url":".","display":"standalone","background_color":"#f1f5f9","theme_color":"#0f766e","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%230f766e%22/><text y=%22.9em%22 font-size=%2272%22 x=%2212%22>🏪</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --green: #16a34a;
+      --green-dark: #15803d;
+      --green-soft: #dcfce7;
+      --red: #dc2626;
+      --red-dark: #b91c1c;
+      --red-soft: #fee2e2;
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --blue-soft: #dbeafe;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --teal: #0f766e;
+      --border: #e2e8f0;
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: #cbd5e1;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      color: var(--text);
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+      overflow-x: hidden;
+    }
+
+    /* Soundbox Visual Toast */
+    .soundbox-banner {
+      position: fixed;
+      top: -95px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 92%;
+      max-width: 400px;
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 18px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      z-index: 9999;
+      transition: top 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      border-left: 6px solid #22c55e;
+    }
+    .soundbox-banner.show { top: 14px; }
+    .soundbox-wave {
+      font-size: 24px;
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.2); }
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--teal);
+      color: #fff;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .shop-selector {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #fff;
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      max-width: 205px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 5px 8px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.16);
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    .sync-badge.ok { background: #14532d; color: #86efac; }
+    .sync-badge.off { background: #7f1d1d; color: #fecaca; }
+
+    .icon-pill {
+      background: rgba(255, 255, 255, 0.18);
+      border: none;
+      color: #fff;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .icon-pill.store-btn {
+      background: #22c55e;
+      color: #052e16;
+    }
+    .icon-pill:active { transform: scale(0.95); }
+
+    /* Views */
+    .view {
+      display: none;
+      flex: 1;
+      padding: 16px;
+      padding-bottom: 92px;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .view.active { display: flex; }
+
+    /* Home Metrics Card */
+    .metrics-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+      border: 1px solid var(--border);
+    }
+    .metric-box {
+      padding: 10px;
+      border-radius: 14px;
+      background: #f8fafc;
+    }
+    .metric-box.profit {
+      background: var(--green-soft);
+    }
+    .metric-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .metric-box.profit .metric-label { color: var(--green-dark); }
+    .metric-val {
+      font-size: 23px;
+      font-weight: 800;
+      margin-top: 4px;
+      color: var(--text);
+    }
+    .metric-box.profit .metric-val { color: var(--green-dark); }
+
+    /* Big 3 Home Hero Buttons */
+    .hero-btn-main {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+      border: none;
+      border-radius: 22px;
+      padding: 26px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      font-size: 23px;
+      font-weight: 800;
+      box-shadow: 0 10px 25px rgba(22, 163, 74, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+    .hero-btn-main:active { transform: scale(0.97); }
+
+    .hero-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .hero-btn-sub {
+      border: none;
+      border-radius: 20px;
+      padding: 22px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: #fff;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.12s;
+    }
+    .hero-btn-sub:active { transform: scale(0.96); }
+    .hero-btn-sub.red {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      box-shadow: 0 8px 20px rgba(220, 38, 38, 0.28);
+    }
+    .hero-btn-sub.blue {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
+    }
+    .hero-btn-sub .big-emoji { font-size: 34px; }
+    .hero-btn-sub .btn-title { font-size: 18px; font-weight: 800; }
+    .hero-btn-sub .btn-badge {
+      background: rgba(255, 255, 255, 0.22);
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Quick Bottom Dock */
+    .quick-dock {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: auto;
+    }
+    .dock-btn {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 15px 12px;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .dock-btn:active { background: #e2e8f0; }
+
+    /* Subscreen Header */
+    .sub-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .back-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .screen-title {
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    /* Billing Parchi Slip */
+    .parchi-box {
+      background: #fffbeb;
+      border: 2px dashed #f59e0b;
+      border-radius: 16px;
+      padding: 12px;
+      min-height: 145px;
+      max-height: 215px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .parchi-empty {
+      margin: auto;
+      text-align: center;
+      color: #92400e;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .parchi-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fff;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid #fde68a;
+      gap: 8px;
+    }
+    .parchi-name {
+      font-weight: 700;
+      font-size: 15px;
+      flex: 1;
+    }
+    .qty-stepper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .qty-stepper button {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: #fff;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .parchi-price {
+      font-weight: 800;
+      font-size: 15px;
+      min-width: 58px;
+      text-align: right;
+    }
+
+    /* Fast Photo Grid */
+    .section-tag {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .photo-tile {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 4px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.1s;
+    }
+    .photo-tile:active {
+      transform: scale(0.93);
+      border-color: var(--green);
+      background: var(--green-soft);
+    }
+    .photo-tile .emoji { font-size: 28px; }
+    .photo-tile .name {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.15;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .photo-tile .rate {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--green-dark);
+      background: var(--green-soft);
+      padding: 1px 6px;
+      border-radius: 6px;
+    }
+
+    /* Billing Action Tools (Barcode, Voice Mic, Kachcha +₹) */
+    .billing-tools {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr 1fr;
+      gap: 10px;
+    }
+    .tool-btn {
+      border: none;
+      border-radius: 16px;
+      padding: 14px 8px;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .tool-btn.scan { background: #e0e7ff; color: #1e3a8a; }
+    .tool-btn.mic {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(217, 119, 6, 0.35);
+      font-size: 15px;
+    }
+    .tool-btn.calc { background: #fef3c7; color: #92400e; }
+
+    /* Sticky Billing Checkout Bar */
+    .checkout-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 440px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 60;
+    }
+    .checkout-total small { display: block; font-size: 11px; color: #94a3b8; }
+    .checkout-total strong { font-size: 22px; font-weight: 800; }
+    .checkout-btns { display: flex; gap: 8px; }
+    .pay-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .pay-btn.cash { background: #22c55e; color: #052e16; }
+    .pay-btn.udhaar { background: #ef4444; color: #fff; }
+
+    /* Khata & Stock Cards */
+    .list-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .avatar-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+    .card-info { flex: 1; }
+    .card-info h4 { font-size: 16px; font-weight: 800; }
+    .card-info p { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .card-actions { display: flex; gap: 6px; }
+    .mini-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .mini-btn.wa { background: #dcfce7; color: #15803d; }
+    .mini-btn.jama { background: #dbeafe; color: #1d4ed8; }
+
+    /* Traffic Light Tabs */
+    .traffic-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .t-tab {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+    }
+    .t-tab.active.red { border-color: var(--red); background: var(--red-soft); color: var(--red-dark); }
+    .t-tab.active.amber { border-color: var(--amber); background: var(--amber-soft); color: #92400e; }
+    .t-tab.active.green { border-color: var(--green); background: var(--green-soft); color: var(--green-dark); }
+
+    /* Galla Match Note Rows */
+    .note-row {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid var(--border);
+    }
+    .note-badge {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 15px;
+      min-width: 76px;
+      text-align: center;
+      color: #fff;
+    }
+    .note-500 { background: #64748b; }
+    .note-200 { background: #ea580c; }
+    .note-100 { background: #7c3aed; }
+    .note-50  { background: #0284c7; }
+    .note-10  { background: #92400e; }
+    .note-input {
+      width: 78px;
+      height: 40px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .note-sub {
+      font-weight: 800;
+      font-size: 15px;
+      min-width: 76px;
+      text-align: right;
+    }
+
+    .verdict-box {
+      padding: 16px;
+      border-radius: 16px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .verdict-box.match { background: var(--green-soft); color: var(--green-dark); border: 2px solid var(--green); }
+    .verdict-box.diff { background: var(--amber-soft); color: #92400e; border: 2px solid var(--amber); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 200;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      background: #fff;
+      width: 100%;
+      max-width: 440px;
+      border-radius: 24px 24px 0 0;
+      padding: 20px;
+      max-height: 90vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: slideUp 0.22s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-head h3 { font-size: 18px; font-weight: 800; }
+    .close-x {
+      background: #f1f5f9;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Numpad */
+    .calc-display {
+      background: #0f172a;
+      color: #22c55e;
+      font-size: 32px;
+      font-weight: 800;
+      padding: 14px 18px;
+      border-radius: 14px;
+      text-align: right;
+    }
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .num-key {
+      background: #f1f5f9;
+      border: none;
+      border-radius: 14px;
+      padding: 16px;
+      font-size: 22px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .num-key:active { background: #cbd5e1; }
+    .num-key.ok { background: var(--green); color: #fff; }
+    .num-key.clr { background: var(--red-soft); color: var(--red); }
+
+    .full-btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .full-btn.green { background: var(--green); color: #fff; }
+    .full-btn.blue { background: var(--blue); color: #fff; }
+    .full-btn.teal { background: var(--teal); color: #fff; }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sample-chip {
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 8px 12px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .scan-preview {
+      background: #0f172a;
+      color: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .laser-line {
+      height: 3px;
+      background: #22c55e;
+      box-shadow: 0 0 12px #22c55e;
+      width: 100%;
+      position: absolute;
+      left: 0;
+      top: 0;
+      animation: scanLaser 1.6s infinite alternate;
+    }
+    @keyframes scanLaser {
+      from { top: 10%; }
+      to { top: 88%; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- Soundbox Audio + Visual Banner -->
+  <div id="soundboxBanner" class="soundbox-banner">
+    <div class="soundbox-wave">🔊</div>
+    <div>
+      <div style="font-size: 11px; color: #4ade80; font-weight: 800;">DUKAANSATHI SOUNDBOX</div>
+      <div id="soundboxText" style="font-size: 15px; font-weight: 700;">Namaste! Dukaan taiyaar hai.</div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <button class="shop-selector" onclick="openModal('shopModal')">
+      <span id="topShopIcon">🏪</span>
+      <span id="topShopName">Sharma Kirana</span>
+      <span>▼</span>
+    </button>
+    <div class="top-actions">
+      <span id="syncStatusBadge" class="sync-badge" onclick="openModal('shopModal')">☁️ Local</span>
+      <button class="icon-pill" onclick="speakGuide()" title="Bol Kar Samjhayein">🔊</button>
+      <button class="icon-pill store-btn" onclick="openModal('storeModal')">🟢 Store</button>
+    </div>
+  </header>
+
+  <!-- ==================== 1. HOME VIEW ==================== -->
+  <main id="view-home" class="view active">
+    <div class="metrics-card">
+      <div class="metric-box">
+        <div class="metric-label">AAJ KI BIKRI</div>
+        <div id="homeTotalSales" class="metric-val">₹ 0</div>
+      </div>
+      <div class="metric-box profit">
+        <div class="metric-label">
+          <span>ASLI MUNAFA</span>
+          <span style="cursor:pointer; font-size:16px;" onclick="toggleProfitMask()">👁️</span>
+        </div>
+        <div id="homeTotalProfit" class="metric-val">₹ 0</div>
+      </div>
+    </div>
+
+    <button class="hero-btn-main" onclick="switchView('billing')">
+      <span style="font-size: 30px;">➕</span>
+      <span>NAYA BILL BANAYEIN</span>
+    </button>
+
+    <div class="hero-grid-2">
+      <button class="hero-btn-sub red" onclick="switchView('khata')">
+        <span class="big-emoji">📕</span>
+        <span class="btn-title">UDHAAR KHATA</span>
+        <span id="homeUdhaarBadge" class="btn-badge">₹ 0 Baki</span>
+      </button>
+
+      <button class="hero-btn-sub blue" onclick="switchView('stock')">
+        <span class="big-emoji" id="homeStockEmoji">📦</span>
+        <span class="btn-title" id="homeStockTitle">MAAL / STOCK</span>
+        <span id="homeStockBadge" class="btn-badge">0 Khatam</span>
+      </button>
+    </div>
+
+    <div class="quick-dock">
+      <button class="dock-btn" onclick="openKachchaCalc(true)">
+        <span>🧮</span>
+        <span>Kachcha Calc</span>
+      </button>
+      <button class="dock-btn" onclick="switchView('galla')">
+        <span>💰</span>
+        <span>Galla Match</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== 2. BILLING VIEW ==================== -->
+  <section id="view-billing" class="view">
+    <div class="sub-header">
+      <button class="back-btn" onclick="switchView('home')">← Home</button>
+      <div class="screen-title">Naya Bill (Parchi)</div>
+      <button class="back-btn" style="color:var(--red);" onclick="clearCart()">🗑️ Saaf</button>
+    </div>
+
+    <!-- Live Parchi -->
+    <div id="parchiBox" class="parchi-box"></div>
+
+    <!-- Fast Photo Grid -->
+    <div class="section-tag" id="gridTag">1-Tap Photo Grid (Chunein)</div>
+    <div id="photoGrid" class="photo-grid"></div>
+
+    <!-- 3-in-1 Billing Tools -->
+    <div class="billing-tools">
+      <button class="tool-btn scan" onclick="simulateBarcodeScan()">
+        <span style="font-size:22px;">📷</span>
+        <span>Barcode</span>
+      </button>
+      <button class="tool-btn mic" onclick="openModal('voiceModal')">
+        <span style="font-size:24px;">🎤</span>
+        <span>BOL KAR JODEIN</span>
+      </button>
+      <button class="tool-btn calc" onclick="openKachchaCalc(false)">
+        <span style="font-size:22px;">🧮</span>
+        <span>+ ₹ Kachcha</span>
+      </button>
+    </div>
+
+    <!-- Sticky Checkout -->
+    <div class="checkout-bar">
+      <div class="checkout-total">
+        <small>KUL BILL</small>
+        <strong id="cartTotalDisplay">₹ 0</strong>
+      </div>
+      <div class="checkout-btns">
+        <button class="pay-btn cash" onclick="checkoutCash()">🟢 MILA</button>
+        <button class="pay-btn udhaar" onclick="openUdhaarCheckout()">🔴 UDHAAR</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. KHATA VIEW ==================== -->
+  <section id="view-khata" class="view">
+    <div class="sub-header">
+      <button class="back-btn" onclick="switchView('home')">← Home</button>
+      <div class="screen-title">Udhaar Khata</div>
+      <button class="back-btn" style="background:var(--red); color:#fff;" onclick="openModal('addCustomerModal')">+ Grahak</button>
+    </div>
+
+    <div class="metrics-card" style="grid-template-columns: 1fr;">
+      <div class="metric-box" style="background:var(--red-soft); display:flex; justify-content:space-between; align-items:center;">
+        <span class="metric-label" style="color:var(--red-dark);">KUL LENA HAI (MARKET UDHAAR)</span>
+        <span id="khataTotalDue" class="metric-val" style="color:var(--red-dark); font-size:22px;">₹ 0</span>
+      </div>
+    </div>
+
+    <div id="khataList" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </section>
+
+  <!-- ==================== 4. STOCK / SERVICES VIEW ==================== -->
+  <section id="view-stock" class="view">
+    <div class="sub-header">
+      <button class="back-btn" onclick="switchView('home')">← Home</button>
+      <div class="screen-title" id="stockScreenHeading">Maal / Stock</div>
+      <button class="back-btn" style="background:var(--blue); color:#fff;" onclick="openModal('parchaScanModal')">📸 Parcha Scan</button>
+    </div>
+
+    <div id="trafficTabs" class="traffic-tabs">
+      <div id="tab-red" class="t-tab active red" onclick="setStockFilter('red')">🔴 Khatam (0)</div>
+      <div id="tab-amber" class="t-tab" onclick="setStockFilter('amber')">🟡 Kam (0)</div>
+      <div id="tab-green" class="t-tab" onclick="setStockFilter('green')">🟢 Full (0)</div>
+    </div>
+
+    <div id="stockList" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </section>
+
+  <!-- ==================== 5. GALLA MATCH VIEW ==================== -->
+  <section id="view-galla" class="view">
+    <div class="sub-header">
+      <button class="back-btn" onclick="switchView('home')">← Home</button>
+      <div class="screen-title">Raat Ka Galla Match</div>
+      <span style="font-size:13px; font-weight:800; color:var(--muted);">Aaj</span>
+    </div>
+
+    <div class="metrics-card" style="grid-template-columns: 1fr;">
+      <div class="metric-box" style="background:#e0f2fe; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="metric-label" style="color:#0369a1;">GALLA MEIN HONA CHAHIYE</div>
+          <small style="color:#0284c7; font-weight:600;">(Aaj ki Cash Bikri + Vasooli)</small>
+        </div>
+        <div id="gallaExpected" class="metric-val" style="color:#0369a1;">₹ 0</div>
+      </div>
+    </div>
+
+    <div class="section-tag">Note Ginti Daalein (Cash Box)</div>
+    <div class="note-row">
+      <span class="note-badge note-500">₹ 500</span>
+      <span>×</span>
+      <input type="number" min="0" class="note-input" id="note500" placeholder="0" oninput="calcGalla()" />
+      <span class="note-sub" id="sub500">₹ 0</span>
+    </div>
+    <div class="note-row">
+      <span class="note-badge note-200">₹ 200</span>
+      <span>×</span>
+      <input type="number" min="0" class="note-input" id="note200" placeholder="0" oninput="calcGalla()" />
+      <span class="note-sub" id="sub200">₹ 0</span>
+    </div>
+    <div class="note-row">
+      <span class="note-badge note-100">₹ 100</span>
+      <span>×</span>
+      <input type="number" min="0" class="note-input" id="note100" placeholder="0" oninput="calcGalla()" />
+      <span class="note-sub" id="sub100">₹ 0</span>
+    </div>
+    <div class="note-row">
+      <span class="note-badge note-50">₹ 50</span>
+      <span>×</span>
+      <input type="number" min="0" class="note-input" id="note50" placeholder="0" oninput="calcGalla()" />
+      <span class="note-sub" id="sub50">₹ 0</span>
+    </div>
+    <div class="note-row">
+      <span class="note-badge note-10">₹ 10/20</span>
+      <span>₹</span>
+      <input type="number" min="0" class="note-input" id="noteChillar" placeholder="0" oninput="calcGalla()" />
+      <span class="note-sub" id="subChillar">₹ 0</span>
+    </div>
+
+    <div id="gallaVerdict" class="verdict-box match">
+      ✅ GALLA BILKUL MATCH HAI (₹ 0)
+    </div>
+
+    <button class="full-btn green" onclick="sendDailyWhatsAppReport()">
+      <span>📲</span>
+      <span>WHATSAPP PAR MALIK KO REPORT BHEJEIN</span>
+    </button>
+  </section>
+</div>
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- 1. Multi-Business, Cloud Sync & Shop Switcher Modal -->
+<div id="shopModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3>Dukaan & Cloud Backup</h3>
+      <button class="close-x" onclick="closeModal('shopModal')">✕</button>
+    </div>
+
+    <!-- Firebase Cloud Backup & Restore Box -->
+    <div style="background:#f0fdfa; border:1.5px solid #0f766e; padding:12px; border-radius:14px;">
+      <div class="section-tag" style="color:#0f766e; margin-bottom:6px;">☁️ Cloud Backup & Restore (Mobile Number)</div>
+      <div style="display:flex; gap:8px;">
+        <input type="tel" id="ownerPhoneInput" class="form-input" placeholder="10-digit Mobile Number" maxlength="10" />
+        <button class="mini-btn wa" style="white-space:nowrap; padding:0 14px;" onclick="linkAndRestorePhone()">🔄 Sync / Restore</button>
+      </div>
+    </div>
+
+    <div class="section-tag">Apni Dukaan Chunein</div>
+    <div id="shopSwitchList" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+    <hr style="border:none; border-top:1px solid var(--border);" />
+    <div class="section-tag">+ Naya Business Setup Karein (1-Tap)</div>
+    <input type="text" id="newShopName" class="form-input" placeholder="Dukaan ka naam (jaise: Verma Medical)" />
+    <select id="newShopType" class="form-input">
+      <option value="KIRANA">🛒 Kirana / General Store (Kg, Pcs)</option>
+      <option value="MEDICAL">💊 Medical / Pharmacy (Strip + Expiry Alert)</option>
+      <option value="SALON">✂️ Salon / Service Shop (Service Rate Card)</option>
+      <option value="SABZI">🥬 Sabzi / Fruit / Dairy</option>
+    </select>
+    <button class="full-btn teal" onclick="createNewShop()">✅ Dukaan Shuru Karein</button>
+    <button class="full-btn" style="background:#f1f5f9; color:var(--red); font-size:13px;" onclick="resetDemoData()">🔄 Demo Data Reset Karein</button>
+  </div>
+</div>
+
+<!-- 2. Kachcha Calculator (+₹) Modal -->
+<div id="calcModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3 id="calcModalTitle">🧮 Kachcha Parcha (+ ₹)</h3>
+      <button class="close-x" onclick="closeModal('calcModal')">✕</button>
+    </div>
+    <div id="calcDisplay" class="calc-display">₹ 0</div>
+    <div class="numpad">
+      <button class="num-key" onclick="pressCalc('1')">1</button>
+      <button class="num-key" onclick="pressCalc('2')">2</button>
+      <button class="num-key" onclick="pressCalc('3')">3</button>
+      <button class="num-key" onclick="pressCalc('4')">4</button>
+      <button class="num-key" onclick="pressCalc('5')">5</button>
+      <button class="num-key" onclick="pressCalc('6')">6</button>
+      <button class="num-key" onclick="pressCalc('7')">7</button>
+      <button class="num-key" onclick="pressCalc('8')">8</button>
+      <button class="num-key" onclick="pressCalc('9')">9</button>
+      <button class="num-key clr" onclick="clearCalc()">C</button>
+      <button class="num-key" onclick="pressCalc('0')">0</button>
+      <button class="num-key ok" onclick="confirmCalc()">✔ Jodein</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Voice Billing Mic Modal -->
+<div id="voiceModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3>🎤 Bol Kar Bill Banao</h3>
+      <button class="close-x" onclick="closeModal('voiceModal')">✕</button>
+    </div>
+    <div style="background:#fef3c7; padding:16px; border-radius:16px; text-align:center;">
+      <div style="font-size:42px; margin-bottom:6px;">🎙️</div>
+      <div id="voiceStatusText" style="font-weight:800; color:#92400e;">Mic dabakar bolein: "2 chini, 1 tel, 50 ka saman"</div>
+      <button class="full-btn" style="background:#d97706; color:#fff; margin-top:12px;" onclick="startLiveMic()">🔴 Mic Chalu Karein (Bolna Shuru)</button>
+    </div>
+    <div class="section-tag">Ya Turant Test Karne Ke Liye Tap Karein:</div>
+    <div class="chip-row" id="voiceSampleChips"></div>
+  </div>
+</div>
+
+<!-- 4. Udhaar Customer Picker Modal (During Checkout) -->
+<div id="udhaarPickModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3>🔴 Kis Grahak Ke Khate Mein Likhein?</h3>
+      <button class="close-x" onclick="closeModal('udhaarPickModal')">✕</button>
+    </div>
+    <div id="udhaarPickList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    <button class="full-btn blue" onclick="closeModal('udhaarPickModal'); openModal('addCustomerModal')">+ Naya Grahak Jodein</button>
+  </div>
+</div>
+
+<!-- 5. Partial Jama Modal -->
+<div id="jamaModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3 id="jamaCustomerTitle">Paise Jama Karein</h3>
+      <button class="close-x" onclick="closeModal('jamaModal')">✕</button>
+    </div>
+    <input type="number" id="jamaAmountInput" class="form-input" style="font-size:24px; text-align:center;" placeholder="₹ Kitne paise mile?" />
+    <button class="full-btn green" onclick="confirmJamaPayment()">✅ Jama Darj Karein</button>
+  </div>
+</div>
+
+<!-- 6. Add Customer Modal -->
+<div id="addCustomerModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3>+ Naya Grahak Jodein</h3>
+      <button class="close-x" onclick="closeModal('addCustomerModal')">✕</button>
+    </div>
+    <input type="text" id="custNameInput" class="form-input" placeholder="Grahak ka naam (jaise: Ramesh)" />
+    <input type="tel" id="custPhoneInput" class="form-input" placeholder="WhatsApp Mobile Number (10 digit)" />
+    <button class="full-btn green" onclick="saveNewCustomer()">✅ Grahak Save Karein</button>
+  </div>
+</div>
+
+<!-- 7. Wholesaler Parcha Scan AI Modal -->
+<div id="parchaScanModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3>📸 Wholesaler Parcha Scan (AI)</h3>
+      <button class="close-x" onclick="closeModal('parchaScanModal')">✕</button>
+    </div>
+    <div class="scan-preview">
+      <div class="laser-line"></div>
+      <div style="font-size:38px;">🧾</div>
+      <div style="font-weight:800; margin-top:6px;">Thok Bill Ki Photo Khinchein</div>
+      <div style="font-size:12px; color:#94a3b8; margin-top:4px;">AI khud saare items aur naya rate padh kar stock badha dega</div>
+    </div>
+    <input type="file" accept="image/*" capture="environment" class="form-input" onchange="runParchaScanSimulation()" />
+    <button class="full-btn blue" onclick="runParchaScanSimulation()">⚡ Demo Wholesaler Bill Scan Karein</button>
+  </div>
+</div>
+
+<!-- 8. Online WhatsApp Store Modal -->
+<div id="storeModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3>🟢 Aapki Online WhatsApp Dukaan</h3>
+      <button class="close-x" onclick="closeModal('storeModal')">✕</button>
+    </div>
+    <div style="background:var(--green-soft); padding:14px; border-radius:14px;">
+      <div style="font-weight:800; color:var(--green-dark); font-size:15px;" id="storeShareShopName">Sharma Kirana Store</div>
+      <div style="font-size:13px; color:#166534; margin-top:4px;">Grahak bina koi app download kiye aapke items dekh kar WhatsApp par Home Delivery order bhej sakte hain.</div>
+    </div>
+    <button class="full-btn green" onclick="shareStoreOnWhatsApp()">📲 WhatsApp Group / Status Par Link Bhejein</button>
+  </div>
+</div>
+
+<!-- Firebase App & Firestore CDN -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<script>
+  /* ==================== 0. FIREBASE CLOUD SYNC ENGINE ==================== */
+  // YAHAN_APNA_FIREBASE_CONFIG_DAALEIN
+const firebaseConfig = {
+  apiKey: "AIzaSyAstiYKLzuxMRrXlwdpj4jr7ooMrqNmwyY",
+  authDomain: "dukaansathi-trial.firebaseapp.com",
+  projectId: "dukaansathi-trial",
+  storageBucket: "dukaansathi-trial.firebasestorage.app",
+  messagingSenderId: "381595168245",
+  appId: "1:381595168245:web:2430df859224f5d9f704bc"
+};
+
+  let db = null;
+  const isFirebaseConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YAHAN_APNA");
+
+  if (isFirebaseConfigured && typeof firebase !== "undefined") {
+    try {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+    } catch (e) {
+      console.warn("Firebase init skipped:", e.message);
+    }
+  }
+
+  let OWNER_PHONE = localStorage.getItem("dukaanOwnerPhone") || "9876543210";
+  let syncTimer = null;
+
+  function setSyncBadge(status, label) {
+    const badge = document.getElementById("syncStatusBadge");
+    if (!badge) return;
+    badge.className = "sync-badge " + status;
+    badge.innerText = label;
+  }
+
+  /* ==================== 1. MULTI-BUSINESS SEED DATA ==================== */
+  const BUSINESS_TEMPLATES = {
+    KIRANA: {
+      icon: "🛒",
+      stockTitle: "MAAL / STOCK",
+      isService: false,
+      products: [
+        { id: "p1", name: "Chini (1 Kg)", emoji: "🍚", buy: 40, sell: 45, stock: 25, unit: "Kg", barcode: "890101" },
+        { id: "p2", name: "Tel (1 Ltr)", emoji: "🛢️", buy: 118, sell: 130, stock: 3, unit: "Ltr", barcode: "890102" },
+        { id: "p3", name: "Tata Namak", emoji: "🧂", buy: 22, sell: 28, stock: 0, unit: "Pkt", barcode: "890103" },
+        { id: "p4", name: "Parle-G", emoji: "🍪", buy: 8, sell: 10, stock: 40, unit: "Pkt", barcode: "890104" },
+        { id: "p5", name: "Aata (5 Kg)", emoji: "🌾", buy: 195, sell: 220, stock: 4, unit: "Bag", barcode: "890105" },
+        { id: "p6", name: "Doodh", emoji: "🥛", buy: 28, sell: 32, stock: 12, unit: "Pkt", barcode: "890106" },
+        { id: "p7", name: "Sabun", emoji: "🧼", buy: 30, sell: 36, stock: 18, unit: "Pcs", barcode: "890107" },
+        { id: "p8", name: "Chai Patti", emoji: "🍵", buy: 105, sell: 125, stock: 2, unit: "Pkt", barcode: "890108" }
+      ],
+      voiceSamples: ["2 chini aur 1 tel", "3 parle-g aur 2 doodh", "50 ka saman"]
+    },
+    MEDICAL: {
+      icon: "💊",
+      stockTitle: "DAWAI STOCK",
+      isService: false,
+      products: [
+        { id: "m1", name: "Paracetamol", emoji: "💊", buy: 12, sell: 20, stock: 30, unit: "Strip", expiry: "Exp: 02/27", barcode: "890201" },
+        { id: "m2", name: "Cough Syrup", emoji: "🧴", buy: 75, sell: 105, stock: 3, unit: "Btl", expiry: "⚠️ Exp: Next Mo", barcode: "890202" },
+        { id: "m3", name: "Bandage", emoji: "🩹", buy: 15, sell: 25, stock: 0, unit: "Roll", expiry: "Exp: 11/28", barcode: "890203" },
+        { id: "m4", name: "ORS Powder", emoji: "🥤", buy: 16, sell: 22, stock: 24, unit: "Pkt", expiry: "Exp: 08/27", barcode: "890204" },
+        { id: "m5", name: "Pain Balm", emoji: "🫙", buy: 35, sell: 48, stock: 4, unit: "Pcs", expiry: "Exp: 05/27", barcode: "890205" },
+        { id: "m6", name: "Vitamin C", emoji: "🍊", buy: 40, sell: 55, stock: 15, unit: "Strip", expiry: "Exp: 09/27", barcode: "890206" }
+      ],
+      voiceSamples: ["2 paracetamol aur 1 ors", "1 cough syrup", "80 ka dawai"]
+    },
+    SALON: {
+      icon: "✂️",
+      stockTitle: "SERVICE RATE",
+      isService: true,
+      products: [
+        { id: "s1", name: "Haircut", emoji: "💇‍♂️", buy: 10, sell: 100, stock: 99, unit: "Srv", barcode: "890301" },
+        { id: "s2", name: "Beard / Shave", emoji: "🧔", buy: 5, sell: 50, stock: 99, unit: "Srv", barcode: "890302" },
+        { id: "s3", name: "Head Massage", emoji: "💆‍♂️", buy: 15, sell: 120, stock: 99, unit: "Srv", barcode: "890303" },
+        { id: "s4", name: "Face Cleanup", emoji: "✨", buy: 60, sell: 250, stock: 99, unit: "Srv", barcode: "890304" },
+        { id: "s5", name: "Hair Color", emoji: "🎨", buy: 80, sell: 300, stock: 99, unit: "Srv", barcode: "890305" },
+        { id: "s6", name: "D-Tan Pack", emoji: "🧴", buy: 40, sell: 180, stock: 99, unit: "Srv", barcode: "890306" }
+      ],
+      voiceSamples: ["1 haircut aur 1 shave", "1 head massage", "150 ka service"]
+    },
+    SABZI: {
+      icon: "🥬",
+      stockTitle: "SABZI STOCK",
+      isService: false,
+      products: [
+        { id: "v1", name: "Aloo (1 Kg)", emoji: "🥔", buy: 18, sell: 25, stock: 40, unit: "Kg", barcode: "890401" },
+        { id: "v2", name: "Pyaz (1 Kg)", emoji: "🧅", buy: 24, sell: 35, stock: 4, unit: "Kg", barcode: "890402" },
+        { id: "v3", name: "Tamatar (1 Kg)", emoji: "🍅", buy: 20, sell: 30, stock: 0, unit: "Kg", barcode: "890403" },
+        { id: "v4", name: "Kela (1 Doz)", emoji: "🍌", buy: 35, sell: 50, stock: 12, unit: "Doz", barcode: "890404" },
+        { id: "v5", name: "Seb (1 Kg)", emoji: "🍎", buy: 90, sell: 120, stock: 8, unit: "Kg", barcode: "890405" },
+        { id: "v6", name: "Hari Mirch", emoji: "🌶️", buy: 10, sell: 20, stock: 10, unit: "Pao", barcode: "890406" }
+      ],
+      voiceSamples: ["2 aloo aur 1 pyaz", "1 kela aur 1 seb", "40 ka sabzi"]
+    }
+  };
+
+  const DEFAULT_STATE = {
+    activeShopId: "shop_1",
+    hideProfit: false,
+    shops: [
+      {
+        id: "shop_1",
+        name: "Sharma Kirana Store",
+        type: "KIRANA",
+        salesToday: 2450,
+        profitToday: 420,
+        cashToday: 1850,
+        products: JSON.parse(JSON.stringify(BUSINESS_TEMPLATES.KIRANA.products)),
+        customers: [
+          { id: "c1", name: "Ramesh Kumar", phone: "9876543210", emoji: "👨", balance: 650 },
+          { id: "c2", name: "Sunita Devi", phone: "9876543211", emoji: "👩", balance: 320 }
+        ]
+      },
+      {
+        id: "shop_2",
+        name: "Apex Medical Hall",
+        type: "MEDICAL",
+        salesToday: 1680,
+        profitToday: 490,
+        cashToday: 1200,
+        products: JSON.parse(JSON.stringify(BUSINESS_TEMPLATES.MEDICAL.products)),
+        customers: [
+          { id: "c3", name: "Mahesh Verma", phone: "9876543212", emoji: "👴", balance: 450 }
+        ]
+      }
+    ]
+  };
+
+  let appState = JSON.parse(localStorage.getItem("dukaanSathiState")) || DEFAULT_STATE;
+  let cart = [];
+  let stockFilter = "red";
+  let calcStr = "";
+  let calcDirectCheckout = false;
+  let activeJamaCustId = null;
+
+  function saveState() {
+    localStorage.setItem("dukaanSathiState", JSON.stringify(appState));
+
+    if (!db) {
+      setSyncBadge("", "☁️ Local");
+      return;
+    }
+
+    setSyncBadge("", "⏳ Saving...");
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      syncToCloud();
+    }, 1500);
+  }
+
+  async function syncToCloud() {
+    if (!db) return;
+    if (!navigator.onLine) {
+      setSyncBadge("off", "📴 Offline");
+      return;
+    }
+    if (OWNER_PHONE.length < 10) return;
+
+    try {
+      const cleanState = JSON.parse(JSON.stringify(appState));
+      const totalSales = cleanState.shops.reduce((sum, s) => sum + (s.salesToday || 0), 0);
+
+      await db.collection("dukaan_backups").doc(OWNER_PHONE).set({
+        phone: OWNER_PHONE,
+        totalShops: cleanState.shops.length,
+        totalSalesToday: totalSales,
+        state: cleanState,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+
+      setSyncBadge("ok", "☁️ Synced");
+    } catch (err) {
+      console.warn("Firebase sync error:", err.message);
+      setSyncBadge("off", "⚠️ Retry");
+    }
+  }
+
+  async function linkAndRestorePhone() {
+    const inputVal = document.getElementById("ownerPhoneInput").value.replace(/\D/g, "");
+    if (inputVal.length < 10) {
+      speak("Kripya 10 ankon ka sahi mobile number daalein.");
+      return;
+    }
+
+    OWNER_PHONE = inputVal;
+    localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
+
+    if (!db) {
+      closeModal("shopModal");
+      speak("Mobile number local phone mein save ho gaya hai.");
+      return;
+    }
+
+    setSyncBadge("", "⏳ Checking...");
+    try {
+      const docSnap = await db.collection("dukaan_backups").doc(OWNER_PHONE).get();
+
+      if (docSnap.exists && docSnap.data().state) {
+        appState = docSnap.data().state;
+        localStorage.setItem("dukaanSathiState", JSON.stringify(appState));
+        setSyncBadge("ok", "☁️ Synced");
+        closeModal("shopModal");
+        renderAll();
+        speak("Purani dukaan ka saara hisaab cloud se wapas aa gaya hai.");
+      } else {
+        await syncToCloud();
+        closeModal("shopModal");
+        speak("Naya number jud gaya hai aur dukaan ka backup cloud par save ho gaya hai.");
+      }
+    } catch (err) {
+      setSyncBadge("off", "📴 Offline");
+      speak("Internet connection ya Firebase rules check karein.");
+    }
+  }
+
+  window.addEventListener("online", syncToCloud);
+  window.addEventListener("offline", () => setSyncBadge("off", "📴 Offline"));
+
+  function getActiveShop() {
+    return appState.shops.find(s => s.id === appState.activeShopId) || appState.shops[0];
+  }
+
+  /* ==================== 2. PAYTM SOUNDBOX VOICE ENGINE ==================== */
+  let bannerTimer = null;
+  function speak(text) {
+    const banner = document.getElementById("soundboxBanner");
+    document.getElementById("soundboxText").innerText = text;
+    banner.classList.add("show");
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => banner.classList.remove("show"), 3200);
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "hi-IN";
+      utter.rate = 1.02;
+      window.speechSynthesis.speak(utter);
+    }
+  }
+
+  function speakGuide() {
+    speak("Naya bill banane ke liye hara button dabayein. Udhaar ke liye laal, aur maal dekhne ke liye neela button dabayein.");
+  }
+
+  /* ==================== 3. NAVIGATION & UI RENDERING ==================== */
+  function switchView(viewName) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.getElementById("view-" + viewName).classList.add("active");
+    renderAll();
+  }
+
+  function openModal(id) {
+    document.getElementById(id).classList.add("open");
+    if (id === "shopModal") renderShopModal();
+    if (id === "voiceModal") renderVoiceSamples();
+    if (id === "storeModal") {
+      document.getElementById("storeShareShopName").innerText = getActiveShop().name;
+    }
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+
+  function toggleProfitMask() {
+    appState.hideProfit = !appState.hideProfit;
+    saveState();
+    renderHome();
+  }
+
+  function renderAll() {
+    const shop = getActiveShop();
+    const tpl = BUSINESS_TEMPLATES[shop.type] || BUSINESS_TEMPLATES.KIRANA;
+
+    document.getElementById("topShopIcon").innerText = tpl.icon;
+    document.getElementById("topShopName").innerText = shop.name;
+
+    renderHome();
+    renderBilling();
+    renderKhata();
+    renderStock();
+    renderGalla();
+  }
+
+  function renderHome() {
+    const shop = getActiveShop();
+    const tpl = BUSINESS_TEMPLATES[shop.type] || BUSINESS_TEMPLATES.KIRANA;
+
+    document.getElementById("homeTotalSales").innerText = "₹ " + shop.salesToday.toLocaleString("en-IN");
+    document.getElementById("homeTotalProfit").innerText = appState.hideProfit
+      ? "₹ ****"
+      : "₹ " + shop.profitToday.toLocaleString("en-IN");
+
+    const totalUdhaar = shop.customers.reduce((sum, c) => sum + c.balance, 0);
+    document.getElementById("homeUdhaarBadge").innerText = "₹ " + totalUdhaar + " Baki";
+
+    document.getElementById("homeStockEmoji").innerText = tpl.isService ? "✂️" : "📦";
+    document.getElementById("homeStockTitle").innerText = tpl.stockTitle;
+
+    if (tpl.isService) {
+      document.getElementById("homeStockBadge").innerText = shop.products.length + " Services";
+    } else {
+      const outCount = shop.products.filter(p => p.stock === 0).length;
+      document.getElementById("homeStockBadge").innerText = outCount + " Khatam";
+    }
+  }
+
+  /* ==================== 4. BILLING & PHOTO GRID ==================== */
+  function renderBilling() {
+    const shop = getActiveShop();
+    const parchi = document.getElementById("parchiBox");
+
+    if (cart.length === 0) {
+      parchi.innerHTML = `<div class="parchi-empty">🧾 Parchi khali hai.<br/>Neeche photo par tap karein ya Mic se bol kar jodein.</div>`;
+    } else {
+      parchi.innerHTML = cart.map((item, idx) => `
+        <div class="parchi-row">
+          <div class="parchi-name">${item.emoji} ${item.name}</div>
+          <div class="qty-stepper">
+            <button onclick="changeCartQty(${idx}, -1)">-</button>
+            <span style="font-weight:800; padding:0 4px;">${item.qty}</span>
+            <button onclick="changeCartQty(${idx}, 1)">+</button>
+          </div>
+          <div class="parchi-price">₹${item.sell * item.qty}</div>
+        </div>
+      `).join("");
+    }
+
+    const total = cart.reduce((s, i) => s + i.sell * i.qty, 0);
+    document.getElementById("cartTotalDisplay").innerText = "₹ " + total;
+
+    const grid = document.getElementById("photoGrid");
+    grid.innerHTML = shop.products.map(p => `
+      <div class="photo-tile" onclick="addProductToCart('${p.id}')">
+        <div class="emoji">${p.emoji}</div>
+        <div class="name">${p.name}</div>
+        <div class="rate">₹${p.sell}</div>
+      </div>
+    `).join("");
+  }
+
+  function addProductToCart(prodId, qtyToAdd = 1) {
+    const shop = getActiveShop();
+    const prod = shop.products.find(p => p.id === prodId);
+    if (!prod) return;
+
+    const existing = cart.find(c => c.id === prod.id);
+    if (existing) {
+      existing.qty += qtyToAdd;
+    } else {
+      cart.push({
+        id: prod.id,
+        name: prod.name,
+        emoji: prod.emoji,
+        buy: prod.buy,
+        sell: prod.sell,
+        qty: qtyToAdd
+      });
+    }
+    renderBilling();
+  }
+
+  function changeCartQty(idx, delta) {
+    cart[idx].qty += delta;
+    if (cart[idx].qty <= 0) cart.splice(idx, 1);
+    renderBilling();
+  }
+
+  function clearCart() {
+    cart = [];
+    renderBilling();
+  }
+
+  function simulateBarcodeScan() {
+    const shop = getActiveShop();
+    const randomProd = shop.products[Math.floor(Math.random() * shop.products.length)];
+    addProductToCart(randomProd.id, 1);
+    speak(randomProd.name + " scan ho gaya, " + randomProd.sell + " rupaye.");
+  }
+
+  /* ==================== 5. KACHCHA CALCULATOR (+₹) ==================== */
+  function openKachchaCalc(isDirect) {
+    calcDirectCheckout = isDirect;
+    calcStr = "";
+    document.getElementById("calcDisplay").innerText = "₹ 0";
+    document.getElementById("calcModalTitle").innerText = isDirect
+      ? "🧮 Direct Kachcha Bill (Bina Item)"
+      : "🧮 Parchi Mein + ₹ Jodein";
+    openModal("calcModal");
+  }
+
+  function pressCalc(digit) {
+    if (calcStr.length >= 6) return;
+    calcStr += digit;
+    document.getElementById("calcDisplay").innerText = "₹ " + Number(calcStr);
+  }
+
+  function clearCalc() {
+    calcStr = "";
+    document.getElementById("calcDisplay").innerText = "₹ 0";
+  }
+
+  function confirmCalc() {
+    const amt = Number(calcStr);
+    if (!amt || amt <= 0) return;
+    closeModal("calcModal");
+
+    if (calcDirectCheckout) {
+      const shop = getActiveShop();
+      shop.salesToday += amt;
+      shop.cashToday += amt;
+      shop.profitToday += Math.round(amt * 0.18);
+      saveState();
+      renderAll();
+      speak(amt + " rupaye ka kachcha bill jama ho gaya.");
+    } else {
+      cart.push({
+        id: "kachcha_" + Date.now(),
+        name: "Kachcha Saman",
+        emoji: "🧾",
+        buy: Math.round(amt * 0.82),
+        sell: amt,
+        qty: 1
+      });
+      renderBilling();
+      speak(amt + " rupaye parchi mein jud gaye.");
+    }
+  }
+
+  /* ==================== 6. BOL KAR BILLING (VOICE AI PARSER) ==================== */
+  function renderVoiceSamples() {
+    const shop = getActiveShop();
+    const tpl = BUSINESS_TEMPLATES[shop.type] || BUSINESS_TEMPLATES.KIRANA;
+    document.getElementById("voiceSampleChips").innerHTML = tpl.voiceSamples
+      .map(s => `<button class="sample-chip" onclick="processVoiceText('${s}')">"${s}"</button>`)
+      .join("");
+  }
+
+  function startLiveMic() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      document.getElementById("voiceStatusText").innerText = "Is browser mein live mic nahi hai. Neeche sample chip dabayein!";
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = "hi-IN";
+    document.getElementById("voiceStatusText").innerText = "🎙️ Sun raha hoon... Boliye!";
+    rec.onresult = (e) => {
+      const spoken = e.results[0][0].transcript;
+      processVoiceText(spoken);
+    };
+    rec.onerror = () => {
+      document.getElementById("voiceStatusText").innerText = "Awaaz saaf nahi aayi. Neeche chip tap karke test karein.";
+    };
+    rec.start();
+  }
+
+  function processVoiceText(text) {
+    const lower = text.toLowerCase();
+    const shop = getActiveShop();
+    let matchedAny = false;
+
+    shop.products.forEach(p => {
+      const keyword = p.name.split(" ")[0].toLowerCase();
+      if (lower.includes(keyword)) {
+        const numMatch = lower.match(new RegExp("(\\d+)\\s*(kilo|kg|pkt|packet|strip|bottle)?\\s*" + keyword));
+        const qty = numMatch ? parseInt(numMatch[1], 10) : 1;
+        addProductToCart(p.id, qty);
+        matchedAny = true;
+      }
+    });
+
+    const amtMatch = lower.match(/(\d+)\s*(ka|rupaye|rs)/);
+    if (!matchedAny && amtMatch) {
+      const amt = parseInt(amtMatch[1], 10);
+      cart.push({
+        id: "voice_" + Date.now(),
+        name: "Bol Kar Item",
+        emoji: "🎤",
+        buy: Math.round(amt * 0.82),
+        sell: amt,
+        qty: 1
+      });
+      renderBilling();
+      matchedAny = true;
+    }
+
+    if (!matchedAny) {
+      addProductToCart(shop.products[0].id, 1);
+    }
+
+    closeModal("voiceModal");
+    speak("Aapki awaaz se item bill mein jud gaya.");
+  }
+
+  /* ==================== 7. CHECKOUT (CASH & UDHAAR) ==================== */
+  function finalizeSale(paymentMode, customerId = null) {
+    if (cart.length === 0) {
+      speak("Pehle parchi mein koi item jodein.");
+      return;
+    }
+    const shop = getActiveShop();
+    const tpl = BUSINESS_TEMPLATES[shop.type] || BUSINESS_TEMPLATES.KIRANA;
+
+    const total = cart.reduce((s, i) => s + i.sell * i.qty, 0);
+    const profit = cart.reduce((s, i) => s + (i.sell - i.buy) * i.qty, 0);
+
+    if (!tpl.isService) {
+      cart.forEach(cItem => {
+        const prod = shop.products.find(p => p.id === cItem.id);
+        if (prod) prod.stock = Math.max(0, prod.stock - cItem.qty);
+      });
+    }
+
+    shop.salesToday += total;
+    shop.profitToday += profit;
+
+    if (paymentMode === "CASH") {
+      shop.cashToday += total;
+      speak(total + " rupaye ka bill ban gaya.");
+    } else if (paymentMode === "UDHAAR" && customerId) {
+      const cust = shop.customers.find(c => c.id === customerId);
+      if (cust) {
+        cust.balance += total;
+        speak(cust.name + " ke khate mein " + total + " rupaye udhaar likh diye gaye.");
+      }
+    }
+
+    cart = [];
+    saveState();
+    switchView("home");
+  }
+
+  function checkoutCash() {
+    finalizeSale("CASH");
+  }
+
+  function openUdhaarCheckout() {
+    if (cart.length === 0) {
+      speak("Pehle parchi mein koi item jodein.");
+      return;
+    }
+    const shop = getActiveShop();
+    document.getElementById("udhaarPickList").innerHTML = shop.customers.map(c => `
+      <div class="list-card" style="cursor:pointer;" onclick="closeModal('udhaarPickModal'); finalizeSale('UDHAAR', '${c.id}')">
+        <div class="avatar-circle">${c.emoji}</div>
+        <div class="card-info">
+          <h4>${c.name}</h4>
+          <p style="color:var(--red);">Purana Baki: ₹${c.balance}</p>
+        </div>
+        <span style="font-weight:800; color:var(--red);">Chunein →</span>
+      </div>
+    `).join("");
+    openModal("udhaarPickModal");
+  }
+
+  /* ==================== 8. KHATA & WHATSAPP REMINDER ==================== */
+  function renderKhata() {
+    const shop = getActiveShop();
+    const totalDue = shop.customers.reduce((s, c) => s + c.balance, 0);
+    document.getElementById("khataTotalDue").innerText = "₹ " + totalDue;
+
+    document.getElementById("khataList").innerHTML = shop.customers.map(c => `
+      <div class="list-card">
+        <div class="avatar-circle">${c.emoji}</div>
+        <div class="card-info">
+          <h4>${c.name}</h4>
+          <p style="color:${c.balance > 0 ? 'var(--red)' : 'var(--green)'};">
+            ${c.balance > 0 ? 'Baki: ₹ ' + c.balance : '✅ Hisaab Clear'}
+          </p>
+        </div>
+        <div class="card-actions">
+          <button class="mini-btn wa" onclick="sendWhatsAppReminder('${c.id}')">💬 WhatsApp</button>
+          <button class="mini-btn jama" onclick="openJamaModal('${c.id}')">₹ Jama</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function openJamaModal(custId) {
+    activeJamaCustId = custId;
+    const cust = getActiveShop().customers.find(c => c.id === custId);
+    document.getElementById("jamaCustomerTitle").innerText = cust.name + " (Baki: ₹" + cust.balance + ")";
+    document.getElementById("jamaAmountInput").value = "";
+    openModal("jamaModal");
+  }
+
+  function confirmJamaPayment() {
+    const amt = Number(document.getElementById("jamaAmountInput").value);
+    if (!amt || amt <= 0) return;
+    const shop = getActiveShop();
+    const cust = shop.customers.find(c => c.id === activeJamaCustId);
+    if (cust) {
+      cust.balance = Math.max(0, cust.balance - amt);
+      shop.cashToday += amt;
+      saveState();
+      closeModal("jamaModal");
+      renderAll();
+      speak(cust.name + " ke " + amt + " rupaye jama ho gaye.");
+    }
+  }
+
+  function saveNewCustomer() {
+    const name = document.getElementById("custNameInput").value.trim();
+    const phone = document.getElementById("custPhoneInput").value.trim() || "9999999999";
+    if (!name) return;
+    getActiveShop().customers.push({
+      id: "c_" + Date.now(),
+      name,
+      phone,
+      emoji: "🧑",
+      balance: 0
+    });
+    saveState();
+    closeModal("addCustomerModal");
+    renderAll();
+    speak(name + " khata mein jud gaye.");
+  }
+
+  function sendWhatsAppReminder(custId) {
+    const shop = getActiveShop();
+    const cust = shop.customers.find(c => c.id === custId);
+    const msg = `Namaste ${cust.name} ji, ${shop.name} par aapka ₹${cust.balance} ka hisaab baki hai. Kripya suvidha anusar jama kar dein. Dhanyavaad!`;
+    window.open(`https://wa.me/91${cust.phone}?text=${encodeURIComponent(msg)}`, "_blank");
+  }
+
+  /* ==================== 9. TRAFFIC-LIGHT STOCK & PARCHA SCAN ==================== */
+  function setStockFilter(color) {
+    stockFilter = color;
+    renderStock();
+  }
+
+  function renderStock() {
+    const shop = getActiveShop();
+    const tpl = BUSINESS_TEMPLATES[shop.type] || BUSINESS_TEMPLATES.KIRANA;
+
+    document.getElementById("stockScreenHeading").innerText = tpl.stockTitle;
+    document.getElementById("trafficTabs").style.display = tpl.isService ? "none" : "grid";
+
+    const redItems = shop.products.filter(p => p.stock === 0);
+    const amberItems = shop.products.filter(p => p.stock > 0 && p.stock <= 5);
+    const greenItems = shop.products.filter(p => p.stock > 5);
+
+    document.getElementById("tab-red").className = "t-tab" + (stockFilter === "red" ? " active red" : "");
+    document.getElementById("tab-amber").className = "t-tab" + (stockFilter === "amber" ? " active amber" : "");
+    document.getElementById("tab-green").className = "t-tab" + (stockFilter === "green" ? " active green" : "");
+
+    document.getElementById("tab-red").innerText = `🔴 Khatam (${redItems.length})`;
+    document.getElementById("tab-amber").innerText = `🟡 Kam (${amberItems.length})`;
+    document.getElementById("tab-green").innerText = `🟢 Full (${greenItems.length})`;
+
+    let list = shop.products;
+    if (!tpl.isService) {
+      list = stockFilter === "red" ? redItems : stockFilter === "amber" ? amberItems : greenItems;
+    }
+
+    const container = document.getElementById("stockList");
+    if (list.length === 0) {
+      container.innerHTML = `<div class="parchi-empty" style="padding:30px;">Is category mein koi item nahi hai.</div>`;
+      return;
+    }
+
+    container.innerHTML = list.map(p => `
+      <div class="list-card">
+        <div class="avatar-circle" style="border-radius:14px;">${p.emoji}</div>
+        <div class="card-info">
+          <h4>${p.name}</h4>
+          <p style="color:${tpl.isService ? 'var(--blue)' : p.stock === 0 ? 'var(--red)' : p.stock <= 5 ? 'var(--amber)' : 'var(--green)'};">
+            ${tpl.isService ? 'Rate: ₹' + p.sell : p.stock + ' ' + p.unit + ' bacha hai'}
+            ${p.expiry ? ' • ' + p.expiry : ''}
+          </p>
+        </div>
+        ${tpl.isService ? `<strong style="font-size:17px;">₹${p.sell}</strong>` : `
+          <div class="qty-stepper">
+            <button onclick="adjustStock('${p.id}', -1)">-</button>
+            <span style="font-weight:800; padding:0 6px;">${p.stock}</span>
+            <button onclick="adjustStock('${p.id}', 1)">+</button>
+          </div>
+        `}
+      </div>
+    `).join("");
+  }
+
+  function adjustStock(prodId, delta) {
+    const prod = getActiveShop().products.find(p => p.id === prodId);
+    if (!prod) return;
+    prod.stock = Math.max(0, prod.stock + delta);
+    saveState();
+    renderAll();
+  }
+
+  function runParchaScanSimulation() {
+    const shop = getActiveShop();
+    shop.products.forEach((p, i) => {
+      if (i < 3) p.stock += 12;
+    });
+    saveState();
+    closeModal("parchaScanModal");
+    stockFilter = "green";
+    renderAll();
+    speak("Wholesaler parcha scan ho gaya. 3 items ka stock badha diya gaya hai.");
+  }
+
+  /* ==================== 10. RAAT KA GALLA MATCH & WHATSAPP REPORT ==================== */
+  function renderGalla() {
+    const shop = getActiveShop();
+    document.getElementById("gallaExpected").innerText = "₹ " + shop.cashToday;
+    calcGalla();
+  }
+
+  function calcGalla() {
+    const shop = getActiveShop();
+    const n500 = Number(document.getElementById("note500").value || 0) * 500;
+    const n200 = Number(document.getElementById("note200").value || 0) * 200;
+    const n100 = Number(document.getElementById("note100").value || 0) * 100;
+    const n50 = Number(document.getElementById("note50").value || 0) * 50;
+    const chillar = Number(document.getElementById("noteChillar").value || 0);
+
+    document.getElementById("sub500").innerText = "₹ " + n500;
+    document.getElementById("sub200").innerText = "₹ " + n200;
+    document.getElementById("sub100").innerText = "₹ " + n100;
+    document.getElementById("sub50").innerText = "₹ " + n50;
+    document.getElementById("subChillar").innerText = "₹ " + chillar;
+
+    const counted = n500 + n200 + n100 + n50 + chillar;
+    const diff = counted - shop.cashToday;
+    const box = document.getElementById("gallaVerdict");
+
+    if (diff === 0) {
+      box.className = "verdict-box match";
+      box.innerText = `✅ GALLA BILKUL MATCH HAI (₹ ${counted})`;
+    } else if (diff < 0) {
+      box.className = "verdict-box diff";
+      box.innerText = `⚠️ GALLA MEIN ₹ ${Math.abs(diff)} KAM HAIN (Ginti: ₹${counted})`;
+    } else {
+      box.className = "verdict-box diff";
+      box.innerText = `ℹ️ GALLA MEIN ₹ ${diff} ZYADA HAIN (Ginti: ₹${counted})`;
+    }
+  }
+
+  function sendDailyWhatsAppReport() {
+    const shop = getActiveShop();
+    const lowItems = shop.products.filter(p => p.stock <= 5).map(p => p.name).join(", ") || "Sab Full Hai";
+    const totalUdhaar = shop.customers.reduce((s, c) => s + c.balance, 0);
+
+    const report = `📊 *${shop.name} - Aaj Ki Report*\n\n` +
+      `💰 Kul Bikri: ₹${shop.salesToday}\n` +
+      `📈 Asli Munafa: ₹${shop.profitToday}\n` +
+      `📕 Kul Market Udhaar: ₹${totalUdhaar}\n` +
+      `🔴 Kal Mangwana Hai: ${lowItems}`;
+
+    window.open(`https://wa.me/?text=${encodeURIComponent(report)}`, "_blank");
+  }
+
+  /* ==================== 11. MULTI-SHOP & STORE SHARE ==================== */
+  function renderShopModal() {
+    const phoneField = document.getElementById("ownerPhoneInput");
+    if (phoneField) phoneField.value = OWNER_PHONE;
+
+    document.getElementById("shopSwitchList").innerHTML = appState.shops.map(s => {
+      const tpl = BUSINESS_TEMPLATES[s.type] || BUSINESS_TEMPLATES.KIRANA;
+      const isActive = s.id === appState.activeShopId;
+      return `
+        <div class="list-card" style="cursor:pointer; border-color:${isActive ? 'var(--teal)' : 'var(--border)'}; background:${isActive ? '#f0fdfa' : '#fff'};"
+             onclick="selectShop('${s.id}')">
+          <div class="avatar-circle">${tpl.icon}</div>
+          <div class="card-info">
+            <h4>${s.name}</h4>
+            <p style="color:var(--muted);">${s.type}</p>
+          </div>
+          ${isActive ? '<span style="color:var(--teal); font-weight:800;">✔ Active</span>' : ''}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function selectShop(shopId) {
+    appState.activeShopId = shopId;
+    cart = [];
+    saveState();
+    closeModal("shopModal");
+    renderAll();
+    speak(getActiveShop().name + " khul gaya hai.");
+  }
+
+  function createNewShop() {
+    const name = document.getElementById("newShopName").value.trim();
+    const type = document.getElementById("newShopType").value;
+    if (!name) return;
+
+    const tpl = BUSINESS_TEMPLATES[type] || BUSINESS_TEMPLATES.KIRANA;
+    const newId = "shop_" + Date.now();
+    appState.shops.push({
+      id: newId,
+      name,
+      type,
+      salesToday: 0,
+      profitToday: 0,
+      cashToday: 0,
+      products: JSON.parse(JSON.stringify(tpl.products)),
+      customers: [{ id: "c_" + Date.now(), name: "Naya Grahak", phone: "9876543210", emoji: "🧑", balance: 0 }]
+    });
+    appState.activeShopId = newId;
+    cart = [];
+    saveState();
+    closeModal("shopModal");
+    renderAll();
+    speak(name + " taiyaar hai. Naya bill banayein.");
+  }
+
+  function shareStoreOnWhatsApp() {
+    const shop = getActiveShop();
+    const itemsList = shop.products.slice(0, 6).map(p => `• ${p.name} - ₹${p.sell}`).join("\n");
+    const msg = `🛒 *${shop.name} - Online Order*\n\nAap ghar baithe WhatsApp par order bhej sakte hain:\n${itemsList}\n\nApni list reply mein bhejein (Home Delivery / Self Pickup)!`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  }
+
+  function resetDemoData() {
+    localStorage.removeItem("dukaanSathiState");
+    appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    cart = [];
+    saveState();
+    closeModal("shopModal");
+    renderAll();
+    speak("Demo data reset ho gaya hai.");
+  }
+
+  // Initialize App & Initial Cloud Sync Check
+  renderAll();
+  if (db) {
+    setSyncBadge("ok", "☁️ Cloud");
+    syncToCloud();
+  }
+</script>
+</body>
+</html>
