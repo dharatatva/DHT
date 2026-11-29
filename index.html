@@ -61,7 +61,7 @@
     /* Soundbox Visual Toast */
     .soundbox-banner {
       position: fixed;
-      top: -95px;
+      top: -100px;
       left: 50%;
       transform: translateX(-50%);
       width: 92%;
@@ -134,6 +134,7 @@
       background: rgba(255, 255, 255, 0.16);
       color: #e2e8f0;
       white-space: nowrap;
+      cursor: pointer;
     }
     .sync-badge.ok { background: #14532d; color: #86efac; }
     .sync-badge.off { background: #7f1d1d; color: #fecaca; }
@@ -292,23 +293,25 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
     .back-btn {
       background: var(--card);
       border: 1px solid var(--border);
-      padding: 10px 14px;
+      padding: 9px 12px;
       border-radius: 12px;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 800;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      white-space: nowrap;
     }
     .screen-title {
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 800;
+      text-align: center;
     }
 
     /* Billing Parchi Slip */
@@ -317,8 +320,8 @@
       border: 2px dashed #f59e0b;
       border-radius: 16px;
       padding: 12px;
-      min-height: 145px;
-      max-height: 215px;
+      min-height: 140px;
+      max-height: 210px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -343,8 +346,11 @@
     }
     .parchi-name {
       font-weight: 700;
-      font-size: 15px;
+      font-size: 14px;
       flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     .qty-stepper {
       display: flex;
@@ -367,7 +373,7 @@
     .parchi-price {
       font-weight: 800;
       font-size: 15px;
-      min-width: 58px;
+      min-width: 56px;
       text-align: right;
     }
 
@@ -388,7 +394,7 @@
       background: var(--card);
       border: 1.5px solid var(--border);
       border-radius: 14px;
-      padding: 10px 4px;
+      padding: 8px 4px;
       text-align: center;
       cursor: pointer;
       display: flex;
@@ -402,9 +408,16 @@
       border-color: var(--green);
       background: var(--green-soft);
     }
-    .photo-tile .emoji { font-size: 28px; }
+    .photo-tile .emoji { font-size: 28px; height: 36px; display: flex; align-items: center; justify-content: center; }
+    .photo-tile img.prod-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
     .photo-tile .name {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
       line-height: 1.15;
       max-width: 100%;
@@ -487,7 +500,7 @@
     .list-card {
       background: var(--card);
       border-radius: 16px;
-      padding: 14px;
+      padding: 12px 14px;
       border: 1px solid var(--border);
       display: flex;
       align-items: center;
@@ -504,9 +517,15 @@
       justify-content: center;
       font-size: 24px;
       flex-shrink: 0;
+      overflow: hidden;
     }
-    .card-info { flex: 1; }
-    .card-info h4 { font-size: 16px; font-weight: 800; }
+    .avatar-circle img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .card-info { flex: 1; cursor: pointer; }
+    .card-info h4 { font-size: 15.5px; font-weight: 800; }
     .card-info p { font-size: 13px; font-weight: 700; margin-top: 2px; }
     .card-actions { display: flex; gap: 6px; }
     .mini-btn {
@@ -607,11 +626,11 @@
       max-width: 440px;
       border-radius: 24px 24px 0 0;
       padding: 20px;
-      max-height: 90vh;
+      max-height: 92vh;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       animation: slideUp 0.22s ease-out;
     }
     @keyframes slideUp {
@@ -665,10 +684,10 @@
 
     .full-btn {
       width: 100%;
-      padding: 15px;
+      padding: 14px;
       border: none;
       border-radius: 14px;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       cursor: pointer;
       display: flex;
@@ -685,8 +704,27 @@
       padding: 12px 14px;
       border: 2px solid var(--border);
       border-radius: 12px;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 600;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .camera-box {
+      border: 2px dashed var(--blue);
+      background: var(--blue-soft);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
     }
 
     .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -701,28 +739,12 @@
       cursor: pointer;
     }
 
-    .scan-preview {
-      background: #0f172a;
-      color: #fff;
-      border-radius: 16px;
-      padding: 20px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-    .laser-line {
-      height: 3px;
-      background: #22c55e;
-      box-shadow: 0 0 12px #22c55e;
+    #barcodeReaderBox {
       width: 100%;
-      position: absolute;
-      left: 0;
-      top: 0;
-      animation: scanLaser 1.6s infinite alternate;
-    }
-    @keyframes scanLaser {
-      from { top: 10%; }
-      to { top: 88%; }
+      border-radius: 16px;
+      overflow: hidden;
+      background: #0f172a;
+      min-height: 220px;
     }
   </style>
 </head>
@@ -811,12 +833,15 @@
     <div id="parchiBox" class="parchi-box"></div>
 
     <!-- Fast Photo Grid -->
-    <div class="section-tag" id="gridTag">1-Tap Photo Grid (Chunein)</div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="section-tag" id="gridTag">1-Tap Photo Grid (Chunein)</div>
+      <button style="background:none; border:none; color:var(--blue); font-weight:800; font-size:12px; cursor:pointer;" onclick="openProductModal(null)">+ Naya Item</button>
+    </div>
     <div id="photoGrid" class="photo-grid"></div>
 
     <!-- 3-in-1 Billing Tools -->
     <div class="billing-tools">
-      <button class="tool-btn scan" onclick="simulateBarcodeScan()">
+      <button class="tool-btn scan" onclick="openBarcodeScanner('BILL')">
         <span style="font-size:22px;">📷</span>
         <span>Barcode</span>
       </button>
@@ -848,7 +873,7 @@
     <div class="sub-header">
       <button class="back-btn" onclick="switchView('home')">← Home</button>
       <div class="screen-title">Udhaar Khata</div>
-      <button class="back-btn" style="background:var(--red); color:#fff;" onclick="openModal('addCustomerModal')">+ Grahak</button>
+      <button class="back-btn" style="background:var(--red); color:#fff;" onclick="openAddCustomerModal()">+ Grahak</button>
     </div>
 
     <div class="metrics-card" style="grid-template-columns: 1fr;">
@@ -866,7 +891,10 @@
     <div class="sub-header">
       <button class="back-btn" onclick="switchView('home')">← Home</button>
       <div class="screen-title" id="stockScreenHeading">Maal / Stock</div>
-      <button class="back-btn" style="background:var(--blue); color:#fff;" onclick="openModal('parchaScanModal')">📸 Parcha Scan</button>
+      <div style="display:flex; gap:6px;">
+        <button class="back-btn" style="background:var(--green); color:#fff;" onclick="openProductModal(null)">+ Item</button>
+        <button class="back-btn" style="background:var(--blue); color:#fff;" onclick="openParchaModal()">📸 Parcha</button>
+      </div>
     </div>
 
     <div id="trafficTabs" class="traffic-tabs">
@@ -949,7 +977,6 @@
       <button class="close-x" onclick="closeModal('shopModal')">✕</button>
     </div>
 
-    <!-- Firebase Cloud Backup & Restore Box -->
     <div style="background:#f0fdfa; border:1.5px solid #0f766e; padding:12px; border-radius:14px;">
       <div class="section-tag" style="color:#0f766e; margin-bottom:6px;">☁️ Cloud Backup & Restore (Mobile Number)</div>
       <div style="display:flex; gap:8px;">
@@ -975,7 +1002,82 @@
   </div>
 </div>
 
-<!-- 2. Kachcha Calculator (+₹) Modal -->
+<!-- 2. Real Camera Barcode Scanner Modal -->
+<div id="barcodeModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3>📷 Camera Barcode Scanner</h3>
+      <button class="close-x" onclick="closeBarcodeScanner()">✕</button>
+    </div>
+    <div id="barcodeReaderBox"></div>
+    <div id="barcodeStatusMsg" style="text-align:center; font-size:13px; font-weight:700; color:var(--muted);">
+      Packet ka barcode camera ke saamne rakhein
+    </div>
+    <div style="display:flex; gap:8px;">
+      <input type="text" id="manualBarcodeInput" class="form-input" placeholder="Ya barcode / item naam likhein..." />
+      <button class="mini-btn jama" style="padding:0 16px;" onclick="handleScannedCode(document.getElementById('manualBarcodeInput').value)">✔</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Add / Edit Product with Camera Photo Modal -->
+<div id="productModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3 id="prodModalHeading">+ Naya Item Jodein</h3>
+      <button class="close-x" onclick="closeModal('productModal')">✕</button>
+    </div>
+
+    <label class="camera-box">
+      <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleProductPhotoUpload(event)" />
+      <div id="prodPhotoPreview" style="font-size:36px;">📸</div>
+      <div style="text-align:left;">
+        <div style="font-weight:800; color:var(--blue-dark); font-size:15px;">Item Ki Photo Khinchein</div>
+        <div style="font-size:12px; color:var(--muted);">Tap karke camera se photo lein</div>
+      </div>
+    </label>
+
+    <input type="text" id="prodNameInput" class="form-input" placeholder="Item ka naam (jaise: Maggi ₹14)" />
+
+    <div class="form-grid-2">
+      <div>
+        <small class="section-tag">Kharid Rate (₹)</small>
+        <input type="number" id="prodBuyInput" class="form-input" placeholder="₹ 10" />
+      </div>
+      <div>
+        <small class="section-tag">Bikri Rate (₹) *</small>
+        <input type="number" id="prodSellInput" class="form-input" placeholder="₹ 14" />
+      </div>
+    </div>
+
+    <div class="form-grid-2">
+      <div>
+        <small class="section-tag">Abhi Stock Kitna Hai</small>
+        <input type="number" id="prodStockInput" class="form-input" placeholder="20" />
+      </div>
+      <div>
+        <small class="section-tag">Unit</small>
+        <select id="prodUnitInput" class="form-input">
+          <option value="Pkt">Packet (Pkt)</option>
+          <option value="Kg">Kilo (Kg)</option>
+          <option value="Ltr">Liter (Ltr)</option>
+          <option value="Pcs">Piece (Pcs)</option>
+          <option value="Strip">Strip (Medical)</option>
+          <option value="Srv">Service (Salon)</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:8px;">
+      <input type="text" id="prodBarcodeInput" class="form-input" placeholder="Barcode Number (Optional)" />
+      <button class="mini-btn jama" style="white-space:nowrap;" onclick="openBarcodeScanner('PRODUCT')">📷 Scan</button>
+    </div>
+
+    <button class="full-btn green" onclick="saveProductForm()">✅ Item Save Karein</button>
+  </div>
+</div>
+
+<!-- 4. Kachcha Calculator (+₹) Modal -->
 <div id="calcModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-head">
@@ -1000,7 +1102,7 @@
   </div>
 </div>
 
-<!-- 3. Voice Billing Mic Modal -->
+<!-- 5. Voice Billing Mic Modal -->
 <div id="voiceModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-head">
@@ -1009,15 +1111,15 @@
     </div>
     <div style="background:#fef3c7; padding:16px; border-radius:16px; text-align:center;">
       <div style="font-size:42px; margin-bottom:6px;">🎙️</div>
-      <div id="voiceStatusText" style="font-weight:800; color:#92400e;">Mic dabakar bolein: "2 chini, 1 tel, 50 ka saman"</div>
-      <button class="full-btn" style="background:#d97706; color:#fff; margin-top:12px;" onclick="startLiveMic()">🔴 Mic Chalu Karein (Bolna Shuru)</button>
+      <div id="voiceStatusText" style="font-weight:800; color:#92400e;">Neeche button dabakar bolein: "2 kilo chini aur 1 tel"</div>
+      <button id="micTriggerBtn" class="full-btn" style="background:#d97706; color:#fff; margin-top:12px;" onclick="startLiveMic()">🔴 Mic Chalu Karein (Bolna Shuru)</button>
     </div>
     <div class="section-tag">Ya Turant Test Karne Ke Liye Tap Karein:</div>
     <div class="chip-row" id="voiceSampleChips"></div>
   </div>
 </div>
 
-<!-- 4. Udhaar Customer Picker Modal (During Checkout) -->
+<!-- 6. Udhaar Customer Picker Modal (During Checkout) -->
 <div id="udhaarPickModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-head">
@@ -1025,11 +1127,11 @@
       <button class="close-x" onclick="closeModal('udhaarPickModal')">✕</button>
     </div>
     <div id="udhaarPickList" style="display:flex; flex-direction:column; gap:8px;"></div>
-    <button class="full-btn blue" onclick="closeModal('udhaarPickModal'); openModal('addCustomerModal')">+ Naya Grahak Jodein</button>
+    <button class="full-btn blue" onclick="closeModal('udhaarPickModal'); openAddCustomerModal()">+ Naya Grahak Jodein</button>
   </div>
 </div>
 
-<!-- 5. Partial Jama Modal -->
+<!-- 7. Partial Jama Modal -->
 <div id="jamaModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-head">
@@ -1041,38 +1143,50 @@
   </div>
 </div>
 
-<!-- 6. Add Customer Modal -->
+<!-- 8. Add Customer with Photo Modal -->
 <div id="addCustomerModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-head">
       <h3>+ Naya Grahak Jodein</h3>
       <button class="close-x" onclick="closeModal('addCustomerModal')">✕</button>
     </div>
+    <label class="camera-box">
+      <input type="file" accept="image/*" capture="user" style="display:none;" onchange="handleCustomerPhotoUpload(event)" />
+      <div id="custPhotoPreview" style="font-size:34px;">🤳</div>
+      <div style="text-align:left;">
+        <div style="font-weight:800; color:var(--blue-dark); font-size:14px;">Grahak Ki Photo Khinchein</div>
+        <div style="font-size:12px; color:var(--muted);">Pehchan ke liye photo lagayein</div>
+      </div>
+    </label>
     <input type="text" id="custNameInput" class="form-input" placeholder="Grahak ka naam (jaise: Ramesh)" />
-    <input type="tel" id="custPhoneInput" class="form-input" placeholder="WhatsApp Mobile Number (10 digit)" />
+    <input type="tel" id="custPhoneInput" class="form-input" placeholder="WhatsApp Mobile Number (10 digit)" maxlength="10" />
     <button class="full-btn green" onclick="saveNewCustomer()">✅ Grahak Save Karein</button>
   </div>
 </div>
 
-<!-- 7. Wholesaler Parcha Scan AI Modal -->
+<!-- 9. Wholesaler Parcha Photo & Quick Restock Modal -->
 <div id="parchaScanModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-head">
-      <h3>📸 Wholesaler Parcha Scan (AI)</h3>
+      <h3>📸 Wholesaler Parcha Se Stock Badhayein</h3>
       <button class="close-x" onclick="closeModal('parchaScanModal')">✕</button>
     </div>
-    <div class="scan-preview">
-      <div class="laser-line"></div>
-      <div style="font-size:38px;">🧾</div>
-      <div style="font-weight:800; margin-top:6px;">Thok Bill Ki Photo Khinchein</div>
-      <div style="font-size:12px; color:#94a3b8; margin-top:4px;">AI khud saare items aur naya rate padh kar stock badha dega</div>
-    </div>
-    <input type="file" accept="image/*" capture="environment" class="form-input" onchange="runParchaScanSimulation()" />
-    <button class="full-btn blue" onclick="runParchaScanSimulation()">⚡ Demo Wholesaler Bill Scan Karein</button>
+    <label class="camera-box" style="background:#0f172a; color:#fff; border-color:#22c55e;">
+      <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleParchaPhoto(event)" />
+      <span style="font-size:28px;">🧾</span>
+      <div style="text-align:left;">
+        <div style="font-weight:800; font-size:15px;">Thok Bill Ki Photo Khinchein</div>
+        <div style="font-size:12px; color:#94a3b8;">Photo upar dikhegi, neeche +10 tap karke stock badhayein</div>
+      </div>
+    </label>
+    <img id="parchaImgPreview" style="display:none; width:100%; max-height:170px; object-fit:contain; border-radius:12px; border:1px solid var(--border); background:#000;" />
+    <div class="section-tag">Parcha Dekh Kar Stock Jodein (1-Tap):</div>
+    <div id="parchaQuickRestockList" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto;"></div>
+    <button class="full-btn green" onclick="closeModal('parchaScanModal'); speak('Naya maal stock mein jud gaya hai.');">✅ Done (Stock Saved)</button>
   </div>
 </div>
 
-<!-- 8. Online WhatsApp Store Modal -->
+<!-- 10. Online WhatsApp Store Modal -->
 <div id="storeModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-head">
@@ -1083,11 +1197,12 @@
       <div style="font-weight:800; color:var(--green-dark); font-size:15px;" id="storeShareShopName">Sharma Kirana Store</div>
       <div style="font-size:13px; color:#166534; margin-top:4px;">Grahak bina koi app download kiye aapke items dekh kar WhatsApp par Home Delivery order bhej sakte hain.</div>
     </div>
-    <button class="full-btn green" onclick="shareStoreOnWhatsApp()">📲 WhatsApp Group / Status Par Link Bhejein</button>
+    <button class="full-btn green" onclick="shareStoreOnWhatsApp()">📲 WhatsApp Group / Status Par Catalog Bhejein</button>
   </div>
 </div>
 
-<!-- Firebase App & Firestore CDN -->
+<!-- Real Barcode Scanner & Firebase CDN -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
@@ -1125,21 +1240,61 @@ const firebaseConfig = {
     badge.innerText = label;
   }
 
-  /* ==================== 1. MULTI-BUSINESS SEED DATA ==================== */
+  /* ==================== 1. IMAGE COMPRESSION & BEEP SOUND ==================== */
+  function compressImageFile(file, maxSize, callback) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        let w = img.width;
+        let h = img.height;
+        if (w > h) {
+          if (w > maxSize) { h = Math.round((h * maxSize) / w); w = maxSize; }
+        } else {
+          if (h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        callback(canvas.toDataURL("image/jpeg", 0.68));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function playBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(980, ctx.currentTime);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+    } catch (e) {}
+  }
+
+  /* ==================== 2. MULTI-BUSINESS SEED DATA ==================== */
   const BUSINESS_TEMPLATES = {
     KIRANA: {
       icon: "🛒",
       stockTitle: "MAAL / STOCK",
       isService: false,
       products: [
-        { id: "p1", name: "Chini (1 Kg)", emoji: "🍚", buy: 40, sell: 45, stock: 25, unit: "Kg", barcode: "890101" },
-        { id: "p2", name: "Tel (1 Ltr)", emoji: "🛢️", buy: 118, sell: 130, stock: 3, unit: "Ltr", barcode: "890102" },
-        { id: "p3", name: "Tata Namak", emoji: "🧂", buy: 22, sell: 28, stock: 0, unit: "Pkt", barcode: "890103" },
-        { id: "p4", name: "Parle-G", emoji: "🍪", buy: 8, sell: 10, stock: 40, unit: "Pkt", barcode: "890104" },
-        { id: "p5", name: "Aata (5 Kg)", emoji: "🌾", buy: 195, sell: 220, stock: 4, unit: "Bag", barcode: "890105" },
-        { id: "p6", name: "Doodh", emoji: "🥛", buy: 28, sell: 32, stock: 12, unit: "Pkt", barcode: "890106" },
-        { id: "p7", name: "Sabun", emoji: "🧼", buy: 30, sell: 36, stock: 18, unit: "Pcs", barcode: "890107" },
-        { id: "p8", name: "Chai Patti", emoji: "🍵", buy: 105, sell: 125, stock: 2, unit: "Pkt", barcode: "890108" }
+        { id: "p1", name: "Chini (1 Kg)", emoji: "🍚", photo: "", buy: 40, sell: 45, stock: 25, unit: "Kg", barcode: "890101" },
+        { id: "p2", name: "Tel (1 Ltr)", emoji: "🛢️", photo: "", buy: 118, sell: 130, stock: 3, unit: "Ltr", barcode: "890102" },
+        { id: "p3", name: "Tata Namak", emoji: "🧂", photo: "", buy: 22, sell: 28, stock: 0, unit: "Pkt", barcode: "890103" },
+        { id: "p4", name: "Parle-G", emoji: "🍪", photo: "", buy: 8, sell: 10, stock: 40, unit: "Pkt", barcode: "890104" },
+        { id: "p5", name: "Aata (5 Kg)", emoji: "🌾", photo: "", buy: 195, sell: 220, stock: 4, unit: "Bag", barcode: "890105" },
+        { id: "p6", name: "Doodh", emoji: "🥛", photo: "", buy: 28, sell: 32, stock: 12, unit: "Pkt", barcode: "890106" },
+        { id: "p7", name: "Sabun", emoji: "🧼", photo: "", buy: 30, sell: 36, stock: 18, unit: "Pcs", barcode: "890107" },
+        { id: "p8", name: "Chai Patti", emoji: "🍵", photo: "", buy: 105, sell: 125, stock: 2, unit: "Pkt", barcode: "890108" }
       ],
       voiceSamples: ["2 chini aur 1 tel", "3 parle-g aur 2 doodh", "50 ka saman"]
     },
@@ -1148,12 +1303,12 @@ const firebaseConfig = {
       stockTitle: "DAWAI STOCK",
       isService: false,
       products: [
-        { id: "m1", name: "Paracetamol", emoji: "💊", buy: 12, sell: 20, stock: 30, unit: "Strip", expiry: "Exp: 02/27", barcode: "890201" },
-        { id: "m2", name: "Cough Syrup", emoji: "🧴", buy: 75, sell: 105, stock: 3, unit: "Btl", expiry: "⚠️ Exp: Next Mo", barcode: "890202" },
-        { id: "m3", name: "Bandage", emoji: "🩹", buy: 15, sell: 25, stock: 0, unit: "Roll", expiry: "Exp: 11/28", barcode: "890203" },
-        { id: "m4", name: "ORS Powder", emoji: "🥤", buy: 16, sell: 22, stock: 24, unit: "Pkt", expiry: "Exp: 08/27", barcode: "890204" },
-        { id: "m5", name: "Pain Balm", emoji: "🫙", buy: 35, sell: 48, stock: 4, unit: "Pcs", expiry: "Exp: 05/27", barcode: "890205" },
-        { id: "m6", name: "Vitamin C", emoji: "🍊", buy: 40, sell: 55, stock: 15, unit: "Strip", expiry: "Exp: 09/27", barcode: "890206" }
+        { id: "m1", name: "Paracetamol", emoji: "💊", photo: "", buy: 12, sell: 20, stock: 30, unit: "Strip", expiry: "Exp: 02/27", barcode: "890201" },
+        { id: "m2", name: "Cough Syrup", emoji: "🧴", photo: "", buy: 75, sell: 105, stock: 3, unit: "Btl", expiry: "⚠️ Exp: Next Mo", barcode: "890202" },
+        { id: "m3", name: "Bandage", emoji: "🩹", photo: "", buy: 15, sell: 25, stock: 0, unit: "Roll", expiry: "Exp: 11/28", barcode: "890203" },
+        { id: "m4", name: "ORS Powder", emoji: "🥤", photo: "", buy: 16, sell: 22, stock: 24, unit: "Pkt", expiry: "Exp: 08/27", barcode: "890204" },
+        { id: "m5", name: "Pain Balm", emoji: "🫙", photo: "", buy: 35, sell: 48, stock: 4, unit: "Pcs", expiry: "Exp: 05/27", barcode: "890205" },
+        { id: "m6", name: "Vitamin C", emoji: "🍊", photo: "", buy: 40, sell: 55, stock: 15, unit: "Strip", expiry: "Exp: 09/27", barcode: "890206" }
       ],
       voiceSamples: ["2 paracetamol aur 1 ors", "1 cough syrup", "80 ka dawai"]
     },
@@ -1162,12 +1317,12 @@ const firebaseConfig = {
       stockTitle: "SERVICE RATE",
       isService: true,
       products: [
-        { id: "s1", name: "Haircut", emoji: "💇‍♂️", buy: 10, sell: 100, stock: 99, unit: "Srv", barcode: "890301" },
-        { id: "s2", name: "Beard / Shave", emoji: "🧔", buy: 5, sell: 50, stock: 99, unit: "Srv", barcode: "890302" },
-        { id: "s3", name: "Head Massage", emoji: "💆‍♂️", buy: 15, sell: 120, stock: 99, unit: "Srv", barcode: "890303" },
-        { id: "s4", name: "Face Cleanup", emoji: "✨", buy: 60, sell: 250, stock: 99, unit: "Srv", barcode: "890304" },
-        { id: "s5", name: "Hair Color", emoji: "🎨", buy: 80, sell: 300, stock: 99, unit: "Srv", barcode: "890305" },
-        { id: "s6", name: "D-Tan Pack", emoji: "🧴", buy: 40, sell: 180, stock: 99, unit: "Srv", barcode: "890306" }
+        { id: "s1", name: "Haircut", emoji: "💇‍♂️", photo: "", buy: 10, sell: 100, stock: 99, unit: "Srv", barcode: "890301" },
+        { id: "s2", name: "Beard / Shave", emoji: "🧔", photo: "", buy: 5, sell: 50, stock: 99, unit: "Srv", barcode: "890302" },
+        { id: "s3", name: "Head Massage", emoji: "💆‍♂️", photo: "", buy: 15, sell: 120, stock: 99, unit: "Srv", barcode: "890303" },
+        { id: "s4", name: "Face Cleanup", emoji: "✨", photo: "", buy: 60, sell: 250, stock: 99, unit: "Srv", barcode: "890304" },
+        { id: "s5", name: "Hair Color", emoji: "🎨", photo: "", buy: 80, sell: 300, stock: 99, unit: "Srv", barcode: "890305" },
+        { id: "s6", name: "D-Tan Pack", emoji: "🧴", photo: "", buy: 40, sell: 180, stock: 99, unit: "Srv", barcode: "890306" }
       ],
       voiceSamples: ["1 haircut aur 1 shave", "1 head massage", "150 ka service"]
     },
@@ -1176,12 +1331,12 @@ const firebaseConfig = {
       stockTitle: "SABZI STOCK",
       isService: false,
       products: [
-        { id: "v1", name: "Aloo (1 Kg)", emoji: "🥔", buy: 18, sell: 25, stock: 40, unit: "Kg", barcode: "890401" },
-        { id: "v2", name: "Pyaz (1 Kg)", emoji: "🧅", buy: 24, sell: 35, stock: 4, unit: "Kg", barcode: "890402" },
-        { id: "v3", name: "Tamatar (1 Kg)", emoji: "🍅", buy: 20, sell: 30, stock: 0, unit: "Kg", barcode: "890403" },
-        { id: "v4", name: "Kela (1 Doz)", emoji: "🍌", buy: 35, sell: 50, stock: 12, unit: "Doz", barcode: "890404" },
-        { id: "v5", name: "Seb (1 Kg)", emoji: "🍎", buy: 90, sell: 120, stock: 8, unit: "Kg", barcode: "890405" },
-        { id: "v6", name: "Hari Mirch", emoji: "🌶️", buy: 10, sell: 20, stock: 10, unit: "Pao", barcode: "890406" }
+        { id: "v1", name: "Aloo (1 Kg)", emoji: "🥔", photo: "", buy: 18, sell: 25, stock: 40, unit: "Kg", barcode: "890401" },
+        { id: "v2", name: "Pyaz (1 Kg)", emoji: "🧅", photo: "", buy: 24, sell: 35, stock: 4, unit: "Kg", barcode: "890402" },
+        { id: "v3", name: "Tamatar (1 Kg)", emoji: "🍅", photo: "", buy: 20, sell: 30, stock: 0, unit: "Kg", barcode: "890403" },
+        { id: "v4", name: "Kela (1 Doz)", emoji: "🍌", photo: "", buy: 35, sell: 50, stock: 12, unit: "Doz", barcode: "890404" },
+        { id: "v5", name: "Seb (1 Kg)", emoji: "🍎", photo: "", buy: 90, sell: 120, stock: 8, unit: "Kg", barcode: "890405" },
+        { id: "v6", name: "Hari Mirch", emoji: "🌶️", photo: "", buy: 10, sell: 20, stock: 10, unit: "Pao", barcode: "890406" }
       ],
       voiceSamples: ["2 aloo aur 1 pyaz", "1 kela aur 1 seb", "40 ka sabzi"]
     }
@@ -1200,8 +1355,8 @@ const firebaseConfig = {
         cashToday: 1850,
         products: JSON.parse(JSON.stringify(BUSINESS_TEMPLATES.KIRANA.products)),
         customers: [
-          { id: "c1", name: "Ramesh Kumar", phone: "9876543210", emoji: "👨", balance: 650 },
-          { id: "c2", name: "Sunita Devi", phone: "9876543211", emoji: "👩", balance: 320 }
+          { id: "c1", name: "Ramesh Kumar", phone: "9876543210", emoji: "👨", photo: "", balance: 650 },
+          { id: "c2", name: "Sunita Devi", phone: "9876543211", emoji: "👩", photo: "", balance: 320 }
         ]
       },
       {
@@ -1213,7 +1368,7 @@ const firebaseConfig = {
         cashToday: 1200,
         products: JSON.parse(JSON.stringify(BUSINESS_TEMPLATES.MEDICAL.products)),
         customers: [
-          { id: "c3", name: "Mahesh Verma", phone: "9876543212", emoji: "👴", balance: 450 }
+          { id: "c3", name: "Mahesh Verma", phone: "9876543212", emoji: "👴", photo: "", balance: 450 }
         ]
       }
     ]
@@ -1228,31 +1383,23 @@ const firebaseConfig = {
 
   function saveState() {
     localStorage.setItem("dukaanSathiState", JSON.stringify(appState));
-
     if (!db) {
       setSyncBadge("", "☁️ Local");
       return;
     }
-
     setSyncBadge("", "⏳ Saving...");
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
-      syncToCloud();
-    }, 1500);
+    syncTimer = setTimeout(() => { syncToCloud(); }, 1500);
   }
 
   async function syncToCloud() {
     if (!db) return;
-    if (!navigator.onLine) {
-      setSyncBadge("off", "📴 Offline");
-      return;
-    }
+    if (!navigator.onLine) { setSyncBadge("off", "📴 Offline"); return; }
     if (OWNER_PHONE.length < 10) return;
 
     try {
       const cleanState = JSON.parse(JSON.stringify(appState));
       const totalSales = cleanState.shops.reduce((sum, s) => sum + (s.salesToday || 0), 0);
-
       await db.collection("dukaan_backups").doc(OWNER_PHONE).set({
         phone: OWNER_PHONE,
         totalShops: cleanState.shops.length,
@@ -1260,10 +1407,8 @@ const firebaseConfig = {
         state: cleanState,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
-
       setSyncBadge("ok", "☁️ Synced");
     } catch (err) {
-      console.warn("Firebase sync error:", err.message);
       setSyncBadge("off", "⚠️ Retry");
     }
   }
@@ -1274,7 +1419,6 @@ const firebaseConfig = {
       speak("Kripya 10 ankon ka sahi mobile number daalein.");
       return;
     }
-
     OWNER_PHONE = inputVal;
     localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
 
@@ -1287,7 +1431,6 @@ const firebaseConfig = {
     setSyncBadge("", "⏳ Checking...");
     try {
       const docSnap = await db.collection("dukaan_backups").doc(OWNER_PHONE).get();
-
       if (docSnap.exists && docSnap.data().state) {
         appState = docSnap.data().state;
         localStorage.setItem("dukaanSathiState", JSON.stringify(appState));
@@ -1313,7 +1456,7 @@ const firebaseConfig = {
     return appState.shops.find(s => s.id === appState.activeShopId) || appState.shops[0];
   }
 
-  /* ==================== 2. PAYTM SOUNDBOX VOICE ENGINE ==================== */
+  /* ==================== 3. PAYTM SOUNDBOX VOICE ENGINE ==================== */
   let bannerTimer = null;
   function speak(text) {
     const banner = document.getElementById("soundboxBanner");
@@ -1335,7 +1478,7 @@ const firebaseConfig = {
     speak("Naya bill banane ke liye hara button dabayein. Udhaar ke liye laal, aur maal dekhne ke liye neela button dabayein.");
   }
 
-  /* ==================== 3. NAVIGATION & UI RENDERING ==================== */
+  /* ==================== 4. NAVIGATION & RENDERING ==================== */
   function switchView(viewName) {
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
     document.getElementById("view-" + viewName).classList.add("active");
@@ -1364,10 +1507,8 @@ const firebaseConfig = {
   function renderAll() {
     const shop = getActiveShop();
     const tpl = BUSINESS_TEMPLATES[shop.type] || BUSINESS_TEMPLATES.KIRANA;
-
     document.getElementById("topShopIcon").innerText = tpl.icon;
     document.getElementById("topShopName").innerText = shop.name;
-
     renderHome();
     renderBilling();
     renderKhata();
@@ -1398,17 +1539,29 @@ const firebaseConfig = {
     }
   }
 
-  /* ==================== 4. BILLING & PHOTO GRID ==================== */
+  /* ==================== 5. BILLING & PHOTO GRID ==================== */
+  function renderProductVisual(p, isGrid) {
+    if (p.photo) {
+      return isGrid
+        ? `<img src="${p.photo}" class="prod-thumb" alt="${p.name}" />`
+        : `<img src="${p.photo}" alt="${p.name}" />`;
+    }
+    return isGrid ? `<div class="emoji">${p.emoji || '📦'}</div>` : (p.emoji || '📦');
+  }
+
   function renderBilling() {
     const shop = getActiveShop();
     const parchi = document.getElementById("parchiBox");
 
     if (cart.length === 0) {
-      parchi.innerHTML = `<div class="parchi-empty">🧾 Parchi khali hai.<br/>Neeche photo par tap karein ya Mic se bol kar jodein.</div>`;
+      parchi.innerHTML = `<div class="parchi-empty">🧾 Parchi khali hai.<br/>Neeche photo par tap karein, barcode scan karein ya Mic se bolein.</div>`;
     } else {
       parchi.innerHTML = cart.map((item, idx) => `
         <div class="parchi-row">
-          <div class="parchi-name">${item.emoji} ${item.name}</div>
+          <div class="parchi-name">
+            <span>${item.emoji || '📦'}</span>
+            <span>${item.name}</span>
+          </div>
           <div class="qty-stepper">
             <button onclick="changeCartQty(${idx}, -1)">-</button>
             <span style="font-weight:800; padding:0 4px;">${item.qty}</span>
@@ -1425,7 +1578,7 @@ const firebaseConfig = {
     const grid = document.getElementById("photoGrid");
     grid.innerHTML = shop.products.map(p => `
       <div class="photo-tile" onclick="addProductToCart('${p.id}')">
-        <div class="emoji">${p.emoji}</div>
+        ${renderProductVisual(p, true)}
         <div class="name">${p.name}</div>
         <div class="rate">₹${p.sell}</div>
       </div>
@@ -1464,14 +1617,172 @@ const firebaseConfig = {
     renderBilling();
   }
 
-  function simulateBarcodeScan() {
-    const shop = getActiveShop();
-    const randomProd = shop.products[Math.floor(Math.random() * shop.products.length)];
-    addProductToCart(randomProd.id, 1);
-    speak(randomProd.name + " scan ho gaya, " + randomProd.sell + " rupaye.");
+  /* ==================== 6. REAL CAMERA BARCODE SCANNER ==================== */
+  let html5QrScanner = null;
+  let scannerPurpose = "BILL"; // 'BILL' or 'PRODUCT'
+
+  function openBarcodeScanner(purpose) {
+    scannerPurpose = purpose;
+    document.getElementById("manualBarcodeInput").value = "";
+    document.getElementById("barcodeStatusMsg").innerText = "Camera chalu ho raha hai... Barcode saamne rakhein";
+    openModal("barcodeModal");
+
+    if (typeof Html5Qrcode === "undefined") {
+      document.getElementById("barcodeStatusMsg").innerText = "Camera library load nahi hui. Neeche barcode number type karein.";
+      return;
+    }
+
+    setTimeout(() => {
+      try {
+        html5QrScanner = new Html5Qrcode("barcodeReaderBox");
+        html5QrScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 240, height: 130 } },
+          (decodedText) => {
+            playBeep();
+            handleScannedCode(decodedText);
+          },
+          () => {}
+        ).catch(() => {
+          document.getElementById("barcodeStatusMsg").innerText = "⚠️ Camera permission nahi mili. Neeche barcode ya item naam likhein:";
+        });
+      } catch (e) {
+        document.getElementById("barcodeStatusMsg").innerText = "Neeche barcode number likh kar ✔ dabayein.";
+      }
+    }, 250);
   }
 
-  /* ==================== 5. KACHCHA CALCULATOR (+₹) ==================== */
+  function closeBarcodeScanner() {
+    if (html5QrScanner) {
+      html5QrScanner.stop().then(() => {
+        html5QrScanner.clear();
+        html5QrScanner = null;
+      }).catch(() => { html5QrScanner = null; });
+    }
+    closeModal("barcodeModal");
+  }
+
+  function handleScannedCode(rawCode) {
+    const code = (rawCode || "").trim();
+    if (!code) return;
+    closeBarcodeScanner();
+
+    if (scannerPurpose === "PRODUCT") {
+      document.getElementById("prodBarcodeInput").value = code;
+      speak("Barcode scan ho gaya.");
+      return;
+    }
+
+    const shop = getActiveShop();
+    const matched = shop.products.find(
+      p => (p.barcode && p.barcode === code) || p.name.toLowerCase().includes(code.toLowerCase())
+    );
+
+    if (matched) {
+      addProductToCart(matched.id, 1);
+      speak(matched.name + ", " + matched.sell + " rupaye.");
+    } else {
+      speak("Naya item mila hai. Photo aur rate daal kar save karein.");
+      openProductModal(null, code);
+    }
+  }
+
+  /* ==================== 7. ADD / EDIT PRODUCT WITH CAMERA PHOTO ==================== */
+  let editingProdId = null;
+  let tempProdPhoto = "";
+
+  function openProductModal(prodId = null, prefillBarcode = "") {
+    editingProdId = prodId;
+    tempProdPhoto = "";
+
+    if (prodId) {
+      const p = getActiveShop().products.find(item => item.id === prodId);
+      document.getElementById("prodModalHeading").innerText = "✏️ Item Sudharein (Edit)";
+      document.getElementById("prodNameInput").value = p.name;
+      document.getElementById("prodBuyInput").value = p.buy;
+      document.getElementById("prodSellInput").value = p.sell;
+      document.getElementById("prodStockInput").value = p.stock;
+      document.getElementById("prodUnitInput").value = p.unit || "Pkt";
+      document.getElementById("prodBarcodeInput").value = p.barcode || "";
+      tempProdPhoto = p.photo || "";
+      document.getElementById("prodPhotoPreview").innerHTML = p.photo
+        ? `<img src="${p.photo}" style="width:52px; height:52px; border-radius:12px; object-fit:cover;" />`
+        : (p.emoji || "📦");
+    } else {
+      document.getElementById("prodModalHeading").innerText = "+ Naya Item Jodein";
+      document.getElementById("prodNameInput").value = "";
+      document.getElementById("prodBuyInput").value = "";
+      document.getElementById("prodSellInput").value = "";
+      document.getElementById("prodStockInput").value = "10";
+      document.getElementById("prodBarcodeInput").value = prefillBarcode;
+      document.getElementById("prodPhotoPreview").innerHTML = "📸";
+    }
+    openModal("productModal");
+  }
+
+  function handleProductPhotoUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    compressImageFile(file, 140, (base64Img) => {
+      tempProdPhoto = base64Img;
+      document.getElementById("prodPhotoPreview").innerHTML =
+        `<img src="${base64Img}" style="width:54px; height:54px; border-radius:12px; object-fit:cover;" />`;
+      speak("Photo lag gayi hai.");
+    });
+  }
+
+  function saveProductForm() {
+    const name = document.getElementById("prodNameInput").value.trim();
+    const sell = Number(document.getElementById("prodSellInput").value);
+    const buy = Number(document.getElementById("prodBuyInput").value) || Math.round(sell * 0.85);
+    const stock = Number(document.getElementById("prodStockInput").value) || 0;
+    const unit = document.getElementById("prodUnitInput").value;
+    const barcode = document.getElementById("prodBarcodeInput").value.trim();
+
+    if (!name || !sell || sell <= 0) {
+      speak("Item ka naam aur bikri rate zaroor daalein.");
+      return;
+    }
+
+    const shop = getActiveShop();
+    if (editingProdId) {
+      const p = shop.products.find(item => item.id === editingProdId);
+      if (p) {
+        p.name = name;
+        p.buy = buy;
+        p.sell = sell;
+        p.stock = stock;
+        p.unit = unit;
+        p.barcode = barcode;
+        if (tempProdPhoto) p.photo = tempProdPhoto;
+      }
+      speak(name + " update ho gaya hai.");
+    } else {
+      const newProd = {
+        id: "prod_" + Date.now(),
+        name,
+        emoji: "📦",
+        photo: tempProdPhoto,
+        buy,
+        sell,
+        stock,
+        unit,
+        barcode
+      };
+      shop.products.unshift(newProd);
+      // Agar billing screen khuli hai toh naya item turant bill mein bhi jod dein
+      if (document.getElementById("view-billing").classList.contains("active")) {
+        addProductToCart(newProd.id, 1);
+      }
+      speak(name + " dukaan mein jud gaya hai.");
+    }
+
+    saveState();
+    closeModal("productModal");
+    renderAll();
+  }
+
+  /* ==================== 8. KACHCHA CALCULATOR (+₹) ==================== */
   function openKachchaCalc(isDirect) {
     calcDirectCheckout = isDirect;
     calcStr = "";
@@ -1520,7 +1831,41 @@ const firebaseConfig = {
     }
   }
 
-  /* ==================== 6. BOL KAR BILLING (VOICE AI PARSER) ==================== */
+  /* ==================== 9. HINDI + HINGLISH VOICE BILLING ==================== */
+  const HINDI_WORD_MAP = {
+    "चीनी": "chini", "शक्कर": "chini", "चेनी": "chini",
+    "तेल": "tel", "ऑयल": "tel",
+    "नमक": "namak", "टाटा": "namak",
+    "पारले": "parle", "बिस्किट": "parle",
+    "आटा": "aata",
+    "दूध": "doodh",
+    "साबुन": "sabun",
+    "चाय": "chai", "पत्ती": "chai",
+    "आलू": "aloo",
+    "प्याज": "pyaz", "कांदा": "pyaz",
+    "टमाटर": "tamatar",
+    "केला": "kela", "केले": "kela",
+    "सेब": "seb",
+    "मिर्च": "mirch",
+    "पैरासिटामोल": "paracetamol", "बुखार": "paracetamol",
+    "सिरप": "cough", "खांसी": "cough",
+    "पट्टी": "bandage", "बैंडेज": "bandage",
+    "कटिंग": "haircut", "बाल": "haircut", "हेयरकट": "haircut",
+    "दाढ़ी": "beard", "शेव": "beard",
+    "मसाज": "massage", "मालिश": "massage",
+    "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5", "पाँच": "5",
+    "छह": "6", "सात": "7", "आठ": "8", "नौ": "9", "दस": "10",
+    "पचास": "50", "सौ": "100", "रुपये": "ka", "रुपए": "ka"
+  };
+
+  function normalizeHindiVoice(rawText) {
+    let text = rawText.toLowerCase();
+    Object.keys(HINDI_WORD_MAP).forEach(hiWord => {
+      text = text.split(hiWord).join(" " + HINDI_WORD_MAP[hiWord] + " ");
+    });
+    return text.replace(/\s+/g, " ").trim();
+  }
+
   function renderVoiceSamples() {
     const shop = getActiveShop();
     const tpl = BUSINESS_TEMPLATES[shop.type] || BUSINESS_TEMPLATES.KIRANA;
@@ -1532,39 +1877,44 @@ const firebaseConfig = {
   function startLiveMic() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-      document.getElementById("voiceStatusText").innerText = "Is browser mein live mic nahi hai. Neeche sample chip dabayein!";
+      document.getElementById("voiceStatusText").innerText = "Is browser mein live mic nahi hai. Neeche chip tap karke test karein!";
       return;
     }
     const rec = new SpeechRec();
     rec.lang = "hi-IN";
-    document.getElementById("voiceStatusText").innerText = "🎙️ Sun raha hoon... Boliye!";
+    rec.interimResults = false;
+    document.getElementById("voiceStatusText").innerText = "🎙️ Sun raha hoon... Boliye (jaise: 2 chini aur 1 tel)";
+    document.getElementById("micTriggerBtn").innerText = "⏳ Sun raha hoon...";
+
     rec.onresult = (e) => {
       const spoken = e.results[0][0].transcript;
+      document.getElementById("micTriggerBtn").innerText = "🔴 Mic Chalu Karein (Bolna Shuru)";
       processVoiceText(spoken);
     };
     rec.onerror = () => {
-      document.getElementById("voiceStatusText").innerText = "Awaaz saaf nahi aayi. Neeche chip tap karke test karein.";
+      document.getElementById("micTriggerBtn").innerText = "🔴 Mic Chalu Karein (Bolna Shuru)";
+      document.getElementById("voiceStatusText").innerText = "⚠️ Awaaz nahi sunayi di. Mic permission allow karein ya neeche chip tap karein.";
     };
     rec.start();
   }
 
-  function processVoiceText(text) {
-    const lower = text.toLowerCase();
+  function processVoiceText(rawText) {
+    const text = normalizeHindiVoice(rawText);
     const shop = getActiveShop();
-    let matchedAny = false;
+    let matchedCount = 0;
 
     shop.products.forEach(p => {
-      const keyword = p.name.split(" ")[0].toLowerCase();
-      if (lower.includes(keyword)) {
-        const numMatch = lower.match(new RegExp("(\\d+)\\s*(kilo|kg|pkt|packet|strip|bottle)?\\s*" + keyword));
+      const keyword = p.name.split(" ")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (keyword && text.includes(keyword)) {
+        const numMatch = text.match(new RegExp("(\\d+)\\s*(kilo|kg|pkt|packet|strip|bottle|ltr|liter|doz)?\\s*" + keyword));
         const qty = numMatch ? parseInt(numMatch[1], 10) : 1;
         addProductToCart(p.id, qty);
-        matchedAny = true;
+        matchedCount++;
       }
     });
 
-    const amtMatch = lower.match(/(\d+)\s*(ka|rupaye|rs)/);
-    if (!matchedAny && amtMatch) {
+    const amtMatch = text.match(/(\d+)\s*(ka|rupaye|rs)/);
+    if (matchedCount === 0 && amtMatch) {
       const amt = parseInt(amtMatch[1], 10);
       cart.push({
         id: "voice_" + Date.now(),
@@ -1575,18 +1925,19 @@ const firebaseConfig = {
         qty: 1
       });
       renderBilling();
-      matchedAny = true;
+      matchedCount = 1;
     }
 
-    if (!matchedAny) {
-      addProductToCart(shop.products[0].id, 1);
+    if (matchedCount === 0) {
+      document.getElementById("voiceStatusText").innerText = `Suna: "${rawText}" — Yeh item list mein nahi mila. Dubara bolein.`;
+      return;
     }
 
     closeModal("voiceModal");
-    speak("Aapki awaaz se item bill mein jud gaya.");
+    speak(matchedCount + " item bill mein jud gaye.");
   }
 
-  /* ==================== 7. CHECKOUT (CASH & UDHAAR) ==================== */
+  /* ==================== 10. CHECKOUT (CASH & UDHAAR) ==================== */
   function finalizeSale(paymentMode, customerId = null) {
     if (cart.length === 0) {
       speak("Pehle parchi mein koi item jodein.");
@@ -1624,9 +1975,7 @@ const firebaseConfig = {
     switchView("home");
   }
 
-  function checkoutCash() {
-    finalizeSale("CASH");
-  }
+  function checkoutCash() { finalizeSale("CASH"); }
 
   function openUdhaarCheckout() {
     if (cart.length === 0) {
@@ -1636,7 +1985,7 @@ const firebaseConfig = {
     const shop = getActiveShop();
     document.getElementById("udhaarPickList").innerHTML = shop.customers.map(c => `
       <div class="list-card" style="cursor:pointer;" onclick="closeModal('udhaarPickModal'); finalizeSale('UDHAAR', '${c.id}')">
-        <div class="avatar-circle">${c.emoji}</div>
+        <div class="avatar-circle">${c.photo ? `<img src="${c.photo}" />` : (c.emoji || '🧑')}</div>
         <div class="card-info">
           <h4>${c.name}</h4>
           <p style="color:var(--red);">Purana Baki: ₹${c.balance}</p>
@@ -1647,7 +1996,27 @@ const firebaseConfig = {
     openModal("udhaarPickModal");
   }
 
-  /* ==================== 8. KHATA & WHATSAPP REMINDER ==================== */
+  /* ==================== 11. KHATA WITH CUSTOMER CAMERA PHOTO ==================== */
+  let tempCustPhoto = "";
+
+  function openAddCustomerModal() {
+    tempCustPhoto = "";
+    document.getElementById("custNameInput").value = "";
+    document.getElementById("custPhoneInput").value = "";
+    document.getElementById("custPhotoPreview").innerHTML = "🤳";
+    openModal("addCustomerModal");
+  }
+
+  function handleCustomerPhotoUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    compressImageFile(file, 120, (base64Img) => {
+      tempCustPhoto = base64Img;
+      document.getElementById("custPhotoPreview").innerHTML =
+        `<img src="${base64Img}" style="width:48px; height:48px; border-radius:50%; object-fit:cover;" />`;
+    });
+  }
+
   function renderKhata() {
     const shop = getActiveShop();
     const totalDue = shop.customers.reduce((s, c) => s + c.balance, 0);
@@ -1655,7 +2024,7 @@ const firebaseConfig = {
 
     document.getElementById("khataList").innerHTML = shop.customers.map(c => `
       <div class="list-card">
-        <div class="avatar-circle">${c.emoji}</div>
+        <div class="avatar-circle">${c.photo ? `<img src="${c.photo}" />` : (c.emoji || '🧑')}</div>
         <div class="card-info">
           <h4>${c.name}</h4>
           <p style="color:${c.balance > 0 ? 'var(--red)' : 'var(--green)'};">
@@ -1695,13 +2064,14 @@ const firebaseConfig = {
 
   function saveNewCustomer() {
     const name = document.getElementById("custNameInput").value.trim();
-    const phone = document.getElementById("custPhoneInput").value.trim() || "9999999999";
+    const phone = document.getElementById("custPhoneInput").value.replace(/\D/g, "") || "9999999999";
     if (!name) return;
     getActiveShop().customers.push({
       id: "c_" + Date.now(),
       name,
       phone,
       emoji: "🧑",
+      photo: tempCustPhoto,
       balance: 0
     });
     saveState();
@@ -1717,7 +2087,7 @@ const firebaseConfig = {
     window.open(`https://wa.me/91${cust.phone}?text=${encodeURIComponent(msg)}`, "_blank");
   }
 
-  /* ==================== 9. TRAFFIC-LIGHT STOCK & PARCHA SCAN ==================== */
+  /* ==================== 12. TRAFFIC-LIGHT STOCK & PARCHA RESTOCK ==================== */
   function setStockFilter(color) {
     stockFilter = color;
     renderStock();
@@ -1755,11 +2125,13 @@ const firebaseConfig = {
 
     container.innerHTML = list.map(p => `
       <div class="list-card">
-        <div class="avatar-circle" style="border-radius:14px;">${p.emoji}</div>
-        <div class="card-info">
-          <h4>${p.name}</h4>
+        <div class="avatar-circle" style="border-radius:14px;" onclick="openProductModal('${p.id}')">
+          ${renderProductVisual(p, false)}
+        </div>
+        <div class="card-info" onclick="openProductModal('${p.id}')">
+          <h4>${p.name} <span style="font-size:11px; color:var(--blue);">✏️</span></h4>
           <p style="color:${tpl.isService ? 'var(--blue)' : p.stock === 0 ? 'var(--red)' : p.stock <= 5 ? 'var(--amber)' : 'var(--green)'};">
-            ${tpl.isService ? 'Rate: ₹' + p.sell : p.stock + ' ' + p.unit + ' bacha hai'}
+            ${tpl.isService ? 'Rate: ₹' + p.sell : p.stock + ' ' + p.unit + ' bacha • Rate ₹' + p.sell}
             ${p.expiry ? ' • ' + p.expiry : ''}
           </p>
         </div>
@@ -1782,19 +2154,42 @@ const firebaseConfig = {
     renderAll();
   }
 
-  function runParchaScanSimulation() {
-    const shop = getActiveShop();
-    shop.products.forEach((p, i) => {
-      if (i < 3) p.stock += 12;
-    });
-    saveState();
-    closeModal("parchaScanModal");
-    stockFilter = "green";
-    renderAll();
-    speak("Wholesaler parcha scan ho gaya. 3 items ka stock badha diya gaya hai.");
+  function openParchaModal() {
+    document.getElementById("parchaImgPreview").style.display = "none";
+    renderParchaRestockList();
+    openModal("parchaScanModal");
   }
 
-  /* ==================== 10. RAAT KA GALLA MATCH & WHATSAPP REPORT ==================== */
+  function handleParchaPhoto(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = document.getElementById("parchaImgPreview");
+      img.src = e.target.result;
+      img.style.display = "block";
+      speak("Parcha photo aa gayi hai. Neeche items par tap karke stock badhayein.");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function renderParchaRestockList() {
+    const shop = getActiveShop();
+    document.getElementById("parchaQuickRestockList").innerHTML = shop.products.map(p => `
+      <div class="list-card" style="padding:10px;">
+        <div class="card-info">
+          <h4>${p.emoji || '📦'} ${p.name}</h4>
+          <p style="color:var(--muted);">Abhi Stock: ${p.stock} ${p.unit}</p>
+        </div>
+        <div class="card-actions">
+          <button class="mini-btn jama" onclick="adjustStock('${p.id}', 10); renderParchaRestockList();">+10</button>
+          <button class="mini-btn wa" onclick="adjustStock('${p.id}', 20); renderParchaRestockList();">+20</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  /* ==================== 13. RAAT KA GALLA MATCH & WHATSAPP REPORT ==================== */
   function renderGalla() {
     const shop = getActiveShop();
     document.getElementById("gallaExpected").innerText = "₹ " + shop.cashToday;
@@ -1845,7 +2240,7 @@ const firebaseConfig = {
     window.open(`https://wa.me/?text=${encodeURIComponent(report)}`, "_blank");
   }
 
-  /* ==================== 11. MULTI-SHOP & STORE SHARE ==================== */
+  /* ==================== 14. MULTI-SHOP & STORE SHARE ==================== */
   function renderShopModal() {
     const phoneField = document.getElementById("ownerPhoneInput");
     if (phoneField) phoneField.value = OWNER_PHONE;
@@ -1891,7 +2286,7 @@ const firebaseConfig = {
       profitToday: 0,
       cashToday: 0,
       products: JSON.parse(JSON.stringify(tpl.products)),
-      customers: [{ id: "c_" + Date.now(), name: "Naya Grahak", phone: "9876543210", emoji: "🧑", balance: 0 }]
+      customers: [{ id: "c_" + Date.now(), name: "Naya Grahak", phone: "9876543210", emoji: "🧑", photo: "", balance: 0 }]
     });
     appState.activeShopId = newId;
     cart = [];
@@ -1903,7 +2298,8 @@ const firebaseConfig = {
 
   function shareStoreOnWhatsApp() {
     const shop = getActiveShop();
-    const itemsList = shop.products.slice(0, 6).map(p => `• ${p.name} - ₹${p.sell}`).join("\n");
+    const availableItems = shop.products.filter(p => p.stock > 0);
+    const itemsList = availableItems.map(p => `• ${p.name} - ₹${p.sell}`).join("\n");
     const msg = `🛒 *${shop.name} - Online Order*\n\nAap ghar baithe WhatsApp par order bhej sakte hain:\n${itemsList}\n\nApni list reply mein bhejein (Home Delivery / Self Pickup)!`;
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
   }
