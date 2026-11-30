@@ -49,7 +49,7 @@
       overflow-x: hidden;
     }
 
-    /* Full Edge-to-Edge on ALL Mobile Resolutions; Centered Frame only on Desktop */
+    /* 100% Full Edge-to-Edge on ALL Mobile Resolutions & High-DPI Screens */
     .app-shell {
       width: 100%;
       min-height: 100dvh;
@@ -66,7 +66,7 @@
         justify-content: center;
       }
       .app-shell {
-        max-width: 460px;
+        max-width: 480px;
         box-shadow: 0 25px 60px rgba(15, 23, 42, 0.18);
       }
     }
@@ -74,11 +74,10 @@
     /* Soundbox Visual Toast */
     .soundbox-banner {
       position: fixed;
-      top: -110px;
+      top: -115px;
       left: 50%;
       transform: translateX(-50%);
-      width: calc(100% - 28px);
-      max-width: 430px;
+      width: calc(100% - 24px);
       background: rgba(15, 23, 42, 0.96);
       backdrop-filter: blur(10px);
       color: #fff;
@@ -92,6 +91,7 @@
       transition: top 0.32s cubic-bezier(0.22, 1, 0.36, 1);
       border-left: 5px solid #10b981;
     }
+    @media (min-width: 768px) { .soundbox-banner { max-width: 452px; } }
     .soundbox-banner.show { top: max(12px, env(safe-area-inset-top)); }
     .soundbox-wave { font-size: 22px; animation: pulse 1s infinite; }
     @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
@@ -102,8 +102,7 @@
       bottom: -95px;
       left: 50%;
       transform: translateX(-50%);
-      width: calc(100% - 28px);
-      max-width: 430px;
+      width: calc(100% - 24px);
       background: #0f172a;
       color: #fff;
       padding: 12px 16px;
@@ -117,6 +116,7 @@
       transition: bottom 0.3s ease;
       border: 1px solid rgba(245, 158, 11, 0.5);
     }
+    @media (min-width: 768px) { .undo-bar { max-width: 452px; } }
     .undo-bar.show { bottom: 16px; }
     .undo-btn {
       background: #f59e0b;
@@ -159,7 +159,7 @@
       cursor: pointer;
       min-width: 0;
       flex: 1;
-      max-width: 215px;
+      max-width: 225px;
     }
     .shop-selector span.shop-title-text {
       overflow: hidden;
@@ -207,7 +207,7 @@
       display: none;
       flex: 1;
       padding: 16px;
-      padding-bottom: 96px;
+      padding-bottom: 98px;
       flex-direction: column;
       gap: 14px;
     }
@@ -254,7 +254,7 @@
     .metric-box.profit .metric-val { color: var(--emerald-deep); }
     .metric-sub { font-size: 11px; color: var(--royal); font-weight: 700; margin-top: 3px; }
 
-    /* Big 3 Home Hero Buttons (Luxury Minimal) */
+    /* Big 3 Home Hero Buttons */
     .hero-btn-main {
       background: linear-gradient(135deg, #059669 0%, #047857 100%);
       color: #fff;
@@ -328,7 +328,7 @@
       font-weight: 700;
     }
 
-    /* Quick Snap & Action Strip on Home (Eliminates Empty Gap) */
+    /* Quick Snap & Action Strip on Home */
     .home-utility-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -354,7 +354,6 @@
     }
     .snap-banner-btn:active { transform: scale(0.98); }
 
-    /* Quick Bottom Dock */
     .quick-dock { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .dock-btn {
       background: var(--surface-soft);
@@ -390,39 +389,6 @@
       box-shadow: var(--shadow-sm);
     }
     .screen-title { font-size: 17px; font-weight: 800; text-align: center; }
-
-    /* Split-Screen Live Scanner Box */
-    .split-scanner-wrap {
-      display: none;
-      background: #0f172a;
-      border-radius: 16px;
-      overflow: hidden;
-      position: relative;
-      border: 2px solid #10b981;
-    }
-    .split-scanner-wrap.open { display: block; }
-    #splitScannerReader { width: 100%; min-height: 170px; max-height: 200px; overflow: hidden; }
-    .scanner-overlay-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
-      background: rgba(15, 23, 42, 0.94);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-    }
-    .torch-btn {
-      background: #f59e0b;
-      color: #0f172a;
-      border: none;
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-weight: 800;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .torch-btn.active { background: #fef08a; box-shadow: 0 0 10px #facc15; }
 
     /* Voice Search Bar */
     .search-bar {
@@ -460,50 +426,76 @@
       flex-shrink: 0;
     }
 
-    /* Billing Parchi Slip */
+    /* Billing Parchi Slip with [- Qty +] Stepper + Edit + Delete */
     .parchi-box {
       background: #fffdf7;
       border: 1.5px dashed #f59e0b;
       border-radius: 18px;
       padding: 11px;
-      min-height: 125px;
-      max-height: 205px;
+      min-height: 135px;
+      max-height: 225px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 8px;
     }
-    .parchi-empty { margin: auto; text-align: center; color: #92400e; font-weight: 600; font-size: 13px; line-height: 1.4; }
+    .parchi-empty { margin: auto; text-align: center; color: #92400e; font-weight: 600; font-size: 13px; line-height: 1.45; }
     .parchi-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       background: #fff;
-      padding: 8px 10px;
-      border-radius: 11px;
+      padding: 8px 9px;
+      border-radius: 12px;
       border: 1px solid #fef3c7;
       gap: 6px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.03);
     }
-    .parchi-name { font-weight: 700; font-size: 13.5px; flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
-    .parchi-qty-tag {
-      font-size: 11px;
-      font-weight: 800;
-      background: var(--surface-soft);
-      padding: 3px 7px;
-      border-radius: 6px;
-      color: var(--ink-soft);
+    .parchi-name {
+      font-weight: 700;
+      font-size: 13.5px;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .parchi-price { font-weight: 800; font-size: 14px; min-width: 54px; text-align: right; }
-    .parchi-price s { display: block; font-size: 10.5px; color: var(--ink-muted); font-weight: 600; }
+    .qty-stepper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface-soft);
+      border-radius: 9px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+    .qty-stepper button {
+      width: 26px;
+      height: 26px;
+      border: none;
+      background: #fff;
+      border-radius: 7px;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .qty-stepper span {
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 0 4px;
+      min-width: 24px;
+      text-align: center;
+    }
+    .parchi-price { font-weight: 800; font-size: 13.5px; min-width: 48px; text-align: right; flex-shrink: 0; }
+    .parchi-price s { display: block; font-size: 10px; color: var(--ink-muted); font-weight: 600; }
     .row-icon-btn {
       border: none;
       background: var(--surface-soft);
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      font-size: 13px;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      font-size: 12px;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -534,14 +526,14 @@
     .photo-tile .name { font-size: 11.5px; font-weight: 700; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .photo-tile .rate { font-size: 11px; font-weight: 800; color: var(--emerald-deep); background: var(--emerald-tint); padding: 2px 7px; border-radius: 6px; }
 
-    /* 4-in-1 Billing Action Tools (Photo Match, Loose Item, Voice Mic, Kachcha +₹) */
-    .billing-tools-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    /* Clean 3-Button Billing Action Bar (Unified Camera Hub, Voice Mic, Kachcha +₹) */
+    .billing-tools-3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 9px; }
     .tool-btn {
       border: none;
-      border-radius: 15px;
-      padding: 11px 4px;
+      border-radius: 16px;
+      padding: 13px 8px;
       font-weight: 800;
-      font-size: 11.5px;
+      font-size: 13px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -550,29 +542,39 @@
       cursor: pointer;
       text-align: center;
     }
-    .tool-btn:active { transform: scale(0.95); }
-    .tool-btn.snap { background: #0f172a; color: #fff; }
-    .tool-btn.loose { background: var(--gold-tint); color: #92400e; border: 1px solid rgba(217, 119, 6, 0.3); }
-    .tool-btn.mic { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
-    .tool-btn.calc { background: var(--royal-tint); color: var(--royal-deep); border: 1px solid rgba(37, 99, 235, 0.2); }
+    .tool-btn:active { transform: scale(0.96); }
+    .tool-btn.hub {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+    }
+    .tool-btn.mic {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #fff;
+    }
+    .tool-btn.calc {
+      background: var(--royal-tint);
+      color: var(--royal-deep);
+      border: 1px solid rgba(37, 99, 235, 0.2);
+    }
 
-    /* Sticky 3-Way Billing Checkout Bar */
+    /* Sticky 3-Way Billing Checkout Bar (100% Width on Mobile) */
     .checkout-bar {
       position: fixed;
       bottom: 0;
       left: 50%;
       transform: translateX(-50%);
       width: 100%;
-      max-width: 460px;
       background: #0f172a;
       color: #fff;
-      padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) 12px;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom)) 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       z-index: 60;
     }
+    @media (min-width: 768px) { .checkout-bar { max-width: 480px; } }
     .checkout-total { cursor: pointer; min-width: 0; }
     .checkout-total small { display: flex; align-items: center; gap: 4px; font-size: 10.5px; color: #fde047; font-weight: 700; }
     .checkout-total strong { font-size: 20px; font-weight: 800; }
@@ -581,7 +583,7 @@
     .pay-btn {
       border: none;
       border-radius: 11px;
-      padding: 11px 10px;
+      padding: 11px 11px;
       font-size: 13px;
       font-weight: 800;
       cursor: pointer;
@@ -592,6 +594,76 @@
     .pay-btn.online { background: #10b981; color: #052e16; }
     .pay-btn.cash { background: #f59e0b; color: #0f172a; }
     .pay-btn.udhaar { background: #e11d48; color: #fff; }
+
+    /* Marked Viewfinder Target Box inside Unified Camera Hub */
+    .scanner-viewport-card {
+      background: #0f172a;
+      border-radius: 18px;
+      overflow: hidden;
+      position: relative;
+      border: 2px solid #10b981;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    #unifiedQrReader { width: 100%; min-height: 210px; }
+    .scan-reticle-overlay {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -58%);
+      width: 220px;
+      height: 120px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .scan-corner {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-color: #34d399;
+      border-style: solid;
+    }
+    .scan-corner.tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-radius: 8px 0 0 0; }
+    .scan-corner.tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-radius: 0 8px 0 0; }
+    .scan-corner.bl { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-radius: 0 0 0 8px; }
+    .scan-corner.br { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-radius: 0 0 8px 0; }
+    .scan-laser {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      height: 2px;
+      background: #34d399;
+      box-shadow: 0 0 10px #34d399;
+      animation: laserSweep 1.6s infinite alternate ease-in-out;
+    }
+    @keyframes laserSweep { from { top: 10%; } to { top: 88%; } }
+
+    .scanner-bottom-strip {
+      position: relative;
+      z-index: 12;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .torch-btn {
+      background: #f59e0b;
+      color: #0f172a;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .torch-btn.active { background: #fef08a; box-shadow: 0 0 10px #facc15; }
 
     /* Khata & Stock Cards */
     .list-card {
@@ -708,15 +780,15 @@
 
     /* Customer Online Store View */
     .store-hero { background: linear-gradient(135deg, #064e3b, #059669); color: #fff; padding: 18px 16px; border-radius: 0 0 24px 24px; }
-    .delivery-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #e2e8f0; padding: 4px; border-radius: 12px; }
-    .del-opt { border: none; padding: 10px; border-radius: 9px; font-weight: 800; font-size: 13.5px; cursor: pointer; background: transparent; color: var(--ink-soft); }
+    .delivery-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e2e8f0; padding: 4px; border-radius: 13px; }
+    .del-opt { border: none; padding: 10px 6px; border-radius: 10px; font-weight: 800; font-size: 12.5px; cursor: pointer; background: transparent; color: var(--ink-soft); }
     .del-opt.active { background: #fff; color: var(--emerald-deep); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
 
-    /* Modals */
+    /* Fixed Bottom Sheet / Drawer — 100% Full Mobile Width across ALL Resolutions */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.6);
+      background: rgba(15, 23, 42, 0.58);
       backdrop-filter: blur(4px);
       display: none;
       align-items: flex-end;
@@ -727,20 +799,31 @@
     .modal-sheet {
       background: #fff;
       width: 100%;
-      max-width: 460px;
-      border-radius: 24px 24px 0 0;
-      padding: 20px 18px calc(20px + env(safe-area-inset-bottom)) 18px;
+      border-radius: 26px 26px 0 0;
+      padding: 12px 18px calc(22px + env(safe-area-inset-bottom)) 18px;
       max-height: 92dvh;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      animation: slideUp 0.22s ease-out;
+      box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.22);
+      animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @media (min-width: 768px) {
+      .modal-sheet { max-width: 480px; }
+    }
+    .drawer-handle {
+      width: 42px;
+      height: 4px;
+      border-radius: 99px;
+      background: #cbd5e1;
+      margin: 0 auto 4px auto;
+      flex-shrink: 0;
     }
     @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
     .modal-head { display: flex; align-items: center; justify-content: space-between; }
     .modal-head h3 { font-size: 17.5px; font-weight: 800; }
-    .close-x { background: var(--surface-soft); border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .close-x { background: var(--surface-soft); border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 16px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 
     /* Numpad */
     .calc-display { background: #0f172a; color: #34d399; font-size: 32px; font-weight: 800; padding: 14px 18px; border-radius: 14px; text-align: right; }
@@ -795,9 +878,6 @@
       cursor: pointer;
     }
     .sample-chip:active { background: #f59e0b; color: #fff; }
-
-    .qty-stepper { display: flex; align-items: center; gap: 6px; background: var(--surface-soft); border-radius: 9px; padding: 3px; }
-    .qty-stepper button { width: 28px; height: 28px; border: none; background: #fff; border-radius: 7px; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
 
     @media print {
       body * { visibility: hidden; }
@@ -883,12 +963,12 @@
 
     <!-- Luxury Quick Snap & Tools Card -->
     <div class="home-utility-card">
-      <button class="snap-banner-btn" onclick="openPhotoMatchModal('BILL')">
+      <button class="snap-banner-btn" onclick="openSmartCameraHub('PHOTO', 'BILL')">
         <div style="display:flex; align-items:center; gap:12px;">
           <div style="width:42px; height:42px; border-radius:12px; background:rgba(16,185,129,0.2); display:flex; align-items:center; justify-content:center; font-size:22px;">📸</div>
           <div>
-            <div style="font-size:14.5px; font-weight:800; color:#fff;">Photo Se Product Pehchanein</div>
-            <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">Item ki photo khinchein — Naam, Rate & Stock khud aayega</div>
+            <div style="font-size:14.5px; font-weight:800; color:#fff;">Scan / Photo Se Item Jodein</div>
+            <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">Barcode scan, Photo match ya Loose item — sab ek jagah</div>
           </div>
         </div>
         <span style="color:#34d399; font-weight:800; font-size:18px;">→</span>
@@ -907,52 +987,39 @@
     </div>
   </main>
 
-  <!-- ==================== 2. BILLING VIEW ==================== -->
+  <!-- ==================== 2. BILLING VIEW (CLEAN HEADER + [- QTY +] + UNIFIED HUB) ==================== -->
   <section id="view-billing" class="view">
     <div class="sub-header">
-      <button class="back-btn" onclick="stopSplitScanner(); switchView('home')">← Home</button>
-      <button id="splitScanToggleBtn" class="back-btn" style="background:var(--royal-tint); color:var(--royal-deep); border-color:rgba(37,99,235,0.25);" onclick="toggleSplitScanner()">📷 Live Scan: OFF</button>
+      <button class="back-btn" onclick="switchView('home')">← Home</button>
+      <div class="screen-title">Naya Bill (Parchi)</div>
       <button class="back-btn" style="color:var(--crimson);" onclick="clearCart()">🗑️ Saaf</button>
     </div>
 
-    <!-- Split-Screen Live Camera Barcode Scanner + Torch -->
-    <div id="splitScannerWrap" class="split-scanner-wrap">
-      <div id="splitScannerReader"></div>
-      <div class="scanner-overlay-bar">
-        <span id="splitScanStatus">📷 Packet ka barcode saamne rakhein</span>
-        <div style="display:flex; gap:6px;">
-          <button id="torchToggleBtn" class="torch-btn" onclick="toggleScannerTorch()">🔦 Torch</button>
-          <button class="torch-btn" style="background:#e11d48; color:#fff;" onclick="toggleSplitScanner()">✕</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Live Parchi -->
+    <!-- Live Parchi with [- Qty +] Stepper + Edit + Delete -->
     <div id="parchiBox" class="parchi-box"></div>
 
     <!-- Fast Photo Grid -->
     <div style="display:flex; justify-content:space-between; align-items:center;">
       <div class="section-tag" id="gridTag">1-Tap Photo Grid (Chunein)</div>
-      <button style="background:none; border:none; color:var(--royal); font-weight:800; font-size:12.5px; cursor:pointer;" onclick="openProductModal(null)">+ Naya Item</button>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button style="background:var(--gold-tint); border:1px solid #f59e0b; color:#92400e; padding:3px 9px; border-radius:8px; font-weight:800; font-size:11.5px; cursor:pointer;" onclick="openSmartCameraHub('LOOSE', 'BILL')">🌾 Loose</button>
+        <button style="background:none; border:none; color:var(--royal); font-weight:800; font-size:12.5px; cursor:pointer;" onclick="openProductModal(null)">+ Naya Item</button>
+      </div>
     </div>
     <div id="photoGrid" class="photo-grid"></div>
 
-    <!-- 4-in-1 Billing Tools (Photo Match, Loose Item, Voice Mic, Kachcha +₹) -->
-    <div class="billing-tools-4">
-      <button class="tool-btn snap" onclick="openPhotoMatchModal('BILL')">
-        <span style="font-size:20px;">📸</span>
-        <span>Photo Match</span>
-      </button>
-      <button class="tool-btn loose" onclick="openLooseItemModal()">
-        <span style="font-size:20px;">🌾</span>
-        <span>Loose Item</span>
+    <!-- Clean 3-Button Billing Toolbar (Unified Scan/Photo/Loose Hub, Bol Kar, +₹ Calc) -->
+    <div class="billing-tools-3">
+      <button class="tool-btn hub" onclick="openSmartCameraHub('SCAN', 'BILL')">
+        <span style="font-size:21px;">📷</span>
+        <span>Scan / Photo</span>
       </button>
       <button class="tool-btn mic" onclick="openModal('voiceModal')">
-        <span style="font-size:20px;">🎤</span>
+        <span style="font-size:21px;">🎤</span>
         <span>Bol Kar</span>
       </button>
       <button class="tool-btn calc" onclick="openKachchaCalc(false)">
-        <span style="font-size:20px;">🧮</span>
+        <span style="font-size:21px;">🧮</span>
         <span>+ ₹ Calc</span>
       </button>
     </div>
@@ -1004,7 +1071,7 @@
       <button class="back-btn" onclick="switchView('home')">← Home</button>
       <div class="screen-title" id="stockScreenHeading">Maal / Stock</div>
       <div style="display:flex; gap:5px;">
-        <button class="back-btn" style="background:#0f172a; color:#fff; border:none;" onclick="openPhotoMatchModal('STOCK')" title="Photo Se Item Khojein">📸</button>
+        <button class="back-btn" style="background:#0f172a; color:#fff; border:none;" onclick="openSmartCameraHub('SCAN', 'STOCK')" title="Scan / Photo Se Item Khojein">📷</button>
         <button class="back-btn" style="background:var(--emerald); color:#fff; border:none;" onclick="openProductModal(null)">+ Item</button>
         <button class="back-btn" style="background:var(--royal); color:#fff; border:none;" onclick="openParchaModal()">🧾 Parcha</button>
       </div>
@@ -1134,40 +1201,117 @@
   </section>
 </div>
 
-<!-- ==================== MODALS ==================== -->
+<!-- ==================== MODALS (ALL 100% FULL-WIDTH EDGE-TO-EDGE ON MOBILE) ==================== -->
 
-<!-- 0. AI PHOTO SE PRODUCT MATCH MODAL (VISUAL + OCR ENGINE) -->
-<div id="photoMatchModal" class="modal-backdrop">
+<!-- 0. UNIFIED SMART CAMERA & ITEM HUB (BARCODE/QR + PHOTO MATCH + LOOSE ITEM) -->
+<div id="smartCameraHubModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3>📸 Photo Se Product Pehchanein</h3>
-      <button class="close-x" onclick="closeModal('photoMatchModal')">✕</button>
+      <h3>📷 Smart Item Scanner & Photo</h3>
+      <button class="close-x" onclick="closeSmartCameraHub()">✕</button>
     </div>
 
-    <label class="camera-box" style="background:#0f172a; color:#fff; border-color:#10b981; padding:18px;">
-      <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoMatchCapture(event)" />
-      <span style="font-size:34px;">📷</span>
-      <div style="text-align:left;">
-        <div style="font-weight:800; font-size:16px;">Product Ki Photo Khinchein</div>
-        <div style="font-size:12px; color:#94a3b8; margin-top:2px;">Database se photo & naam match karke rate dikhayega</div>
-      </div>
-    </label>
+    <!-- 3-Way Instant Mode Switcher -->
+    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:13px;">
+      <button id="hubTabScan" class="del-opt active" onclick="switchHubMode('SCAN')">📷 QR / Barcode</button>
+      <button id="hubTabPhoto" class="del-opt" onclick="switchHubMode('PHOTO')">📸 Photo Match</button>
+      <button id="hubTabLoose" class="del-opt" onclick="switchHubMode('LOOSE')">🌾 Loose Item</button>
+    </div>
 
-    <!-- Captured Photo Preview & Status -->
-    <div id="photoMatchResultArea" style="display:none; flex-direction:column; gap:10px;">
-      <div style="display:flex; align-items:center; gap:12px; background:var(--surface-soft); padding:10px; border-radius:14px;">
-        <img id="snappedProdImg" src="" style="width:64px; height:64px; border-radius:12px; object-fit:cover; border:2px solid var(--emerald);" />
-        <div style="flex:1;">
-          <div id="photoMatchStatusBadge" style="font-size:12px; font-weight:800; color:var(--emerald-deep);">🔍 Database check ho raha hai...</div>
-          <div id="photoOcrTextHint" style="font-size:11.5px; color:var(--ink-soft); margin-top:2px;"></div>
+    <!-- TAB 1: BARCODE / QR SCANNER WITH MARKED TARGET FRAME + INLINE SEARCH -->
+    <div id="hubPaneScan" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="scanner-viewport-card">
+        <div id="unifiedQrReader"></div>
+        <!-- Marked Target Box -->
+        <div class="scan-reticle-overlay">
+          <div class="scan-corner tl"></div>
+          <div class="scan-corner tr"></div>
+          <div class="scan-corner bl"></div>
+          <div class="scan-corner br"></div>
+          <div class="scan-laser"></div>
+        </div>
+        <div class="scanner-bottom-strip">
+          <span id="hubScanStatusText">Box mein QR ya Barcode rakhein</span>
+          <button id="hubTorchBtn" class="torch-btn" onclick="toggleHubTorch()">🔦 Torch</button>
         </div>
       </div>
 
-      <div id="photoMatchCardsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <!-- Direct Photo Click Shortcut inside Scanner -->
+      <label class="full-btn teal" style="cursor:pointer; margin:0;">
+        <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="switchHubMode('PHOTO'); handlePhotoMatchCapture(event);" />
+        <span>📸</span>
+        <span>Barcode Nahi Hai? Direct Photo Khinch Kar Match Karein</span>
+      </label>
 
-      <button class="full-btn blue" onclick="createNewProductFromSnappedPhoto()">
-        ➕ Naya Item Banayein (Is Photo Ke Saath)
-      </button>
+      <!-- Inline Search if barcode is unreadable -->
+      <div class="search-bar">
+        <span>🔍</span>
+        <input type="text" id="hubInlineSearchInput" placeholder="Ya item ka naam / barcode likhein..." oninput="renderHubInlineSearch()" />
+      </div>
+      <div id="hubInlineSearchList" style="display:flex; flex-direction:column; gap:7px; max-height:150px; overflow-y:auto;"></div>
+    </div>
+
+    <!-- TAB 2: PHOTO MATCH (SNAP PRODUCT -> AUTO IDENTIFY FROM DATABASE) -->
+    <div id="hubPanePhoto" style="display:none; flex-direction:column; gap:10px;">
+      <label class="camera-box" style="background:#0f172a; color:#fff; border-color:#10b981; padding:18px;">
+        <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoMatchCapture(event)" />
+        <span style="font-size:34px;">📸</span>
+        <div style="text-align:left;">
+          <div style="font-weight:800; font-size:15.5px;">Product Ki Photo Khinchein</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">Database se photo & naam match karke rate dikhayega</div>
+        </div>
+      </label>
+
+      <div id="photoMatchResultArea" style="display:none; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:12px; background:var(--surface-soft); padding:10px; border-radius:14px;">
+          <img id="snappedProdImg" src="" style="width:62px; height:62px; border-radius:12px; object-fit:cover; border:2px solid var(--emerald);" />
+          <div style="flex:1;">
+            <div id="photoMatchStatusBadge" style="font-size:12px; font-weight:800; color:var(--emerald-deep);">🔍 Database check ho raha hai...</div>
+            <div id="photoOcrTextHint" style="font-size:11.5px; color:var(--ink-soft); margin-top:2px;"></div>
+          </div>
+        </div>
+
+        <div id="photoMatchCardsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+        <button class="full-btn blue" onclick="createNewProductFromSnappedPhoto()">
+          ➕ Naya Item Banayein (Is Photo Ke Saath)
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 3: LOOSE ITEM (KILO / PIECE + 250g / 500g CHIPS) -->
+    <div id="hubPaneLoose" style="display:none; flex-direction:column; gap:10px;">
+      <div class="delivery-toggle">
+        <button id="looseUnitKiloBtn" class="del-opt active" onclick="setLooseUnit('Kg')">⚖️ Kilo / Gram (Kg)</button>
+        <button id="looseUnitPieceBtn" class="del-opt" onclick="setLooseUnit('Pcs')">📦 Piece / Nag (Pcs)</button>
+      </div>
+
+      <input type="text" id="looseNameInput" class="form-input" placeholder="Samaan ka naam (jaise: Chini, Dal, Aloo)" />
+
+      <div id="looseGramChips" class="chip-row">
+        <button class="sample-chip" onclick="setLooseQty(0.25)">250 gm (Pao)</button>
+        <button class="sample-chip" onclick="setLooseQty(0.5)">500 gm (Aadha Kg)</button>
+        <button class="sample-chip" onclick="setLooseQty(1)">1 Kg</button>
+        <button class="sample-chip" onclick="setLooseQty(2)">2 Kg</button>
+      </div>
+
+      <div class="form-grid-2">
+        <div>
+          <small class="section-tag" id="looseQtyLabel">Kitna Kilo? (Qty)</small>
+          <input type="number" step="0.05" id="looseQtyInput" class="form-input" value="1" oninput="updateLoosePreview()" />
+        </div>
+        <div>
+          <small class="section-tag" id="looseRateLabel">1 Kg Ka Rate (₹)</small>
+          <input type="number" id="looseRateInput" class="form-input" placeholder="₹ 45" oninput="updateLoosePreview()" />
+        </div>
+      </div>
+
+      <div id="looseTotalPreview" style="text-align:center; font-size:18px; font-weight:800; color:var(--emerald-deep); background:var(--emerald-tint); padding:10px; border-radius:12px;">
+        Kul Rakam: ₹ 0
+      </div>
+
+      <button class="full-btn green" onclick="confirmAddLooseItem()">✔ Parchi Mein Jodein</button>
     </div>
   </div>
 </div>
@@ -1175,6 +1319,7 @@
 <!-- 1. Multi-Business, Staff 6-Digit Code, UPI & Cloud Sync Modal -->
 <div id="shopModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>Dukaan, Staff & Cloud Settings</h3>
       <button class="close-x" onclick="closeModal('shopModal')">✕</button>
@@ -1243,6 +1388,7 @@
 <!-- 2. Online QR Payment Confirmation Modal -->
 <div id="onlineQrModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>📱 Grahak Se Online Payment Lein</h3>
       <button class="close-x" onclick="closeModal('onlineQrModal')">✕</button>
@@ -1260,6 +1406,7 @@
 <!-- 3. Thermal Printer Receipt Modal -->
 <div id="billReceiptModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>🧾 Bill Taiyaar Hai (See Bill)</h3>
       <button class="close-x" onclick="closeModal('billReceiptModal')">✕</button>
@@ -1285,50 +1432,10 @@
   </div>
 </div>
 
-<!-- 4. Loose Item Modal -->
-<div id="looseItemModal" class="modal-backdrop">
-  <div class="modal-sheet">
-    <div class="modal-head">
-      <h3>🌾 Khula Samaan (Loose Item)</h3>
-      <button class="close-x" onclick="closeModal('looseItemModal')">✕</button>
-    </div>
-
-    <div class="delivery-toggle">
-      <button id="looseUnitKiloBtn" class="del-opt active" onclick="setLooseUnit('Kg')">⚖️ Kilo / Gram (Kg)</button>
-      <button id="looseUnitPieceBtn" class="del-opt" onclick="setLooseUnit('Pcs')">📦 Piece / Nag (Pcs)</button>
-    </div>
-
-    <input type="text" id="looseNameInput" class="form-input" placeholder="Samaan ka naam (jaise: Chini, Dal, Aloo)" />
-
-    <div id="looseGramChips" class="chip-row">
-      <button class="sample-chip" onclick="setLooseQty(0.25)">250 gm (Pao)</button>
-      <button class="sample-chip" onclick="setLooseQty(0.5)">500 gm (Aadha Kg)</button>
-      <button class="sample-chip" onclick="setLooseQty(1)">1 Kg</button>
-      <button class="sample-chip" onclick="setLooseQty(2)">2 Kg</button>
-    </div>
-
-    <div class="form-grid-2">
-      <div>
-        <small class="section-tag" id="looseQtyLabel">Kitna Kilo? (Qty)</small>
-        <input type="number" step="0.05" id="looseQtyInput" class="form-input" value="1" oninput="updateLoosePreview()" />
-      </div>
-      <div>
-        <small class="section-tag" id="looseRateLabel">1 Kg Ka Rate (₹)</small>
-        <input type="number" id="looseRateInput" class="form-input" placeholder="₹ 45" oninput="updateLoosePreview()" />
-      </div>
-    </div>
-
-    <div id="looseTotalPreview" style="text-align:center; font-size:18px; font-weight:800; color:var(--emerald-deep); background:var(--emerald-tint); padding:10px; border-radius:12px;">
-      Kul Rakam: ₹ 0
-    </div>
-
-    <button class="full-btn green" onclick="confirmAddLooseItem()">✔ Parchi Mein Jodein</button>
-  </div>
-</div>
-
-<!-- 5. In-Bill Item Edit Modal -->
+<!-- 4. In-Bill Item Edit Modal -->
 <div id="editCartItemModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>✏️ Item Sudharein</h3>
       <button class="close-x" onclick="closeModal('editCartItemModal')">✕</button>
@@ -1352,9 +1459,10 @@
   </div>
 </div>
 
-<!-- 6. Bargaining Discount Modal -->
+<!-- 5. Bargaining Discount Modal -->
 <div id="bargainModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>💰 Final Bill Amount (Chhoot / Discount)</h3>
       <button class="close-x" onclick="closeModal('bargainModal')">✕</button>
@@ -1374,9 +1482,10 @@
   </div>
 </div>
 
-<!-- 7. Sales Analytics Modal -->
+<!-- 6. Sales Analytics Modal -->
 <div id="salesAnalyticsModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>📊 Bikri Aur Top Items</h3>
       <button class="close-x" onclick="closeModal('salesAnalyticsModal')">✕</button>
@@ -1401,9 +1510,10 @@
   </div>
 </div>
 
-<!-- 8. Add / Edit Product + Custom Barcode Generator -->
+<!-- 7. Add / Edit Product + Custom Barcode Generator -->
 <div id="productModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3 id="prodModalHeading">+ Naya Item Jodein</h3>
       <button class="close-x" onclick="closeModal('productModal')">✕</button>
@@ -1483,9 +1593,10 @@
   </div>
 </div>
 
-<!-- 9. Kachcha Calculator (+₹) Modal -->
+<!-- 8. Kachcha Calculator (+₹) Modal -->
 <div id="calcModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3 id="calcModalTitle">🧮 Kachcha Parcha (+ ₹)</h3>
       <button class="close-x" onclick="closeModal('calcModal')">✕</button>
@@ -1508,9 +1619,10 @@
   </div>
 </div>
 
-<!-- 10. Voice Billing Mic Modal -->
+<!-- 9. Voice Billing Mic Modal -->
 <div id="voiceModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>🎤 Bol Kar Bill Banao</h3>
       <button class="close-x" onclick="closeModal('voiceModal')">✕</button>
@@ -1525,9 +1637,10 @@
   </div>
 </div>
 
-<!-- 11. Udhaar Customer Picker Modal -->
+<!-- 10. Udhaar Customer Picker Modal -->
 <div id="udhaarPickModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>🔴 Kis Grahak Ke Khate Mein Likhein?</h3>
       <button class="close-x" onclick="closeModal('udhaarPickModal')">✕</button>
@@ -1537,9 +1650,10 @@
   </div>
 </div>
 
-<!-- 12. Partial Jama Modal -->
+<!-- 11. Partial Jama Modal -->
 <div id="jamaModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3 id="jamaCustomerTitle">Paise Jama Karein</h3>
       <button class="close-x" onclick="closeModal('jamaModal')">✕</button>
@@ -1549,9 +1663,10 @@
   </div>
 </div>
 
-<!-- 13. Add Customer with Photo & Mohalla Modal -->
+<!-- 12. Add Customer with Photo & Mohalla Modal -->
 <div id="addCustomerModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>+ Naya Grahak Jodein</h3>
       <button class="close-x" onclick="closeModal('addCustomerModal')">✕</button>
@@ -1571,9 +1686,10 @@
   </div>
 </div>
 
-<!-- 14. Wholesaler Parcha Photo & Quick Restock Modal -->
+<!-- 13. Wholesaler Parcha Photo & Quick Restock Modal -->
 <div id="parchaScanModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>📸 Wholesaler Parcha Se Stock Badhayein</h3>
       <button class="close-x" onclick="closeModal('parchaScanModal')">✕</button>
@@ -1593,9 +1709,10 @@
   </div>
 </div>
 
-<!-- 15. Online WhatsApp Store Control & Link Modal -->
+<!-- 14. Online WhatsApp Store Control & Link Modal -->
 <div id="storeModal" class="modal-backdrop">
   <div class="modal-sheet">
+    <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>🟢 Online WhatsApp Dukaan Control</h3>
       <button class="close-x" onclick="closeModal('storeModal')">✕</button>
@@ -1642,7 +1759,7 @@
 <script>
   /* ==================== 0. FIREBASE CLOUD SYNC ENGINE ==================== */
   // YAHAN_APNA_FIREBASE_CONFIG_DAALEIN
-const firebaseConfig = {
+  const firebaseConfig = {
   apiKey: "AIzaSyAstiYKLzuxMRrXlwdpj4jr7ooMrqNmwyY",
   authDomain: "dukaansathi-trial.firebaseapp.com",
   projectId: "dukaansathi-trial",
@@ -1650,7 +1767,6 @@ const firebaseConfig = {
   messagingSenderId: "381595168245",
   appId: "1:381595168245:web:2430df859224f5d9f704bc"
 };
-
   let db = null;
   const isFirebaseConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YAHAN_APNA");
 
@@ -1725,9 +1841,8 @@ const firebaseConfig = {
   }
 
   /* ==================== 2. VISUAL FINGERPRINT ENGINE (PHOTO-TO-PRODUCT MATCH) ==================== */
-  // Computes a compact 48-value normalized RGB grid signature from any image/dataURL
   function computeVisualSignatureFromImage(img) {
-    const size = 4; // 4x4 grid * 3 channels = 48 features (lightweight for localStorage & Firebase)
+    const size = 4;
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
@@ -1736,17 +1851,11 @@ const firebaseConfig = {
     const data = ctx.getImageData(0, 0, size, size).data;
     const sig = [];
     for (let i = 0; i < data.length; i += 4) {
-      sig.push(Math.round((data[i] / 255) * 100));     // R
-      sig.push(Math.round((data[i + 1] / 255) * 100)); // G
-      sig.push(Math.round((data[i + 2] / 255) * 100)); // B
+      sig.push(Math.round((data[i] / 255) * 100));
+      sig.push(Math.round((data[i + 1] / 255) * 100));
+      sig.push(Math.round((data[i + 2] / 255) * 100));
     }
     return sig;
-  }
-
-  function computeVisualSignatureFromDataUrl(dataUrl, callback) {
-    const img = new Image();
-    img.onload = () => callback(computeVisualSignatureFromImage(img));
-    img.src = dataUrl;
   }
 
   function compareVisualSignatures(sigA, sigB) {
@@ -1755,8 +1864,7 @@ const firebaseConfig = {
     for (let i = 0; i < sigA.length; i++) {
       diffSum += Math.abs(sigA[i] - sigB[i]);
     }
-    const maxDiff = sigA.length * 100;
-    return Math.max(0, Math.round((1 - diffSum / maxDiff) * 100));
+    return Math.max(0, Math.round((1 - diffSum / (sigA.length * 100)) * 100));
   }
 
   function compressImageFile(file, maxSize, callback) {
@@ -1771,9 +1879,7 @@ const firebaseConfig = {
         canvas.width = w;
         canvas.height = h;
         canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.68);
-        const visSig = computeVisualSignatureFromImage(img);
-        callback(dataUrl, visSig);
+        callback(canvas.toDataURL("image/jpeg", 0.68), computeVisualSignatureFromImage(img));
       };
       img.src = e.target.result;
     };
@@ -1932,18 +2038,11 @@ const firebaseConfig = {
 
   async function linkAndRestorePhone() {
     const inputVal = document.getElementById("ownerPhoneInput").value.replace(/\D/g, "");
-    if (inputVal.length < 10) {
-      speak("Kripya 10 ankon ka sahi mobile number daalein.");
-      return;
-    }
+    if (inputVal.length < 10) { speak("Kripya 10 ankon ka sahi mobile number daalein."); return; }
     OWNER_PHONE = inputVal;
     localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
 
-    if (!db) {
-      closeModal("shopModal");
-      speak("Mobile number local phone mein save ho gaya hai.");
-      return;
-    }
+    if (!db) { closeModal("shopModal"); speak("Mobile number local phone mein save ho gaya hai."); return; }
 
     try {
       const docSnap = await db.collection("dukaan_backups").doc(OWNER_PHONE).get();
@@ -1966,19 +2065,167 @@ const firebaseConfig = {
     }
   }
 
-  /* ==================== 4. PHOTO-TO-PRODUCT RECOGNITION ENGINE ==================== */
-  let photoMatchContext = "BILL"; // 'BILL' or 'STOCK'
+  /* ==================== 4. UNIFIED SMART CAMERA HUB (SCAN + PHOTO MATCH + LOOSE) ==================== */
+  let hubContext = "BILL"; // 'BILL' or 'STOCK'
+  let unifiedScanner = null;
+  let hubTorchOn = false;
+  let hubScanCooldown = 0;
+
   let lastSnappedPhotoDataUrl = "";
   let lastSnappedVisSig = null;
 
-  function openPhotoMatchModal(context = "BILL") {
-    photoMatchContext = context;
+  function openSmartCameraHub(initialMode = "SCAN", context = "BILL") {
+    hubContext = context;
     lastSnappedPhotoDataUrl = "";
     lastSnappedVisSig = null;
     document.getElementById("photoMatchResultArea").style.display = "none";
-    openModal("photoMatchModal");
+    document.getElementById("hubInlineSearchInput").value = "";
+    openModal("smartCameraHubModal");
+    switchHubMode(initialMode);
   }
 
+  function closeSmartCameraHub() {
+    stopUnifiedScanner();
+    closeModal("smartCameraHubModal");
+  }
+
+  function switchHubMode(mode) {
+    tapHaptic();
+    document.getElementById("hubTabScan").className = "del-opt" + (mode === "SCAN" ? " active" : "");
+    document.getElementById("hubTabPhoto").className = "del-opt" + (mode === "PHOTO" ? " active" : "");
+    document.getElementById("hubTabLoose").className = "del-opt" + (mode === "LOOSE" ? " active" : "");
+
+    document.getElementById("hubPaneScan").style.display = mode === "SCAN" ? "flex" : "none";
+    document.getElementById("hubPanePhoto").style.display = mode === "PHOTO" ? "flex" : "none";
+    document.getElementById("hubPaneLoose").style.display = mode === "LOOSE" ? "flex" : "none";
+
+    if (mode === "SCAN") {
+      renderHubInlineSearch();
+      startUnifiedScanner();
+    } else {
+      stopUnifiedScanner();
+    }
+
+    if (mode === "LOOSE") {
+      setLooseUnit("Kg");
+      document.getElementById("looseNameInput").value = "";
+      document.getElementById("looseQtyInput").value = "1";
+      document.getElementById("looseRateInput").value = "";
+      updateLoosePreview();
+    }
+  }
+
+  function startUnifiedScanner() {
+    if (unifiedScanner) return;
+    document.getElementById("hubScanStatusText").innerText = "Camera khul raha hai...";
+
+    if (typeof Html5Qrcode === "undefined") {
+      document.getElementById("hubScanStatusText").innerText = "Neeche se item search karein ya Photo khinchein";
+      return;
+    }
+
+    setTimeout(() => {
+      try {
+        unifiedScanner = new Html5Qrcode("unifiedQrReader");
+        unifiedScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 215, height: 115 } },
+          (decodedText) => {
+            const now = Date.now();
+            if (now - hubScanCooldown < 1600) return;
+            hubScanCooldown = now;
+            playBeep();
+            handleHubScannedBarcode(decodedText);
+          },
+          () => {}
+        ).then(() => {
+          document.getElementById("hubScanStatusText").innerText = "Box mein QR ya Barcode rakhein";
+        }).catch(() => {
+          document.getElementById("hubScanStatusText").innerText = "Camera permission allow karein ya Photo khinchein";
+        });
+      } catch (e) {}
+    }, 200);
+  }
+
+  function stopUnifiedScanner() {
+    hubTorchOn = false;
+    const tBtn = document.getElementById("hubTorchBtn");
+    if (tBtn) { tBtn.className = "torch-btn"; tBtn.innerText = "🔦 Torch"; }
+
+    if (unifiedScanner) {
+      unifiedScanner.stop().then(() => {
+        unifiedScanner.clear();
+        unifiedScanner = null;
+      }).catch(() => { unifiedScanner = null; });
+    }
+  }
+
+  async function toggleHubTorch() {
+    if (!unifiedScanner) return;
+    try {
+      hubTorchOn = !hubTorchOn;
+      await unifiedScanner.applyVideoConstraints({ advanced: [{ torch: hubTorchOn }] });
+      const tBtn = document.getElementById("hubTorchBtn");
+      tBtn.className = "torch-btn" + (hubTorchOn ? " active" : "");
+      tBtn.innerText = hubTorchOn ? "🔦 Torch: ON" : "🔦 Torch";
+    } catch (e) {
+      speak("Is camera mein torch support nahi hai.");
+    }
+  }
+
+  function handleHubScannedBarcode(code) {
+    const clean = (code || "").trim();
+    if (!clean) return;
+    const shop = getActiveShop();
+    const matched = shop.products.find(p => p.barcode && p.barcode === clean);
+
+    if (matched) {
+      if (hubContext === "BILL") {
+        if (!document.getElementById("view-billing").classList.contains("active")) switchView("billing");
+        addProductToCart(matched.id, 1);
+        speak(matched.name + ", " + matched.sell + " rupaye.");
+      } else {
+        closeSmartCameraHub();
+        openProductModal(matched.id);
+      }
+    } else {
+      closeSmartCameraHub();
+      speak("Naya barcode mila. Rate daal kar save karein.");
+      openProductModal(null, clean);
+    }
+  }
+
+  function renderHubInlineSearch() {
+    const shop = getActiveShop();
+    const q = (document.getElementById("hubInlineSearchInput").value || "").toLowerCase().trim();
+    const list = shop.products.filter(p =>
+      !q || p.name.toLowerCase().includes(q) || (p.barcode && p.barcode.includes(q))
+    ).slice(0, 5);
+
+    document.getElementById("hubInlineSearchList").innerHTML = list.map(p => `
+      <div class="list-card" style="padding:8px 12px; cursor:pointer;" onclick="selectHubSearchItem('${p.id}')">
+        <div class="avatar-circle" style="width:36px; height:36px; border-radius:10px; font-size:18px;">${renderProductVisual(p, false)}</div>
+        <div class="card-info">
+          <h4 style="font-size:14px;">${p.name}</h4>
+          <small>₹${p.sell} • Stock: ${p.stock} ${p.unit}</small>
+        </div>
+        <span style="font-weight:800; color:var(--emerald); font-size:13px;">${hubContext === 'BILL' ? '+ Jodein' : 'Edit'}</span>
+      </div>
+    `).join("");
+  }
+
+  function selectHubSearchItem(prodId) {
+    if (hubContext === "BILL") {
+      if (!document.getElementById("view-billing").classList.contains("active")) switchView("billing");
+      addProductToCart(prodId, 1);
+      speak("Item bill mein jud gaya.");
+    } else {
+      closeSmartCameraHub();
+      openProductModal(prodId);
+    }
+  }
+
+  /* Photo-to-Product Recognition inside Hub */
   async function handlePhotoMatchCapture(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -1998,18 +2245,13 @@ const firebaseConfig = {
         try {
           const res = await Tesseract.recognize(dataUrl, "eng");
           ocrDetectedText = (res && res.data && res.data.text ? res.data.text : "")
-            .toLowerCase()
-            .replace(/[^a-z0-9\s]/g, " ")
-            .replace(/\s+/g, " ")
-            .trim();
+            .toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
         } catch (e) {}
       }
 
-      if (ocrDetectedText) {
-        document.getElementById("photoOcrTextHint").innerText = "Packet par padha: \"" + ocrDetectedText.slice(0, 42) + "\"";
-      } else {
-        document.getElementById("photoOcrTextHint").innerText = "Saved product photos se visual match kiya gaya";
-      }
+      document.getElementById("photoOcrTextHint").innerText = ocrDetectedText
+        ? "Packet par padha: \"" + ocrDetectedText.slice(0, 40) + "\""
+        : "Saved product photos se visual match kiya gaya";
 
       runDatabaseProductMatch(snappedSig, ocrDetectedText);
     });
@@ -2019,24 +2261,16 @@ const firebaseConfig = {
     const shop = getActiveShop();
     const scored = shop.products.map(p => {
       let score = 0;
-
-      // 1. Visual Fingerprint Match (if product already has a saved photo & signature)
       if (p.visSig && snappedSig) {
         const visSim = compareVisualSignatures(p.visSig, snappedSig);
         if (visSim >= 65) score += visSim;
       }
-
-      // 2. Packet Text / Keyword Match (works across all businesses even without saved photo)
       if (ocrText) {
         const words = p.name.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(" ").filter(w => w.length >= 3);
-        const kws = [...words, ...(p.keywords || [])];
-        kws.forEach(kw => {
-          if (ocrText.includes(kw.toLowerCase())) {
-            score += 45;
-          }
+        [...words, ...(p.keywords || [])].forEach(kw => {
+          if (ocrText.includes(kw.toLowerCase())) score += 45;
         });
       }
-
       return { product: p, score: Math.min(99, score) };
     });
 
@@ -2045,11 +2279,7 @@ const firebaseConfig = {
 
     if (matches.length === 0) {
       document.getElementById("photoMatchStatusBadge").innerText = "⚠️ Database mein exact match nahi mila";
-      listBox.innerHTML = `
-        <div class="parchi-empty" style="padding:14px;">
-          Is product ki photo pehle se save nahi hai.<br/>Neeche button dabakar is photo ke saath naya item save karein—agli baar khud pehchan lega!
-        </div>
-      `;
+      listBox.innerHTML = `<div class="parchi-empty" style="padding:12px;">Is product ki photo pehle se save nahi hai. Neeche button dabakar save karein—agli baar khud pehchan lega!</div>`;
       speak("Yeh naya product lag raha hai. Rate daal kar save kar lein.");
       return;
     }
@@ -2060,9 +2290,9 @@ const firebaseConfig = {
 
     listBox.innerHTML = matches.map((m, idx) => {
       const p = m.product;
-      const actionBtn = photoMatchContext === "BILL"
+      const actionBtn = hubContext === "BILL"
         ? `<button class="mini-btn wa" style="padding:10px 12px;" onclick="selectMatchedProductForBill('${p.id}')">➕ Bill Mein Jodein</button>`
-        : `<button class="mini-btn jama" style="padding:10px 12px;" onclick="closeModal('photoMatchModal'); openProductModal('${p.id}')">✏️ Stock / Rate</button>`;
+        : `<button class="mini-btn jama" style="padding:10px 12px;" onclick="closeSmartCameraHub(); openProductModal('${p.id}')">✏️ Stock / Rate</button>`;
 
       return `
         <div class="list-card" style="border-color:${idx === 0 ? 'var(--emerald)' : 'var(--border)'}; background:${idx === 0 ? 'var(--emerald-tint)' : '#fff'};">
@@ -2079,17 +2309,15 @@ const firebaseConfig = {
   }
 
   function selectMatchedProductForBill(prodId) {
-    closeModal("photoMatchModal");
-    if (!document.getElementById("view-billing").classList.contains("active")) {
-      switchView("billing");
-    }
+    closeSmartCameraHub();
+    if (!document.getElementById("view-billing").classList.contains("active")) switchView("billing");
     addProductToCart(prodId, 1);
   }
 
   function createNewProductFromSnappedPhoto() {
     const savedPhoto = lastSnappedPhotoDataUrl;
     const savedSig = lastSnappedVisSig;
-    closeModal("photoMatchModal");
+    closeSmartCameraHub();
     openProductModal(null, "");
     if (savedPhoto) {
       tempProdPhoto = savedPhoto;
@@ -2097,6 +2325,42 @@ const firebaseConfig = {
       document.getElementById("prodPhotoPreview").innerHTML =
         `<img src="${savedPhoto}" style="width:54px; height:54px; border-radius:12px; object-fit:cover;" />`;
     }
+  }
+
+  /* Loose Item Logic inside Hub */
+  let looseUnitMode = "Kg";
+  function setLooseUnit(unit) {
+    looseUnitMode = unit;
+    document.getElementById("looseUnitKiloBtn").className = "del-opt" + (unit === "Kg" ? " active" : "");
+    document.getElementById("looseUnitPieceBtn").className = "del-opt" + (unit === "Pcs" ? " active" : "");
+    document.getElementById("looseGramChips").style.display = unit === "Kg" ? "flex" : "none";
+    document.getElementById("looseQtyLabel").innerText = unit === "Kg" ? "Kitna Kilo? (Qty)" : "Kitne Piece?";
+    document.getElementById("looseRateLabel").innerText = unit === "Kg" ? "1 Kg Ka Rate (₹)" : "1 Piece Ka Rate (₹)";
+    updateLoosePreview();
+  }
+
+  function setLooseQty(val) { tapHaptic(); document.getElementById("looseQtyInput").value = val; updateLoosePreview(); }
+
+  function updateLoosePreview() {
+    const q = parseFloat(document.getElementById("looseQtyInput").value) || 0;
+    const r = parseFloat(document.getElementById("looseRateInput").value) || 0;
+    document.getElementById("looseTotalPreview").innerText = "Kul Rakam: ₹ " + (Math.round(q * r * 10) / 10);
+  }
+
+  function confirmAddLooseItem() {
+    const name = document.getElementById("looseNameInput").value.trim() || (looseUnitMode === "Kg" ? "Khula Samaan" : "Loose Piece");
+    const qty = parseFloat(document.getElementById("looseQtyInput").value);
+    const rate = parseFloat(document.getElementById("looseRateInput").value);
+    if (!qty || qty <= 0 || !rate || rate <= 0) { speak("Kripya matra aur rate daalein."); return; }
+
+    if (!document.getElementById("view-billing").classList.contains("active")) switchView("billing");
+    cart.push({
+      id: "loose_" + Date.now(), name, emoji: looseUnitMode === "Kg" ? "🌾" : "📦",
+      unit: looseUnitMode, buy: Math.round(rate * 0.85), sell: rate, origSell: rate, qty
+    });
+    closeSmartCameraHub();
+    renderBilling();
+    speak(name + " parchi mein jud gaya.");
   }
 
   /* ==================== 5. 6-DIGIT STAFF JOINING CODE + PROFIT LOCK ==================== */
@@ -2110,9 +2374,7 @@ const firebaseConfig = {
     if (db) {
       try {
         await db.collection("staff_codes").doc(code).set({
-          ownerPhone: OWNER_PHONE,
-          shopId: shop.id,
-          shopName: shop.name,
+          ownerPhone: OWNER_PHONE, shopId: shop.id, shopName: shop.name,
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
       } catch (e) {}
@@ -2122,10 +2384,7 @@ const firebaseConfig = {
 
   async function joinShopWithStaffCode() {
     const code = document.getElementById("joinStaffCodeInput").value.replace(/\D/g, "");
-    if (code.length !== 6) {
-      speak("Kripya 6 ankon ka sahi code daalein.");
-      return;
-    }
+    if (code.length !== 6) { speak("Kripya 6 ankon ka sahi code daalein."); return; }
 
     const localMatch = appState.shops.find(s => s.staffCode === code);
     if (localMatch) {
@@ -2138,17 +2397,11 @@ const firebaseConfig = {
       return;
     }
 
-    if (!db) {
-      speak("Online code check karne ke liye Firebase jodein.");
-      return;
-    }
+    if (!db) { speak("Online code check karne ke liye Firebase jodein."); return; }
 
     try {
       const codeDoc = await db.collection("staff_codes").doc(code).get();
-      if (!codeDoc.exists) {
-        speak("Yeh code galat hai. Malik se naya code mangein.");
-        return;
-      }
+      if (!codeDoc.exists) { speak("Yeh code galat hai. Malik se naya code mangein."); return; }
       const { ownerPhone, shopId } = codeDoc.data();
       const ownerSnap = await db.collection("dukaan_backups").doc(ownerPhone).get();
       if (ownerSnap.exists && ownerSnap.data().state) {
@@ -2163,9 +2416,7 @@ const firebaseConfig = {
         renderAll();
         speak("Aap dukaan se jud gaye hain. Naya bill banayein.");
       }
-    } catch (e) {
-      speak("Code check karne mein samasya aayi.");
-    }
+    } catch (e) { speak("Code check karne mein samasya aayi."); }
   }
 
   function exitStaffMode() {
@@ -2233,10 +2484,7 @@ const firebaseConfig = {
   }
 
   function toggleProfitMask() {
-    if (isStaffMode) {
-      speak("Staff mode mein munafa lock hai.");
-      return;
-    }
+    if (isStaffMode) { speak("Staff mode mein munafa lock hai."); return; }
     tapHaptic();
     appState.hideProfit = !appState.hideProfit;
     saveState();
@@ -2289,100 +2537,7 @@ const firebaseConfig = {
     }
   }
 
-  /* ==================== 8. SPLIT-SCREEN LIVE SCANNER + TORCH ==================== */
-  let splitScanner = null;
-  let splitScanActive = false;
-  let torchOn = false;
-  let lastScanCooldown = 0;
-
-  function toggleSplitScanner() {
-    if (splitScanActive) stopSplitScanner();
-    else startSplitScanner();
-  }
-
-  function startSplitScanner() {
-    const wrap = document.getElementById("splitScannerWrap");
-    const btn = document.getElementById("splitScanToggleBtn");
-    wrap.classList.add("open");
-    btn.innerText = "📷 Live Scan: ON";
-    btn.style.background = "#10b981";
-    btn.style.color = "#052e16";
-    splitScanActive = true;
-
-    if (typeof Html5Qrcode === "undefined") {
-      document.getElementById("splitScanStatus").innerText = "Scanner load nahi hua.";
-      return;
-    }
-
-    setTimeout(() => {
-      try {
-        splitScanner = new Html5Qrcode("splitScannerReader");
-        splitScanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 230, height: 110 } },
-          (decodedText) => {
-            const now = Date.now();
-            if (now - lastScanCooldown < 1600) return;
-            lastScanCooldown = now;
-            playBeep();
-            handleLiveScannedBarcode(decodedText);
-          },
-          () => {}
-        ).catch(() => {
-          document.getElementById("splitScanStatus").innerText = "⚠️ Camera permission allow karein";
-        });
-      } catch (e) {}
-    }, 200);
-  }
-
-  function stopSplitScanner() {
-    splitScanActive = false;
-    torchOn = false;
-    const wrap = document.getElementById("splitScannerWrap");
-    const btn = document.getElementById("splitScanToggleBtn");
-    if (wrap) wrap.classList.remove("open");
-    if (btn) {
-      btn.innerText = "📷 Live Scan: OFF";
-      btn.style.background = "var(--royal-tint)";
-      btn.style.color = "var(--royal-deep)";
-    }
-    if (splitScanner) {
-      splitScanner.stop().then(() => {
-        splitScanner.clear();
-        splitScanner = null;
-      }).catch(() => { splitScanner = null; });
-    }
-  }
-
-  async function toggleScannerTorch() {
-    if (!splitScanner) return;
-    try {
-      torchOn = !torchOn;
-      await splitScanner.applyVideoConstraints({ advanced: [{ torch: torchOn }] });
-      const tBtn = document.getElementById("torchToggleBtn");
-      tBtn.className = "torch-btn" + (torchOn ? " active" : "");
-      tBtn.innerText = torchOn ? "🔦 Torch: ON" : "🔦 Torch";
-    } catch (e) {
-      speak("Is phone camera mein torch support nahi hai.");
-    }
-  }
-
-  function handleLiveScannedBarcode(code) {
-    const clean = (code || "").trim();
-    if (!clean) return;
-    const shop = getActiveShop();
-    const matched = shop.products.find(p => p.barcode && p.barcode === clean);
-    if (matched) {
-      addProductToCart(matched.id, 1);
-      speak(matched.name + ", " + matched.sell + " rupaye.");
-    } else {
-      stopSplitScanner();
-      speak("Naya barcode mila. Rate daal kar save karein.");
-      openProductModal(null, clean);
-    }
-  }
-
-  /* ==================== 9. BILLING, ITEM EDIT, LOOSE ITEM & BARGAINING ==================== */
+  /* ==================== 8. BILLING PARCHI WITH [- QTY +] STEPPER ==================== */
   function renderProductVisual(p, isGrid) {
     if (p.photo) {
       return isGrid
@@ -2397,7 +2552,7 @@ const firebaseConfig = {
     const parchi = document.getElementById("parchiBox");
 
     if (cart.length === 0) {
-      parchi.innerHTML = `<div class="parchi-empty">🧾 Parchi khali hai.<br/>Photo tap karein, Photo Match se khinchein, ya Bol Kar jodein.</div>`;
+      parchi.innerHTML = `<div class="parchi-empty">🧾 Parchi khali hai.<br/>Photo tap karein, <b>Scan / Photo</b> dabayein, ya Bol Kar jodein.</div>`;
     } else {
       parchi.innerHTML = cart.map((item, idx) => {
         const lineTotal = Math.round(item.sell * item.qty * 10) / 10;
@@ -2405,16 +2560,20 @@ const firebaseConfig = {
         const hasDiscount = origLineTotal > lineTotal;
         return `
           <div class="parchi-row">
-            <div class="parchi-name">
+            <div class="parchi-name" title="${item.name}">
               <span>${item.emoji || '📦'}</span>
               <span>${item.name}</span>
             </div>
-            <span class="parchi-qty-tag">${item.qty} ${item.unit || 'pc'}</span>
+            <div class="qty-stepper">
+              <button onclick="changeCartQty(${idx}, -1)">-</button>
+              <span>${item.qty}</span>
+              <button onclick="changeCartQty(${idx}, 1)">+</button>
+            </div>
             <div class="parchi-price">
               ${hasDiscount ? `<s>₹${origLineTotal}</s>` : ''}
               <span>₹${lineTotal}</span>
             </div>
-            <button class="row-icon-btn" onclick="openEditCartItem(${idx})" title="Edit">✏️</button>
+            <button class="row-icon-btn" onclick="openEditCartItem(${idx})" title="Rate Edit">✏️</button>
             <button class="row-icon-btn" style="color:var(--crimson);" onclick="removeCartItem(${idx})" title="Delete">🗑️</button>
           </div>
         `;
@@ -2461,6 +2620,17 @@ const firebaseConfig = {
     renderBilling();
   }
 
+  function changeCartQty(idx, delta) {
+    tapHaptic();
+    const nextQty = Math.round((cart[idx].qty + delta) * 100) / 100;
+    if (nextQty <= 0) {
+      cart.splice(idx, 1);
+    } else {
+      cart[idx].qty = nextQty;
+    }
+    renderBilling();
+  }
+
   function removeCartItem(idx) { tapHaptic(); cart.splice(idx, 1); renderBilling(); }
   function clearCart() { tapHaptic(); cart = []; renderBilling(); }
 
@@ -2494,49 +2664,6 @@ const firebaseConfig = {
     closeModal("editCartItemModal");
     renderBilling();
     speak("Item rate update ho gaya.");
-  }
-
-  let looseUnitMode = "Kg";
-  function openLooseItemModal() {
-    setLooseUnit("Kg");
-    document.getElementById("looseNameInput").value = "";
-    document.getElementById("looseQtyInput").value = "1";
-    document.getElementById("looseRateInput").value = "";
-    updateLoosePreview();
-    openModal("looseItemModal");
-  }
-
-  function setLooseUnit(unit) {
-    looseUnitMode = unit;
-    document.getElementById("looseUnitKiloBtn").className = "del-opt" + (unit === "Kg" ? " active" : "");
-    document.getElementById("looseUnitPieceBtn").className = "del-opt" + (unit === "Pcs" ? " active" : "");
-    document.getElementById("looseGramChips").style.display = unit === "Kg" ? "flex" : "none";
-    document.getElementById("looseQtyLabel").innerText = unit === "Kg" ? "Kitna Kilo? (Qty)" : "Kitne Piece?";
-    document.getElementById("looseRateLabel").innerText = unit === "Kg" ? "1 Kg Ka Rate (₹)" : "1 Piece Ka Rate (₹)";
-    updateLoosePreview();
-  }
-
-  function setLooseQty(val) { tapHaptic(); document.getElementById("looseQtyInput").value = val; updateLoosePreview(); }
-
-  function updateLoosePreview() {
-    const q = parseFloat(document.getElementById("looseQtyInput").value) || 0;
-    const r = parseFloat(document.getElementById("looseRateInput").value) || 0;
-    document.getElementById("looseTotalPreview").innerText = "Kul Rakam: ₹ " + (Math.round(q * r * 10) / 10);
-  }
-
-  function confirmAddLooseItem() {
-    const name = document.getElementById("looseNameInput").value.trim() || (looseUnitMode === "Kg" ? "Khula Samaan" : "Loose Piece");
-    const qty = parseFloat(document.getElementById("looseQtyInput").value);
-    const rate = parseFloat(document.getElementById("looseRateInput").value);
-    if (!qty || qty <= 0 || !rate || rate <= 0) { speak("Kripya matra aur rate daalein."); return; }
-
-    cart.push({
-      id: "loose_" + Date.now(), name, emoji: looseUnitMode === "Kg" ? "🌾" : "📦",
-      unit: looseUnitMode, buy: Math.round(rate * 0.85), sell: rate, origSell: rate, qty
-    });
-    closeModal("looseItemModal");
-    renderBilling();
-    speak(name + " parchi mein jud gaya.");
   }
 
   function openBargainModal() {
@@ -2581,7 +2708,7 @@ const firebaseConfig = {
     speak("Final bill " + finalAmt + " rupaye set ho gaya.");
   }
 
-  /* ==================== 10. CHECKOUT, QR CONFIRM & THERMAL RECEIPT ==================== */
+  /* ==================== 9. CHECKOUT, QR CONFIRM & THERMAL RECEIPT ==================== */
   function startOnlineQrCheckout() {
     if (cart.length === 0) { speak("Pehle parchi mein koi item jodein."); return; }
     const shop = getActiveShop();
@@ -2600,7 +2727,6 @@ const firebaseConfig = {
 
   function finalizeSale(paymentMode, customerId = null) {
     if (cart.length === 0) { speak("Pehle parchi mein koi item jodein."); return; }
-    stopSplitScanner();
     const shop = getActiveShop();
     const tpl = BUSINESS_TEMPLATES[shop.type] || BUSINESS_TEMPLATES.KIRANA;
 
@@ -2766,7 +2892,7 @@ const firebaseConfig = {
     openModal("udhaarPickModal");
   }
 
-  /* ==================== 11. SALES ANALYTICS ==================== */
+  /* ==================== 10. SALES ANALYTICS ==================== */
   function openSalesAnalyticsModal(tab = "SALES") { switchAnalyticsTab(tab); openModal("salesAnalyticsModal"); }
 
   function switchAnalyticsTab(tab) {
@@ -2830,7 +2956,7 @@ const firebaseConfig = {
     `).join("");
   }
 
-  /* ==================== 12. ADD / EDIT PRODUCT + CUSTOM BARCODE GENERATOR ==================== */
+  /* ==================== 11. ADD / EDIT PRODUCT + CUSTOM BARCODE GENERATOR ==================== */
   let editingProdId = null;
   let tempProdPhoto = "";
   let tempProdVisSig = null;
@@ -2953,7 +3079,7 @@ const firebaseConfig = {
     renderAll();
   }
 
-  /* ==================== 13. KACHCHA CALCULATOR (+₹) ==================== */
+  /* ==================== 12. KACHCHA CALCULATOR (+₹) ==================== */
   function openKachchaCalc(isDirect) {
     calcDirectCheckout = isDirect;
     calcStr = "";
@@ -2982,7 +3108,7 @@ const firebaseConfig = {
     }
   }
 
-  /* ==================== 14. HINDI + HINGLISH VOICE BILLING & SEARCH ==================== */
+  /* ==================== 13. HINDI + HINGLISH VOICE BILLING & SEARCH ==================== */
   const HINDI_WORD_MAP = {
     "चीनी": "chini", "शक्कर": "chini", "तेल": "tel", "नमक": "namak", "टाटा": "namak",
     "पारले": "parle", "बिस्किट": "parle", "आटा": "aata", "दूध": "doodh", "साबुन": "sabun",
@@ -3057,7 +3183,7 @@ const firebaseConfig = {
     speak(matchedCount + " item bill mein jud gaye.");
   }
 
-  /* ==================== 15. KHATA & STOCK MANAGEMENT ==================== */
+  /* ==================== 14. KHATA & STOCK MANAGEMENT ==================== */
   let tempCustPhoto = "";
   function openAddCustomerModal() {
     tempCustPhoto = "";
@@ -3201,7 +3327,7 @@ const firebaseConfig = {
         ${tpl.isService ? `<strong style="font-size:17px;">₹${p.sell}</strong>` : `
           <div class="qty-stepper">
             <button onclick="adjustStock('${p.id}', -1)">-</button>
-            <span style="font-weight:800; padding:0 6px;">${p.stock}</span>
+            <span>${p.stock}</span>
             <button onclick="adjustStock('${p.id}', 1)">+</button>
           </div>
         `}
@@ -3258,7 +3384,7 @@ const firebaseConfig = {
     `).join("");
   }
 
-  /* ==================== 16. GALLA MATCH & WHATSAPP REPORT ==================== */
+  /* ==================== 15. GALLA MATCH & WHATSAPP REPORT ==================== */
   function renderGalla() { document.getElementById("gallaExpected").innerText = "₹ " + Math.round(getActiveShop().cashToday); calcGalla(); }
 
   function calcGalla() {
@@ -3305,7 +3431,7 @@ const firebaseConfig = {
     window.open(`https://wa.me/?text=${encodeURIComponent(report)}`, "_blank");
   }
 
-  /* ==================== 17. MULTI-SHOP & INTERACTIVE CUSTOMER ONLINE STORE ==================== */
+  /* ==================== 16. MULTI-SHOP & INTERACTIVE CUSTOMER ONLINE STORE ==================== */
   function renderShopModal() {
     const shop = getActiveShop();
     document.getElementById("ownerPhoneInput").value = OWNER_PHONE;
@@ -3461,7 +3587,7 @@ const firebaseConfig = {
           </div>
           <div class="qty-stepper">
             <button onclick="updateCustomerCart('${p.id}', -1)">-</button>
-            <span style="font-weight:800; padding:0 6px;">${qty}</span>
+            <span>${qty}</span>
             <button onclick="updateCustomerCart('${p.id}', 1)">+</button>
           </div>
         </div>
@@ -3507,10 +3633,10 @@ const firebaseConfig = {
     speak("Demo data reset ho gaya hai.");
   }
 
-  /* ==================== 18. OFFLINE PWA SERVICE WORKER & BOOT ==================== */
+  /* ==================== 17. OFFLINE PWA SERVICE WORKER & BOOT ==================== */
   if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
     const swCode = `
-      const CACHE = 'dukaansathi-v4';
+      const CACHE = 'dukaansathi-v5';
       self.addEventListener('install', e => {
         e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./'])));
         self.skipWaiting();
