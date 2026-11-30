@@ -73,14 +73,14 @@
       background: rgba(15, 23, 42, 0.96);
       backdrop-filter: blur(10px);
       color: #fff;
-      padding: 12px 15px;
-      border-radius: 15px;
+      padding: 11px 14px;
+      border-radius: 14px;
       display: flex;
       align-items: center;
-      gap: 11px;
-      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.25);
+      gap: 10px;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.24);
       z-index: 9999;
-      transition: top 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: top 0.28s cubic-bezier(0.22, 1, 0.36, 1);
       border-left: 4px solid #10b981;
     }
     @media (min-width: 768px) { .soundbox-banner { max-width: 452px; } }
@@ -134,6 +134,31 @@
       z-index: 50;
       border-bottom: 1px solid var(--border);
     }
+
+    .header-left-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .header-back-pill {
+      display: none;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 800;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .header-back-pill.show { display: flex; }
 
     .brand-profile-btn {
       display: flex;
@@ -229,13 +254,13 @@
     .view {
       display: none;
       flex: 1;
-      padding: 12px 14px 96px 14px;
+      padding: 10px 14px 92px 14px;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
     }
     .view.active { display: flex; }
 
-    /* ==================== 3-TAB HIGHLIGHTED BOTTOM NAV (SCREENSHOT 44) ==================== */
+    /* ==================== 3-TAB BOTTOM NAV (HIDDEN ON MAKE BILL) ==================== */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -252,6 +277,7 @@
       box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06);
     }
     @media (min-width: 768px) { .bottom-nav { max-width: 480px; } }
+    .bottom-nav.hidden { display: none !important; }
 
     .nav-tab {
       background: transparent;
@@ -278,9 +304,8 @@
       border-radius: 0 0 4px 4px;
       background: var(--gold);
     }
-    .nav-icon-box { font-size: 23px; line-height: 1; }
+    .nav-icon-box { font-size: 22px; line-height: 1; }
 
-    /* Center Elevated Green Make Bill Button */
     .nav-tab-center {
       display: flex;
       flex-direction: column;
@@ -290,32 +315,30 @@
       background: transparent;
       border: none;
       cursor: pointer;
-      margin-top: -22px;
+      margin-top: -20px;
       color: var(--ink);
       font-size: 12px;
       font-weight: 800;
     }
     .center-bill-pill {
-      width: 56px;
-      height: 52px;
-      border-radius: 16px;
+      width: 54px;
+      height: 50px;
+      border-radius: 15px;
       background: linear-gradient(135deg, #16a34a 0%, #059669 100%);
       color: #fff;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 25px;
+      font-size: 24px;
       box-shadow: 0 8px 20px rgba(5, 150, 105, 0.38);
       border: 3px solid #fff;
-      transition: transform 0.12s;
     }
-    .nav-tab-center:active .center-bill-pill { transform: scale(0.94); }
 
-    /* Floating Low Stock Pill above Bottom Nav */
+    /* Floating Low Stock Pill */
     .floating-low-stock {
       position: fixed;
       right: 12px;
-      bottom: calc(78px + env(safe-area-inset-bottom));
+      bottom: calc(76px + env(safe-area-inset-bottom));
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--ink);
@@ -340,18 +363,19 @@
     .search-bar {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 5px 10px;
+      border-radius: 12px;
+      padding: 4px 8px;
       box-shadow: var(--shadow-sm);
+      min-width: 0;
     }
     .search-bar input {
       border: none;
       outline: none;
       flex: 1;
-      font-size: 14.5px;
+      font-size: 13.5px;
       font-weight: 600;
       background: transparent;
       color: var(--ink);
@@ -361,10 +385,10 @@
       background: var(--gold-tint);
       color: #92400e;
       border: 1px solid rgba(217, 119, 6, 0.25);
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      font-size: 16px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 14px;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -372,9 +396,29 @@
       flex-shrink: 0;
     }
 
-    /* Product Photo Grid (Used in BOTH My Shop & Make Bill) */
+    /* Single-Line Billing Filter + Loose + Add Bar */
+    .billing-inline-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .billing-inline-bar .search-bar { flex: 1; }
+    .pill-mini-action {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 9px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .pill-mini-action.loose { background: var(--gold-tint); color: #92400e; border: 1px solid rgba(217, 119, 6, 0.3); }
+    .pill-mini-action.add { background: var(--emerald-tint); color: var(--emerald-deep); border: 1px solid rgba(5, 150, 105, 0.25); }
+
+    /* Product Photo Grid */
     .section-tag { font-size: 11px; font-weight: 800; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.4px; }
-    .photo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .photo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; transition: opacity 0.2s ease; }
     .photo-tile {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -391,52 +435,60 @@
       transition: transform 0.1s;
     }
     .photo-tile:active { transform: scale(0.94); border-color: var(--emerald); background: var(--emerald-tint); }
-    .photo-tile .emoji { font-size: 26px; height: 36px; display: flex; align-items: center; justify-content: center; }
-    .photo-tile img.prod-thumb { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); }
+    .photo-tile .emoji { font-size: 25px; height: 34px; display: flex; align-items: center; justify-content: center; }
+    .photo-tile img.prod-thumb { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; border: 1px solid var(--border); }
     .photo-tile .name { font-size: 11.5px; font-weight: 700; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .photo-tile .rate { font-size: 11px; font-weight: 800; color: var(--emerald-deep); background: var(--emerald-tint); padding: 2px 7px; border-radius: 6px; }
-    .out-pill {
-      position: absolute;
-      top: 4px;
-      right: 4px;
-      background: var(--crimson);
-      color: #fff;
-      font-size: 9px;
-      font-weight: 800;
-      padding: 1px 5px;
-      border-radius: 5px;
-    }
+    .out-pill { position: absolute; top: 4px; right: 4px; background: var(--crimson); color: #fff; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 5px; }
 
-    /* Live Voice Listening Pill on Billing Screen */
+    /* Live Direct Voice Listening Strip (Cleanly auto-clears on end/timeout) */
     .live-voice-strip {
       display: none;
       background: #0f172a;
       color: #fff;
-      padding: 9px 12px;
-      border-radius: 13px;
+      padding: 8px 12px;
+      border-radius: 12px;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       border-left: 4px solid #f59e0b;
     }
     .live-voice-strip.active { display: flex; }
 
-    /* Billing Parchi Slip */
+    /* Billing Parchi Slip (Stays 100% Crisp even when Calculator is Open!) */
     .parchi-box {
       background: #fffdf7;
       border: 1.5px dashed #f59e0b;
       border-radius: 16px;
-      padding: 10px;
+      padding: 9px;
       min-height: 115px;
-      max-height: 205px;
+      max-height: 215px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
+      position: relative;
+      z-index: 210;
     }
-    .parchi-empty { margin: auto; text-align: center; color: #92400e; font-weight: 600; font-size: 12.5px; line-height: 1.4; }
+    .parchi-header-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px 3px 2px;
+    }
+    .saaf-mini-btn {
+      background: var(--crimson-tint);
+      color: var(--crimson);
+      border: 1px solid rgba(225, 29, 72, 0.2);
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .parchi-empty { margin: auto; text-align: center; color: #92400e; font-weight: 600; font-size: 12.5px; line-height: 1.4; padding: 14px 4px; }
     .parchi-row {
       display: flex;
       align-items: center;
@@ -447,6 +499,17 @@
       border: 1px solid #fef3c7;
       gap: 5px;
     }
+
+    /* Soft Blink Highlight Animation for Newly Added Item */
+    @keyframes itemAddedBlink {
+      0% { background-color: #bbf7d0; border-color: #10b981; transform: scale(1.015); }
+      50% { background-color: #fef08a; border-color: #f59e0b; }
+      100% { background-color: #ffffff; border-color: #fef3c7; transform: scale(1); }
+    }
+    .parchi-row.just-added {
+      animation: itemAddedBlink 1.5s ease-out;
+    }
+
     .parchi-name { font-weight: 700; font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .qty-stepper { display: flex; align-items: center; gap: 3px; background: var(--surface-soft); border-radius: 8px; padding: 2px; flex-shrink: 0; }
     .qty-stepper button { width: 25px; height: 25px; border: none; background: #fff; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
@@ -455,8 +518,8 @@
     .parchi-price s { display: block; font-size: 9.5px; color: var(--ink-muted); font-weight: 600; }
     .row-icon-btn { border: none; background: var(--surface-soft); width: 25px; height: 25px; border-radius: 7px; font-size: 11.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
-    /* Billing Action Tools (Unified Hub, Direct 1-Tap Mic, +₹ Calc) */
-    .billing-tools-3 { display: grid; grid-template-columns: 1.3fr 1.1fr 1fr; gap: 8px; }
+    /* Billing Action Tools */
+    .billing-tools-3 { display: grid; grid-template-columns: 1.3fr 1.1fr 1fr; gap: 8px; transition: opacity 0.2s ease; }
     .tool-btn {
       border: none;
       border-radius: 14px;
@@ -474,18 +537,27 @@
     .tool-btn:active { transform: scale(0.96); }
     .tool-btn.hub { background: #0f172a; color: #fff; }
     .tool-btn.mic { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+    .tool-btn.mic.listening { background: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.3); }
     .tool-btn.calc { background: var(--royal-tint); color: var(--royal-deep); border: 1px solid rgba(37, 99, 235, 0.2); }
 
-    /* Sticky 3-Way Billing Checkout Bar (Sits right above Bottom Nav) */
+    /* Dim background grid only when Spotlight Calculator is open (Parchi stays 100% sharp!) */
+    body.calc-spotlight-open #billingPhotoGrid,
+    body.calc-spotlight-open #billingInlineBar,
+    body.calc-spotlight-open #billingToolsRow {
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    /* Sticky 3-Way Checkout Bar (Only visible when cart has items!) */
     .checkout-bar {
       position: fixed;
-      bottom: calc(64px + env(safe-area-inset-bottom));
+      bottom: 0;
       left: 50%;
       transform: translateX(-50%);
       width: 100%;
       background: #0f172a;
       color: #fff;
-      padding: 9px 12px;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom)) 14px;
       display: none;
       align-items: center;
       justify-content: space-between;
@@ -494,10 +566,10 @@
       border-top: 1px solid rgba(255,255,255,0.1);
     }
     @media (min-width: 768px) { .checkout-bar { max-width: 480px; } }
-    .checkout-bar.show { display: flex; }
+    .checkout-bar.show { display: flex; animation: slideUp 0.2s ease-out; }
     .checkout-total { cursor: pointer; min-width: 0; }
     .checkout-total small { display: flex; align-items: center; gap: 3px; font-size: 10px; color: #fde047; font-weight: 700; }
-    .checkout-total strong { font-size: 19px; font-weight: 800; }
+    .checkout-total strong { font-size: 20px; font-weight: 800; }
     .checkout-total s { font-size: 11px; color: #94a3b8; margin-left: 3px; }
     .checkout-btns { display: flex; gap: 5px; flex-shrink: 0; }
     .pay-btn { border: none; border-radius: 10px; padding: 10px 10px; font-size: 12.5px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 3px; }
@@ -505,195 +577,70 @@
     .pay-btn.cash { background: #f59e0b; color: #0f172a; }
     .pay-btn.udhaar { background: #e11d48; color: #fff; }
 
-    /* ==================== MINIMAL CARD-STYLE LOOSE / PRODUCT FORM (SCREENSHOT 49) ==================== */
+    /* Minimal Card-Style Loose / Product Form */
     .minimal-form-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 14px;
+      border-radius: 18px;
+      padding: 13px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
       box-shadow: var(--shadow-sm);
     }
-    .item-top-trio {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .item-top-trio { display: flex; align-items: center; gap: 10px; }
     .item-square-thumb {
-      width: 58px;
-      height: 58px;
-      border-radius: 14px;
+      width: 56px;
+      height: 56px;
+      border-radius: 13px;
       background: #fef3c7;
       border: 1px solid rgba(217, 119, 6, 0.25);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 30px;
+      font-size: 28px;
       flex-shrink: 0;
       overflow: hidden;
       cursor: pointer;
     }
     .item-square-thumb img { width: 100%; height: 100%; object-fit: cover; }
-
-    .name-box-wrap {
-      flex: 1;
-      background: #fffbeb;
-      border: 1px solid #fde68a;
-      border-radius: 13px;
-      padding: 6px 10px;
-      min-width: 0;
-    }
-    .name-box-wrap small { display: block; font-size: 10.5px; font-weight: 800; color: #92400e; text-align: center; margin-bottom: 3px; }
+    .name-box-wrap { flex: 1; background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 5px 9px; min-width: 0; }
+    .name-box-wrap small { display: block; font-size: 10px; font-weight: 800; color: #92400e; text-align: center; margin-bottom: 2px; }
     .name-input-row { display: flex; align-items: center; gap: 5px; }
-    .name-input-row input {
-      width: 100%;
-      border: none;
-      background: #fff;
-      padding: 7px 9px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 700;
-      outline: none;
-      color: var(--ink);
-    }
-    .inline-mic-btn {
-      background: #f59e0b;
-      color: #fff;
-      border: none;
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      font-size: 14px;
-      cursor: pointer;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
+    .name-input-row input { width: 100%; border: none; background: #fff; padding: 6px 8px; border-radius: 7px; font-size: 13.5px; font-weight: 700; outline: none; color: var(--ink); }
+    .inline-mic-btn { background: #f59e0b; color: #fff; border: none; width: 28px; height: 28px; border-radius: 7px; font-size: 13px; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 
-    .vertical-unit-switch {
-      display: flex;
-      flex-direction: column;
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 3px;
-      gap: 3px;
-      flex-shrink: 0;
-    }
-    .v-unit-btn {
-      border: none;
-      background: transparent;
-      padding: 6px 10px;
-      border-radius: 9px;
-      font-size: 11.5px;
-      font-weight: 800;
-      color: var(--ink-soft);
-      cursor: pointer;
-    }
-    .v-unit-btn.active { background: #fef3c7; color: #92400e; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .vertical-unit-switch { display: flex; flex-direction: column; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 3px; flex-shrink: 0; }
+    .v-unit-btn { border: none; background: transparent; padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 800; color: var(--ink-soft); cursor: pointer; }
+    .v-unit-btn.active { background: #fef3c7; color: #92400e; }
 
-    .spec-line-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
-      background: var(--surface-soft);
-      border-radius: 12px;
-      gap: 10px;
-    }
-    .spec-line-row span { font-size: 13.5px; font-weight: 700; color: var(--ink); }
-    .spec-num-box {
-      width: 86px;
-      height: 36px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 9px;
-      background: #fff;
-      text-align: center;
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--ink);
-    }
+    .spec-line-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 11px; background: var(--surface-soft); border-radius: 11px; gap: 10px; }
+    .spec-line-row span { font-size: 13px; font-weight: 700; color: var(--ink); }
+    .spec-num-box { width: 82px; height: 34px; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #fff; text-align: center; font-size: 15px; font-weight: 800; color: var(--ink); }
 
-    /* ==================== ZERO-GAP COMPACT GALLA DENOMINATION TABLE (SCREENSHOT 41) ==================== */
-    .galla-table-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      overflow: hidden;
-      box-shadow: var(--shadow-sm);
-    }
-    .galla-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 6px 12px;
-      border-bottom: 1px solid var(--border);
-    }
+    /* Zero-Gap Compact Galla Table */
+    .galla-table-card { background: var(--surface); border: 1px solid var(--border); border-radius: 15px; overflow: hidden; box-shadow: var(--shadow-sm); }
+    .galla-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px; border-bottom: 1px solid var(--border); }
     .galla-row:last-child { border-bottom: none; }
-    .denom-pill {
-      padding: 4px 10px;
-      border-radius: 7px;
-      font-weight: 800;
-      font-size: 12.5px;
-      min-width: 62px;
-      text-align: center;
-      color: #fff;
-    }
-    .d-500 { background: #475569; }
-    .d-200 { background: #ea580c; }
-    .d-100 { background: #7c3aed; }
-    .d-50  { background: #0284c7; }
-    .d-20  { background: #16a34a; }
-    .d-10  { background: #92400e; }
-    .d-coin { background: #334155; }
-    .galla-count-input {
-      width: 66px;
-      height: 32px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 8px;
-      text-align: center;
-      font-size: 15px;
-      font-weight: 800;
-    }
-    .galla-row-sub { font-weight: 800; font-size: 13.5px; min-width: 68px; text-align: right; color: var(--ink); }
+    .denom-pill { padding: 3px 9px; border-radius: 6px; font-weight: 800; font-size: 12px; min-width: 58px; text-align: center; color: #fff; }
+    .d-500 { background: #475569; } .d-200 { background: #ea580c; } .d-100 { background: #7c3aed; }
+    .d-50  { background: #0284c7; } .d-20  { background: #16a34a; } .d-10  { background: #92400e; } .d-coin { background: #334155; }
+    .galla-count-input { width: 64px; height: 30px; border: 1.5px solid #cbd5e1; border-radius: 7px; text-align: center; font-size: 14.5px; font-weight: 800; }
+    .galla-row-sub { font-weight: 800; font-size: 13px; min-width: 64px; text-align: right; color: var(--ink); }
 
     /* Payment Breakdown Sheet */
-    .sheet-grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-    .sheet-cell {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 10px 8px;
-      text-align: center;
-      box-shadow: var(--shadow-sm);
-    }
-    .sheet-cell small { display: block; font-size: 10.5px; font-weight: 800; color: var(--ink-soft); }
-    .sheet-cell strong { display: block; font-size: 16px; font-weight: 900; margin-top: 3px; }
+    .sheet-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .sheet-cell { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 9px 7px; text-align: center; box-shadow: var(--shadow-sm); }
+    .sheet-cell small { display: block; font-size: 10px; font-weight: 800; color: var(--ink-soft); }
+    .sheet-cell strong { display: block; font-size: 15.5px; font-weight: 900; margin-top: 2px; }
 
     /* Lists, Charts, Modals */
-    .list-card {
-      background: var(--surface);
-      border-radius: 15px;
-      padding: 11px 13px;
-      border: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      box-shadow: var(--shadow-sm);
-    }
-    .avatar-circle { width: 44px; height: 44px; border-radius: 50%; background: var(--surface-soft); display: flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0; overflow: hidden; }
+    .list-card { background: var(--surface); border-radius: 15px; padding: 11px 13px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: var(--shadow-sm); }
+    .avatar-circle { width: 42px; height: 42px; border-radius: 50%; background: var(--surface-soft); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; overflow: hidden; }
     .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
     .card-info { flex: 1; cursor: pointer; min-width: 0; }
-    .card-info h4 { font-size: 14.5px; font-weight: 800; }
-    .card-info p { font-size: 12.5px; font-weight: 700; margin-top: 2px; }
+    .card-info h4 { font-size: 14px; font-weight: 800; }
+    .card-info p { font-size: 12px; font-weight: 700; margin-top: 2px; }
     .card-info small { font-size: 11px; color: var(--ink-soft); display: block; margin-top: 1px; }
     .card-actions { display: flex; gap: 5px; flex-shrink: 0; }
     .mini-btn { border: none; border-radius: 9px; padding: 8px 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
@@ -701,45 +648,41 @@
     .mini-btn.jama { background: var(--royal-tint); color: var(--royal-deep); }
 
     .sub-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .back-btn {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 8px 11px;
-      border-radius: 11px;
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--ink);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      white-space: nowrap;
-      box-shadow: var(--shadow-sm);
-    }
-    .screen-title { font-size: 16.5px; font-weight: 800; text-align: center; }
+    .back-btn { background: var(--surface); border: 1px solid var(--border); padding: 8px 11px; border-radius: 11px; font-size: 13px; font-weight: 800; color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 4px; white-space: nowrap; box-shadow: var(--shadow-sm); }
+    .screen-title { font-size: 16px; font-weight: 800; text-align: center; }
 
     .delivery-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e2e8f0; padding: 4px; border-radius: 12px; }
-    .del-opt { border: none; padding: 9px 6px; border-radius: 9px; font-weight: 800; font-size: 12px; cursor: pointer; background: transparent; color: var(--ink-soft); }
+    .del-opt { border: none; padding: 8px 6px; border-radius: 9px; font-weight: 800; font-size: 12px; cursor: pointer; background: transparent; color: var(--ink-soft); }
     .del-opt.active { background: #fff; color: var(--emerald-deep); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
 
-    /* Marked Scanner Frame */
-    .scanner-viewport-card { background: #0f172a; border-radius: 16px; overflow: hidden; position: relative; border: 2px solid #10b981; min-height: 205px; display: flex; flex-direction: column; justify-content: space-between; }
-    #unifiedQrReader { width: 100%; min-height: 195px; }
-    .scan-reticle-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -58%); width: 210px; height: 115px; pointer-events: none; z-index: 10; }
-    .scan-corner { position: absolute; width: 20px; height: 20px; border-color: #34d399; border-style: solid; }
-    .scan-corner.tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-radius: 8px 0 0 0; }
-    .scan-corner.tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-radius: 0 8px 0 0; }
-    .scan-corner.bl { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-radius: 0 0 0 8px; }
-    .scan-corner.br { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-radius: 0 0 8px 0; }
-    .scan-laser { position: absolute; left: 6px; right: 6px; height: 2px; background: #34d399; box-shadow: 0 0 10px #34d399; animation: laserSweep 1.6s infinite alternate ease-in-out; }
-    @keyframes laserSweep { from { top: 10%; } to { top: 88%; } }
-    .scanner-bottom-strip { position: relative; z-index: 12; background: rgba(15, 23, 42, 0.92); color: #fff; padding: 7px 12px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 700; }
-    .torch-btn { background: #f59e0b; color: #0f172a; border: none; padding: 4px 9px; border-radius: 7px; font-weight: 800; font-size: 11.5px; cursor: pointer; }
+    /* Compact Scanner Frame (Screenshot 52: Smaller height, clean target frame, no bottom search list) */
+    .scanner-viewport-card {
+      background: #0f172a;
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      border: 2px solid #10b981;
+      height: 165px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    #unifiedQrReader { width: 100%; height: 132px; overflow: hidden; }
+    .scan-reticle-overlay { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%); width: 200px; height: 92px; pointer-events: none; z-index: 10; }
+    .scan-corner { position: absolute; width: 18px; height: 18px; border-color: #34d399; border-style: solid; }
+    .scan-corner.tl { top: 0; left: 0; border-width: 3.5px 0 0 3.5px; border-radius: 7px 0 0 0; }
+    .scan-corner.tr { top: 0; right: 0; border-width: 3.5px 3.5px 0 0; border-radius: 0 7px 0 0; }
+    .scan-corner.bl { bottom: 0; left: 0; border-width: 0 0 3.5px 3.5px; border-radius: 0 0 0 7px; }
+    .scan-corner.br { bottom: 0; right: 0; border-width: 0 3.5px 3.5px 0; border-radius: 0 0 7px 0; }
+    .scan-laser { position: absolute; left: 6px; right: 6px; height: 2px; background: #34d399; box-shadow: 0 0 10px #34d399; animation: laserSweep 1.5s infinite alternate ease-in-out; }
+    @keyframes laserSweep { from { top: 12%; } to { top: 86%; } }
+    .scanner-bottom-strip { position: relative; z-index: 12; background: rgba(15, 23, 42, 0.94); color: #fff; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 700; }
+    .torch-btn { background: #f59e0b; color: #0f172a; border: none; padding: 4px 9px; border-radius: 7px; font-weight: 800; font-size: 11px; cursor: pointer; }
     .torch-btn.active { background: #fef08a; }
 
     /* Single-Store Profile & Plans */
     .profile-hero-card { background: var(--surface-soft); border: 1px solid var(--border); border-radius: 16px; padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .profile-avatar-upload { width: 56px; height: 56px; border-radius: 15px; background: linear-gradient(135deg, #064e3b 0%, #059669 100%); color: #fff; font-size: 20px; font-weight: 900; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; overflow: hidden; flex-shrink: 0; }
+    .profile-avatar-upload { width: 54px; height: 54px; border-radius: 14px; background: linear-gradient(135deg, #064e3b 0%, #059669 100%); color: #fff; font-size: 19px; font-weight: 900; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; overflow: hidden; flex-shrink: 0; }
     .profile-avatar-upload img { width: 100%; height: 100%; object-fit: cover; }
     .cam-badge-mini { position: absolute; bottom: 2px; right: 2px; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 10px; padding: 2px 4px; border-radius: 5px; }
     .outline-pill-btn { background: #fff; border: 1px solid #cbd5e1; color: var(--ink); padding: 7px 10px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer; }
@@ -762,7 +705,7 @@
     .thermal-paper { background: #fff; border: 1px solid #cbd5e1; border-top: none; margin: -5px 14px 0 14px; padding: 14px; border-radius: 0 0 13px 13px; font-family: "Courier New", Courier, monospace; }
     .thermal-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed #e2e8f0; }
 
-    .chart-box { background: var(--surface-soft); border: 1px solid var(--border); border-radius: 14px; padding: 12px 8px 8px 8px; display: flex; align-items: flex-end; justify-content: space-between; height: 135px; gap: 6px; }
+    .chart-box { background: var(--surface-soft); border: 1px solid var(--border); border-radius: 14px; padding: 12px 8px 8px 8px; display: flex; align-items: flex-end; justify-content: space-between; height: 130px; gap: 6px; }
     .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
     .bar-amt { font-size: 9.5px; font-weight: 800; color: var(--ink-soft); }
     .bar-fill { width: 100%; max-width: 26px; background: #cbd5e1; border-radius: 5px 5px 0 0; min-height: 6px; }
@@ -776,6 +719,18 @@
     /* Modals / Drawers */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(4px); display: none; align-items: flex-end; justify-content: center; z-index: 200; }
     .modal-backdrop.open { display: flex; }
+    /* Spotlight Calculator Backdrop: Transparent so Parchi at top stays 100% unblurred & visible! */
+    .modal-backdrop.spotlight-backdrop {
+      background: transparent;
+      backdrop-filter: none;
+      pointer-events: none;
+    }
+    .modal-backdrop.spotlight-backdrop .modal-sheet {
+      pointer-events: auto;
+      box-shadow: 0 -14px 42px rgba(15, 23, 42, 0.28);
+      border-top: 1.5px solid var(--border);
+    }
+
     .modal-sheet {
       background: #fff;
       width: 100%;
@@ -785,21 +740,57 @@
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
       animation: slideUp 0.22s ease-out;
     }
     @media (min-width: 768px) { .modal-sheet { max-width: 480px; } }
     .drawer-handle { width: 38px; height: 4px; border-radius: 99px; background: #cbd5e1; margin: 0 auto 2px auto; flex-shrink: 0; }
     @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
     .modal-head { display: flex; align-items: center; justify-content: space-between; }
-    .modal-head h3 { font-size: 16.5px; font-weight: 800; }
+    .modal-head h3 { font-size: 16px; font-weight: 800; }
     .close-x { background: var(--surface-soft); border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 15px; font-weight: 800; cursor: pointer; }
 
-    /* Numpad */
-    .calc-display { background: #0f172a; color: #34d399; font-size: 30px; font-weight: 800; padding: 12px 16px; border-radius: 13px; text-align: right; }
-    .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .num-key { background: var(--surface-soft); border: none; border-radius: 12px; padding: 14px; font-size: 20px; font-weight: 800; cursor: pointer; }
+    /* Spotlight Calculator Display & Keypad */
+    .calc-name-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--gold-tint);
+      border: 1px solid #fde68a;
+      padding: 5px 8px;
+      border-radius: 11px;
+    }
+    .calc-name-bar input {
+      flex: 1;
+      border: none;
+      background: #fff;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      outline: none;
+    }
+    .calc-display {
+      background: #0f172a;
+      color: #34d399;
+      font-size: 28px;
+      font-weight: 800;
+      padding: 10px 14px;
+      border-radius: 12px;
+      text-align: right;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .calc-display small { font-size: 12px; color: #94a3b8; font-weight: 700; }
+    .numpad-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .num-key { background: var(--surface-soft); border: none; border-radius: 11px; padding: 13px 6px; font-size: 19px; font-weight: 800; cursor: pointer; }
+    .num-key:active { background: #cbd5e1; }
     .num-key.clr { background: var(--crimson-tint); color: var(--crimson); }
+    .num-key.op { background: var(--royal-tint); color: var(--royal-deep); }
+    .num-key.plus-add { background: #f59e0b; color: #0f172a; font-size: 15px; }
+    .num-key.ok-done { background: var(--emerald); color: #fff; font-size: 14px; }
 
     .full-btn { width: 100%; padding: 13px; border: none; border-radius: 13px; font-size: 14.5px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; }
     .full-btn.green { background: var(--emerald); color: #fff; }
@@ -827,10 +818,10 @@
 <div class="app-shell">
   <!-- Soundbox Audio + Visual Banner -->
   <div id="soundboxBanner" class="soundbox-banner">
-    <div style="font-size:20px;">🔊</div>
+    <div style="font-size:19px;">🔊</div>
     <div>
       <div style="font-size: 10px; color: #34d399; font-weight: 800;">DUKAANSATHI SOUNDBOX</div>
-      <div id="soundboxText" style="font-size: 13.5px; font-weight: 700;">Namaste! Dukaan taiyaar hai.</div>
+      <div id="soundboxText" style="font-size: 13px; font-weight: 700;">Namaste! Dukaan taiyaar hai.</div>
     </div>
   </div>
 
@@ -840,18 +831,21 @@
     <button class="undo-btn" onclick="undoLastSale()">↩️ Galti Hui? Wapas Lein</button>
   </div>
 
-  <!-- ==================== 100/100 LUXURY TOP HEADER ==================== -->
+  <!-- ==================== 100/100 LUXURY MINIMAL HEADER ==================== -->
   <header id="ownerTopbar" class="topbar">
-    <button class="brand-profile-btn" onclick="openProfileModal('PLAN')" title="My Profile & Plan">
-      <div id="topStoreLogoBox" class="store-logo-box">SK</div>
-      <div class="store-name-wrap">
-        <div class="store-name-line" id="topShopName">Sharma Kirana</div>
-        <div class="store-sub-line">
-          <span id="syncDot" class="sync-dot"></span>
-          <span id="topSubStatus">My Profile</span>
+    <div class="header-left-group">
+      <button id="headerBackToShopBtn" class="header-back-pill" onclick="switchBottomTab('shop')" title="Back to My Shop">←</button>
+      <button class="brand-profile-btn" onclick="openProfileModal('PLAN')" title="My Profile & Plan">
+        <div id="topStoreLogoBox" class="store-logo-box">SK</div>
+        <div class="store-name-wrap">
+          <div class="store-name-line" id="topShopName">Sharma Kirana</div>
+          <div class="store-sub-line">
+            <span id="syncDot" class="sync-dot"></span>
+            <span id="topSubStatus">My Profile</span>
+          </div>
         </div>
-      </div>
-    </button>
+      </button>
+    </div>
 
     <div class="header-pills">
       <button class="stat-pill" onclick="switchBottomTab('sales'); switchSalesSubTab('SHEET');" title="Aaj Ke Bills">
@@ -890,22 +884,16 @@
 
     <div id="shopCatalogGrid" class="photo-grid"></div>
 
-    <!-- Floating Low Stock Pill (Screenshot 44) -->
+    <!-- Floating Low Stock Pill -->
     <button id="floatingLowStockBtn" class="floating-low-stock" onclick="toggleLowStockFilter()">
       <span>📉</span>
       <span id="lowStockPillText">Low stock</span>
     </button>
   </main>
 
-  <!-- ==================== 2. MAKE BILL VIEW (1-TAP DIRECT MIC + AUTO CAMERA) ==================== -->
-  <section id="view-billing" class="view" style="padding-bottom: 138px;">
-    <div class="sub-header">
-      <button class="back-btn" onclick="switchBottomTab('shop')">← Shop</button>
-      <div class="screen-title">Naya Bill (Parchi)</div>
-      <button class="back-btn" style="color:var(--crimson);" onclick="clearCart()">🗑️ Saaf</button>
-    </div>
-
-    <!-- Live Direct Voice Listening Strip (No Drawer Required!) -->
+  <!-- ==================== 2. MAKE BILL VIEW (CLEAN WORKSPACE — NO SUB-HEADER, NO BOTTOM NAV) ==================== -->
+  <section id="view-billing" class="view" style="padding-bottom: 84px;">
+    <!-- Live Direct Voice Listening Strip (Auto-hides cleanly when done/timed out) -->
     <div id="liveVoiceStrip" class="live-voice-strip">
       <div style="display:flex; align-items:center; gap:8px;">
         <span>🎙️</span>
@@ -914,26 +902,30 @@
       <button onclick="stopDirectVoiceBilling()" style="background:#ef4444; color:#fff; border:none; padding:4px 9px; border-radius:7px; font-weight:800; font-size:11px; cursor:pointer;">Stop</button>
     </div>
 
-    <!-- Live Parchi -->
+    <!-- Live Parchi (Saaf icon appears ONLY when cart has items!) -->
     <div id="parchiBox" class="parchi-box"></div>
 
-    <!-- Fast Photo Grid -->
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <div class="section-tag">1-Tap Photo Grid</div>
-      <div style="display:flex; gap:10px; align-items:center;">
-        <button style="background:var(--gold-tint); border:1px solid #f59e0b; color:#92400e; padding:3px 9px; border-radius:8px; font-weight:800; font-size:11px; cursor:pointer;" onclick="openSmartCameraHub('LOOSE', 'BILL')">🌾 Loose</button>
-        <button style="background:none; border:none; color:var(--royal); font-weight:800; font-size:12px; cursor:pointer;" onclick="openProductModal(null)">+ Naya Item</button>
+    <!-- Single-Line Search + Voice Search + Loose + Add Item -->
+    <div id="billingInlineBar" class="billing-inline-bar">
+      <div class="search-bar">
+        <span>🔍</span>
+        <input type="text" id="billingGridSearchInput" placeholder="Item khojein..." oninput="renderBilling()" />
+        <button class="mic-mini" onclick="voiceFilterInput('billingGridSearchInput', renderBilling)" title="Bol Kar Khojein">🎤</button>
       </div>
+      <button class="pill-mini-action loose" onclick="openSmartCameraHub('LOOSE', 'BILL')">🌾 Loose</button>
+      <button class="pill-mini-action add" onclick="openProductModal(null)">+ Item</button>
     </div>
+
+    <!-- Fast Photo Grid -->
     <div id="billingPhotoGrid" class="photo-grid"></div>
 
     <!-- 3-Button Billing Tools: Scan/Photo Hub, 1-Tap Direct Mic, +₹ Calc -->
-    <div class="billing-tools-3">
+    <div id="billingToolsRow" class="billing-tools-3">
       <button class="tool-btn hub" onclick="openSmartCameraHub('SCAN', 'BILL')">
         <span style="font-size:20px;">📷</span>
         <span>Scan / Photo</span>
       </button>
-      <button class="tool-btn mic" onclick="triggerDirectVoiceBilling()">
+      <button id="directVoiceMicBtn" class="tool-btn mic" onclick="triggerDirectVoiceBilling()">
         <span style="font-size:20px;">🎤</span>
         <span>Bol Kar (1-Tap)</span>
       </button>
@@ -944,7 +936,7 @@
     </div>
   </section>
 
-  <!-- Sticky 3-Way Checkout Bar (Visible in Make Bill) -->
+  <!-- Sticky 3-Way Checkout Bar (Visible ONLY when cart has >= 1 item!) -->
   <div id="billingCheckoutBar" class="checkout-bar">
     <div class="checkout-total" onclick="openBargainModal()" title="Discount / Final Amount Badlein">
       <small>TOTAL ✏️ <span style="color:#94a3b8;">(Chhoot)</span></small>
@@ -962,15 +954,14 @@
 
   <!-- ==================== 3. MY SALES VIEW (SHEET + KHATA + COMPACT GALLA MATCH) ==================== -->
   <section id="view-sales" class="view">
-    <!-- 3 Sub-Tabs inside My Sales -->
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
       <button id="salesTabSheet" class="del-opt active" onclick="switchSalesSubTab('SHEET')">📊 Bikri Sheet</button>
       <button id="salesTabKhata" class="del-opt" onclick="switchSalesSubTab('KHATA')">📕 Udhaar Khata</button>
       <button id="salesTabGalla" class="del-opt" onclick="switchSalesSubTab('GALLA')">💰 Galla Match</button>
     </div>
 
-    <!-- SUB-TAB A: COMPLETE PAYMENT DATA SHEET (CASH + ONLINE + UDHAAR + PROFIT + TOP 50) -->
-    <div id="salesPaneSheet" style="display:flex; flex-direction:column; gap:11px;">
+    <!-- SUB-TAB A: COMPLETE PAYMENT DATA SHEET -->
+    <div id="salesPaneSheet" style="display:flex; flex-direction:column; gap:10px;">
       <div class="sheet-grid-3">
         <div class="sheet-cell" style="background:var(--gold-tint);">
           <small style="color:#92400e;">💵 CASH</small>
@@ -989,11 +980,11 @@
       <div class="list-card" style="padding:10px 14px; background:var(--surface-soft);">
         <div>
           <span class="section-tag">Aaj Ki Kul Bikri</span>
-          <div id="sheetTotalSalesVal" style="font-size:21px; font-weight:900;">₹ 0</div>
+          <div id="sheetTotalSalesVal" style="font-size:20px; font-weight:900;">₹ 0</div>
         </div>
         <div style="text-align:right;" onclick="toggleProfitMask()">
           <span class="section-tag">Asli Munafa <span id="profitEyeIcon">👁️</span></span>
-          <div id="sheetProfitVal" style="font-size:20px; font-weight:900; color:var(--emerald-deep);">₹ 0</div>
+          <div id="sheetProfitVal" style="font-size:19px; font-weight:900; color:var(--emerald-deep);">₹ 0</div>
         </div>
       </div>
 
@@ -1031,25 +1022,22 @@
       <div id="khataList" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
 
-    <!-- SUB-TAB C: COMPACT ZERO-GAP GALLA MATCH (SCREENSHOT 41) -->
-    <div id="salesPaneGalla" style="display:none; flex-direction:column; gap:9px;">
-      <!-- Header with Left Back Icon & Right Share to Business Number -->
+    <!-- SUB-TAB C: COMPACT ZERO-GAP GALLA MATCH -->
+    <div id="salesPaneGalla" style="display:none; flex-direction:column; gap:8px;">
       <div class="sub-header">
         <button class="back-btn" onclick="switchSalesSubTab('SHEET')" title="Back">←</button>
         <div class="screen-title">Galla Match</div>
         <button class="wa-share-pill" onclick="sendGallaReportToBusinessNumber()">📲 Share</button>
       </div>
 
-      <!-- Expected Cash + Kharcha + Opening Balance Strip -->
-      <div class="list-card" style="background:var(--royal-tint); padding:9px 12px;">
+      <div class="list-card" style="background:var(--royal-tint); padding:8px 12px;">
         <div>
           <span class="section-tag" style="color:var(--royal-deep);">GALLA MEIN HONA CHAHIYE</span>
           <small style="color:var(--royal);">Cash Bikri + Vasooli − Kharcha</small>
         </div>
-        <strong id="gallaExpected" style="color:var(--royal-deep); font-size:20px;">₹ 0</strong>
+        <strong id="gallaExpected" style="color:var(--royal-deep); font-size:19px;">₹ 0</strong>
       </div>
 
-      <!-- Zero-Gap Compact Table for ALL Currencies: 500, 200, 100, 50, 20, 10, 5, 2, 1 -->
       <div class="galla-table-card">
         <div class="galla-row"><span class="denom-pill d-500">₹ 500</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note500" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub500">₹ 0</span></div>
         <div class="galla-row"><span class="denom-pill d-200">₹ 200</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note200" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub200">₹ 0</span></div>
@@ -1062,21 +1050,20 @@
         <div class="galla-row"><span class="denom-pill d-coin">₹ 1</span><span>×</span><input type="number" min="0" class="galla-count-input" id="coin1" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub1">₹ 0</span></div>
       </div>
 
-      <!-- Additional Galla Controls: Aaj Ka Kharcha + Kal Ke Liye Opening Balance -->
       <div class="form-grid-2">
         <div class="spec-line-row" style="padding:6px 10px;">
           <span style="font-size:12px;">− Kharcha (₹)</span>
-          <input type="number" min="0" class="spec-num-box" style="width:72px; height:32px; font-size:14px;" id="gallaExpenseInput" placeholder="0" oninput="calcGalla()" />
+          <input type="number" min="0" class="spec-num-box" style="width:70px; height:30px; font-size:14px;" id="gallaExpenseInput" placeholder="0" oninput="calcGalla()" />
         </div>
         <div class="spec-line-row" style="padding:6px 10px;">
           <span style="font-size:12px;">Galle Mein Chhoda</span>
-          <input type="number" min="0" class="spec-num-box" style="width:72px; height:32px; font-size:14px;" id="gallaNextOpeningInput" placeholder="0" oninput="calcGalla()" />
+          <input type="number" min="0" class="spec-num-box" style="width:70px; height:30px; font-size:14px;" id="gallaNextOpeningInput" placeholder="0" oninput="calcGalla()" />
         </div>
       </div>
 
       <div id="gallaVerdict" class="verdict-box match">✅ GALLA BILKUL MATCH HAI (₹ 0)</div>
 
-      <button class="full-btn teal" style="padding:11px; font-size:13.5px;" onclick="closeDayAndRollover()">🔒 Close Day & Save (Kal Ka Opening Set Karein)</button>
+      <button class="full-btn teal" style="padding:11px; font-size:13.5px;" onclick="closeDayAndRollover()">🔒 Close Day & Save</button>
     </div>
   </section>
 
@@ -1120,7 +1107,7 @@
     </div>
   </section>
 
-  <!-- ==================== 3-TAB HIGHLIGHTED BOTTOM NAVIGATION ==================== -->
+  <!-- ==================== 3-TAB BOTTOM NAVIGATION (HIDDEN ON MAKE BILL) ==================== -->
   <nav id="mainBottomNav" class="bottom-nav">
     <button id="navTabShop" class="nav-tab active" onclick="switchBottomTab('shop')">
       <span class="nav-icon-box">🏪</span>
@@ -1141,7 +1128,7 @@
 
 <!-- ==================== MODALS / DRAWERS ==================== -->
 
-<!-- 1. SHOP ITEM QUICK ACTION MODAL (TAPPING ANY ITEM IN MY SHOP) -->
+<!-- 1. SHOP ITEM QUICK ACTION MODAL -->
 <div id="shopItemQuickModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
@@ -1157,7 +1144,7 @@
   </div>
 </div>
 
-<!-- 2. UNIFIED SMART CAMERA HUB (BARCODE + AUTO-CAMERA PHOTO MATCH + MINIMAL VOICE LOOSE ITEM) -->
+<!-- 2. COMPACT SMART CAMERA HUB (SMALL SCANNER FRAME + AUTO-CAMERA PHOTO MATCH + LOOSE ITEM) -->
 <div id="smartCameraHubModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
@@ -1172,11 +1159,10 @@
       <button id="hubTabLoose" class="del-opt" onclick="switchHubMode('LOOSE')">🌾 Loose Item</button>
     </div>
 
-    <!-- Hidden Auto-Trigger File Input for Direct Camera Launch -->
     <input type="file" id="directPhotoMatchInput" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoMatchCapture(event)" />
 
-    <!-- TAB 1: BARCODE / QR SCANNER -->
-    <div id="hubPaneScan" style="display:flex; flex-direction:column; gap:9px;">
+    <!-- TAB 1: COMPACT BARCODE / QR SCANNER (NO EXTRA BOTTOM LIST) -->
+    <div id="hubPaneScan" style="display:flex; flex-direction:column; gap:8px;">
       <div class="scanner-viewport-card">
         <div id="unifiedQrReader"></div>
         <div class="scan-reticle-overlay">
@@ -1191,15 +1177,9 @@
           <button id="hubTorchBtn" class="torch-btn" onclick="toggleHubTorch()">🔦 Torch</button>
         </div>
       </div>
-
-      <div class="search-bar">
-        <span>🔍</span>
-        <input type="text" id="hubInlineSearchInput" placeholder="Ya item ka naam / barcode likhein..." oninput="renderHubInlineSearch()" />
-      </div>
-      <div id="hubInlineSearchList" style="display:flex; flex-direction:column; gap:6px; max-height:140px; overflow-y:auto;"></div>
     </div>
 
-    <!-- TAB 2: PHOTO MATCH (AUTO-OPENS CAMERA ON TAB CLICK!) -->
+    <!-- TAB 2: PHOTO MATCH -->
     <div id="hubPanePhoto" style="display:none; flex-direction:column; gap:10px;">
       <button class="full-btn teal" onclick="document.getElementById('directPhotoMatchInput').click()">
         <span>📸</span>
@@ -1219,7 +1199,7 @@
       </div>
     </div>
 
-    <!-- TAB 3: MINIMAL CARD-STYLE LOOSE ITEM (SCREENSHOT 49 + VOICE INPUT) -->
+    <!-- TAB 3: MINIMAL CARD-STYLE LOOSE ITEM -->
     <div id="hubPaneLoose" style="display:none; flex-direction:column; gap:10px;">
       <div class="minimal-form-card">
         <div class="item-top-trio">
@@ -1260,7 +1240,59 @@
   </div>
 </div>
 
-<!-- 3. MINIMAL CARD-STYLE ADD / EDIT PRODUCT MODAL (SCREENSHOT 49 + BARCODE GENERATOR) -->
+<!-- 3. SPOTLIGHT KACHCHA CALCULATOR (UNBLURRED PARCHI + CUSTOM NAME/MIC + CONTINUOUS '+' MULTI-ADD) -->
+<div id="calcModal" class="modal-backdrop spotlight-backdrop">
+  <div class="modal-sheet">
+    <div class="drawer-handle"></div>
+    <div class="modal-head">
+      <h3 id="calcModalTitle">🧮 Kachcha Calculator</h3>
+      <button class="close-x" onclick="closeSpotlightCalc()">✕</button>
+    </div>
+
+    <!-- Optional Custom Name Input + Mic (Defaults to 'Kachcha Saman' if left blank) -->
+    <div class="calc-name-bar">
+      <input type="text" id="calcCustomNameInput" placeholder="Kachcha Saman (Tap to name or speak)" />
+      <button class="inline-mic-btn" onclick="voiceFillKachchaCalc()" title="Bol Kar Naam / Rakam Daalein">🎤</button>
+    </div>
+
+    <!-- Calculator Display (Supports multiplication like 15 × 4) -->
+    <div class="calc-display">
+      <small id="calcExprLabel"></small>
+      <span id="calcDisplay">₹ 0</span>
+    </div>
+
+    <!-- 4-Column Keypad with Continuous '+' Add & Done -->
+    <div class="numpad-4" id="slipCalcPad">
+      <button class="num-key" onclick="pressCalc('7')">7</button>
+      <button class="num-key" onclick="pressCalc('8')">8</button>
+      <button class="num-key" onclick="pressCalc('9')">9</button>
+      <button class="num-key clr" onclick="clearCalc()">C</button>
+
+      <button class="num-key" onclick="pressCalc('4')">4</button>
+      <button class="num-key" onclick="pressCalc('5')">5</button>
+      <button class="num-key" onclick="pressCalc('6')">6</button>
+      <button class="num-key op" onclick="pressCalcMultiply()">×</button>
+
+      <button class="num-key" onclick="pressCalc('1')">1</button>
+      <button class="num-key" onclick="pressCalc('2')">2</button>
+      <button class="num-key" onclick="pressCalc('3')">3</button>
+      <button class="num-key plus-add" onclick="confirmCalc('ADD_MORE')">+ Add</button>
+
+      <button class="num-key" onclick="pressCalc('0')">0</button>
+      <button class="num-key" onclick="pressCalc('00')">00</button>
+      <button class="num-key ok-done" style="grid-column: span 2;" onclick="confirmCalc('DONE')">✔ Add & Done</button>
+    </div>
+
+    <!-- Direct Kachcha Checkout 3-Way Choice (When opened from My Sales) -->
+    <div id="directKachchaPayRow" style="display:none; grid-template-columns:repeat(3, 1fr); gap:8px;">
+      <button class="full-btn green" style="padding:11px; font-size:13px;" onclick="confirmCalc('ONLINE')">📱 Online</button>
+      <button class="full-btn gold" style="padding:11px; font-size:13px;" onclick="confirmCalc('CASH')">💵 Cash</button>
+      <button class="full-btn" style="background:var(--crimson); color:#fff; padding:11px; font-size:13px;" onclick="confirmCalc('UDHAAR')">📕 Udhaar</button>
+    </div>
+  </div>
+</div>
+
+<!-- 4. MINIMAL ADD / EDIT PRODUCT MODAL -->
 <div id="productModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
@@ -1336,7 +1368,7 @@
   </div>
 </div>
 
-<!-- 4. SINGLE-STORE MY PROFILE & SUBSCRIPTION DRAWER -->
+<!-- 5. SINGLE-STORE MY PROFILE & SUBSCRIPTION DRAWER -->
 <div id="profileModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
@@ -1372,7 +1404,6 @@
       <button id="profTabStaff" class="del-opt" onclick="switchProfileTab('STAFF')">Staff Code</button>
     </div>
 
-    <!-- TAB 1: MY PLAN -->
     <div id="profPanePlan" style="display:flex; flex-direction:column; gap:10px;">
       <div class="trial-status-card">
         <div>
@@ -1406,7 +1437,6 @@
       </div>
     </div>
 
-    <!-- TAB 2: SETTINGS -->
     <div id="profPaneSettings" style="display:none; flex-direction:column; gap:10px;">
       <div>
         <div class="section-tag" style="margin-bottom:4px;">🌐 Language</div>
@@ -1433,7 +1463,6 @@
       </div>
     </div>
 
-    <!-- TAB 3: STAFF CODE -->
     <div id="profPaneStaff" style="display:none; flex-direction:column; gap:10px;">
       <div style="background:var(--emerald-tint); padding:12px; border-radius:14px;">
         <div class="section-tag" style="color:var(--emerald-deep); margin-bottom:4px;">👥 Staff Joining Code (Profit Locked)</div>
@@ -1453,7 +1482,7 @@
   </div>
 </div>
 
-<!-- 5. DIRECT WHATSAPP SHARE STORE MODAL -->
+<!-- 6. DIRECT WHATSAPP SHARE STORE MODAL -->
 <div id="shareStoreModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
@@ -1472,7 +1501,7 @@
   </div>
 </div>
 
-<!-- 6. ONLINE ORDERS MODAL -->
+<!-- 7. ONLINE ORDERS MODAL -->
 <div id="ordersModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
@@ -1501,7 +1530,7 @@
   </div>
 </div>
 
-<!-- 7. SOBER THERMAL RECEIPT MODAL (NO BULKY MAKE NEW BILL BUTTON, COMPACT PRINT) -->
+<!-- 8. SOBER THERMAL RECEIPT MODAL -->
 <div id="billReceiptModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
@@ -1519,38 +1548,6 @@
       <input type="tel" id="walkinSharePhone" class="form-input" style="padding:9px 11px; font-size:13.5px;" placeholder="Grahak WhatsApp number (optional)" maxlength="10" />
       <button class="mini-btn wa" style="padding:10px 12px; white-space:nowrap;" onclick="shareLastBillOnWhatsApp()">💬 Share</button>
       <button class="mini-btn" style="background:var(--surface-soft); padding:10px 12px; white-space:nowrap;" onclick="window.print()">🖨️ Print</button>
-    </div>
-  </div>
-</div>
-
-<!-- 8. KACHCHA CALCULATOR WITH ONLINE / CASH / UDHAAR CHOICE (SCREENSHOT 42) -->
-<div id="calcModal" class="modal-backdrop">
-  <div class="modal-sheet">
-    <div class="drawer-handle"></div>
-    <div class="modal-head">
-      <h3 id="calcModalTitle">🧮 Kachcha Parcha (+ ₹)</h3>
-      <button class="close-x" onclick="closeModal('calcModal')">✕</button>
-    </div>
-    <div id="calcDisplay" class="calc-display">₹ 0</div>
-    <div class="numpad">
-      <button class="num-key" onclick="pressCalc('1')">1</button>
-      <button class="num-key" onclick="pressCalc('2')">2</button>
-      <button class="num-key" onclick="pressCalc('3')">3</button>
-      <button class="num-key" onclick="pressCalc('4')">4</button>
-      <button class="num-key" onclick="pressCalc('5')">5</button>
-      <button class="num-key" onclick="pressCalc('6')">6</button>
-      <button class="num-key" onclick="pressCalc('7')">7</button>
-      <button class="num-key" onclick="pressCalc('8')">8</button>
-      <button class="num-key" onclick="pressCalc('9')">9</button>
-      <button class="num-key clr" onclick="clearCalc()">C</button>
-      <button class="num-key" onclick="pressCalc('0')">0</button>
-      <button class="num-key" style="background:var(--emerald); color:#fff; font-size:16px;" id="calcAddToSlipBtn" onclick="confirmCalc('SLIP')">✔ Jodein</button>
-    </div>
-    <!-- Direct Kachcha Checkout 3-Way Choice -->
-    <div id="directKachchaPayRow" style="display:none; grid-template-columns:repeat(3, 1fr); gap:8px;">
-      <button class="full-btn green" style="padding:11px; font-size:13px;" onclick="confirmCalc('ONLINE')">📱 Online</button>
-      <button class="full-btn gold" style="padding:11px; font-size:13px;" onclick="confirmCalc('CASH')">💵 Cash</button>
-      <button class="full-btn" style="background:var(--crimson); color:#fff; padding:11px; font-size:13px;" onclick="confirmCalc('UDHAAR')">📕 Udhaar</button>
     </div>
   </div>
 </div>
@@ -1626,7 +1623,7 @@
   </div>
 </div>
 
-<!-- 13. UDHAAR CUSTOMER PICKER & PARTIAL JAMA (CASH / ONLINE) -->
+<!-- 13. UDHAAR CUSTOMER PICKER & PARTIAL JAMA -->
 <div id="udhaarPickModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
@@ -1731,7 +1728,7 @@
   function setSyncDot(status) { const dot = document.getElementById("syncDot"); if (dot) dot.className = "sync-dot " + status; }
   function tapHaptic() { if (navigator.vibrate) navigator.vibrate(18); }
 
-  /* ==================== 1. SOOTHING WEB AUDIO ENGINE + HEADER MUTE TOGGLE ==================== */
+  /* ==================== 1. SOOTHING WEB AUDIO ENGINE + MUTE TOGGLE ==================== */
   let audioCtx = null;
   function getAudioCtx() {
     if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
@@ -1760,7 +1757,6 @@
     } catch (e) {}
   }
 
-  // Soothing Sound Palette
   function playUiTick() { playTone(620, 0.06, "sine", 0.045, 0); }
   function playAddChime() { playTone(587.33, 0.14, "sine", 0.08, 0); playTone(880, 0.18, "sine", 0.08, 0.07); }
   function playSuccessChord() {
@@ -1790,12 +1786,7 @@
   }
 
   /* ==================== 2. MULTI-LANGUAGE & VISUAL FINGERPRINT ==================== */
-  const I18N = {
-    hinglish: { ttsLang: "hi-IN" },
-    hi: { ttsLang: "hi-IN" },
-    mr: { ttsLang: "mr-IN" },
-    gu: { ttsLang: "gu-IN" }
-  };
+  const I18N = { hinglish: { ttsLang: "hi-IN" }, hi: { ttsLang: "hi-IN" }, mr: { ttsLang: "mr-IN" }, gu: { ttsLang: "gu-IN" } };
   let currentLang = localStorage.getItem("dukaanLang") || "hinglish";
 
   function changeLanguageFromProfile() {
@@ -1899,12 +1890,7 @@
       const first = raw.shops[0];
       return {
         hideProfit: !!raw.hideProfit,
-        shop: {
-          ...JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE.shop)),
-          ...first,
-          onlineToday: first.onlineToday || 0,
-          udhaarToday: first.udhaarToday || 0
-        }
+        shop: { ...JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE.shop)), ...first, onlineToday: first.onlineToday || 0, udhaarToday: first.udhaarToday || 0 }
       };
     }
     if (raw.shop.onlineToday === undefined) raw.shop.onlineToday = 0;
@@ -1916,8 +1902,11 @@
   function getShop() { return appState.shop; }
 
   let cart = [];
+  let newlyAddedUid = null;
+  let activeViewName = "shop";
   let lowStockOnlyFilter = false;
   let calcStr = "";
+  let calcMultiplier = null;
   let calcDirectCheckout = false;
   let activeJamaCustId = null;
   let lastCreatedBill = null;
@@ -1971,7 +1960,7 @@
     } catch (err) { setSyncDot("off"); }
   }
 
-  /* ==================== 4. HEADER & 3-TAB BOTTOM NAVIGATION ==================== */
+  /* ==================== 4. HEADER & SMART NAVIGATION ==================== */
   function getStoreMonogram(name) {
     const words = (name || "DS").trim().split(/\s+/);
     return words.length >= 2 ? (words[0][0] + words[1][0]).toUpperCase() : (words[0].slice(0, 2)).toUpperCase();
@@ -1988,23 +1977,34 @@
     document.getElementById("topSubStatus").innerText = isStaffMode ? "Staff Mode" : `${shop.daysLeft}d left • Profile`;
     document.getElementById("headerBillCount").innerText = (shop.billsToday ? shop.billsToday.length : 0);
     document.getElementById("headerOrderCount").innerText = (shop.onlineOrdersCount || 0);
+    document.getElementById("headerBackToShopBtn").className = "header-back-pill" + (activeViewName !== "shop" ? " show" : "");
     updateMuteButtonUI();
   }
 
   function switchBottomTab(tabName) {
     tapHaptic();
     playUiTick();
+    if (tabName !== "billing") stopDirectVoiceBilling();
+    activeViewName = tabName;
+
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
     document.getElementById("view-" + tabName).classList.add("active");
 
     document.getElementById("navTabShop").className = "nav-tab" + (tabName === "shop" ? " active" : "");
     document.getElementById("navTabSales").className = "nav-tab" + (tabName === "sales" ? " active" : "");
-    document.getElementById("billingCheckoutBar").className = "checkout-bar" + (tabName === "billing" ? " show" : "");
+
+    // Hide bottom navigation bar in Make Bill screen for maximum workspace & zero clutter!
+    const bottomNav = document.getElementById("mainBottomNav");
+    if (tabName === "billing") {
+      bottomNav.classList.add("hidden");
+    } else {
+      bottomNav.classList.remove("hidden");
+    }
 
     renderAll();
   }
 
-  /* ==================== 5. MY SHOP CATALOG (ALL PRODUCTS + RATES + VOICE PRICE CHECK) ==================== */
+  /* ==================== 5. MY SHOP CATALOG ==================== */
   function toggleLowStockFilter() {
     tapHaptic();
     playUiTick();
@@ -2087,58 +2087,94 @@
     rec.start();
   }
 
-  /* ==================== 6. 1-TAP DIRECT VOICE BILLING (NO DRAWER — SCREENSHOT 46) ==================== */
+  /* ==================== 6. EXTENDED DIRECT VOICE BILLING (CLEAN AUTO-CLEAR, NO STUCK HIGHLIGHT) ==================== */
   let directVoiceRec = null;
+  let voiceKeepAliveActive = false;
+  let voiceMaxDurationTimer = null;
 
   function triggerDirectVoiceBilling() {
     tapHaptic();
     playUiTick();
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-      const typed = prompt("Mic support nahi hai. Item bolne ki jagah likhein (jaise: 2 chini aur 1 tel):");
+      const typed = prompt("Item bolne ki jagah likhein (jaise: 2 chini aur 1 tel):");
       if (typed) parseAndAddVoiceItems(typed);
       return;
     }
 
-    if (directVoiceRec) {
+    if (voiceKeepAliveActive) {
       stopDirectVoiceBilling();
       return;
     }
 
+    voiceKeepAliveActive = true;
     const strip = document.getElementById("liveVoiceStrip");
     const statusText = document.getElementById("liveVoiceStatusText");
+    const micBtn = document.getElementById("directVoiceMicBtn");
+
     strip.classList.add("active");
-    statusText.innerText = "Sun raha hoon... Boliye (jaise: 2 chini aur 1 tel)";
+    micBtn.classList.add("listening");
+    statusText.innerText = "Sun raha hoon... Aaram se bolein (12 sec active)";
 
-    directVoiceRec = new SpeechRec();
-    directVoiceRec.lang = "hi-IN";
-    directVoiceRec.interimResults = false;
+    // Hard safety timeout after 12 seconds so highlight NEVER stays stuck
+    clearTimeout(voiceMaxDurationTimer);
+    voiceMaxDurationTimer = setTimeout(() => {
+      stopDirectVoiceBilling();
+    }, 12000);
 
-    directVoiceRec.onresult = (e) => {
-      const spoken = e.results[0][0].transcript;
-      statusText.innerText = `Suna: "${spoken}"`;
-      parseAndAddVoiceItems(spoken);
-      setTimeout(stopDirectVoiceBilling, 1400);
-    };
+    startVoiceSessionLoop(SpeechRec);
+  }
 
-    directVoiceRec.onerror = () => {
-      statusText.innerText = "Awaaz saaf nahi aayi. Dubara Bol Kar dabayein.";
-      setTimeout(stopDirectVoiceBilling, 1800);
-    };
+  function startVoiceSessionLoop(SpeechRec) {
+    if (!voiceKeepAliveActive) return;
 
-    directVoiceRec.onend = () => {
-      directVoiceRec = null;
-    };
+    try {
+      directVoiceRec = new SpeechRec();
+      directVoiceRec.lang = "hi-IN";
+      directVoiceRec.continuous = true;
+      directVoiceRec.interimResults = false;
 
-    directVoiceRec.start();
+      directVoiceRec.onresult = (e) => {
+        const lastIdx = e.results.length - 1;
+        const spoken = e.results[lastIdx][0].transcript;
+        document.getElementById("liveVoiceStatusText").innerText = `Suna: "${spoken}"`;
+        parseAndAddVoiceItems(spoken);
+      };
+
+      directVoiceRec.onerror = () => {
+        stopDirectVoiceBilling();
+      };
+
+      directVoiceRec.onend = () => {
+        // Auto-restart while within the 12-second window unless user clicked Stop
+        if (voiceKeepAliveActive) {
+          try { directVoiceRec.start(); } catch (err) { stopDirectVoiceBilling(); }
+        } else {
+          cleanupVoiceHighlightUI();
+        }
+      };
+
+      directVoiceRec.start();
+    } catch (e) {
+      stopDirectVoiceBilling();
+    }
   }
 
   function stopDirectVoiceBilling() {
+    voiceKeepAliveActive = false;
+    clearTimeout(voiceMaxDurationTimer);
     if (directVoiceRec) {
       try { directVoiceRec.stop(); } catch (e) {}
       directVoiceRec = null;
     }
-    document.getElementById("liveVoiceStrip").classList.remove("active");
+    cleanupVoiceHighlightUI();
+  }
+
+  function cleanupVoiceHighlightUI() {
+    const strip = document.getElementById("liveVoiceStrip");
+    const micBtn = document.getElementById("directVoiceMicBtn");
+    if (strip) strip.classList.remove("active");
+    if (micBtn) micBtn.classList.remove("listening");
   }
 
   function parseAndAddVoiceItems(rawText) {
@@ -2159,16 +2195,22 @@
     const amtMatch = text.match(/(\d+)\s*(ka|rupaye|rs)/);
     if (matchedCount === 0 && amtMatch) {
       const amt = parseInt(amtMatch[1], 10);
-      cart.push({ id: "voice_" + Date.now(), name: "Bol Kar Item", emoji: "🎤", unit: "Pcs", buy: Math.round(amt * 0.82), sell: amt, origSell: amt, qty: 1 });
-      renderBilling();
-      playAddChime();
+      insertItemAtTopOfCart({
+        uid: "u_" + Date.now() + Math.random(),
+        id: "voice_" + Date.now(),
+        name: "Bol Kar Item",
+        emoji: "🎤",
+        unit: "Pcs",
+        buy: Math.round(amt * 0.82),
+        sell: amt,
+        origSell: amt,
+        qty: 1
+      });
       matchedCount = 1;
     }
 
     if (matchedCount > 0) {
       speak(matchedCount + " item bill mein jud gaye.");
-    } else {
-      speak("Item list mein nahi mila.");
     }
   }
 
@@ -2186,7 +2228,7 @@
     rec.start();
   }
 
-  /* ==================== 7. UNIFIED CAMERA HUB (AUTO CAMERA ON PHOTO TAB + MINIMAL LOOSE CARD) ==================== */
+  /* ==================== 7. COMPACT SMART CAMERA HUB ==================== */
   let hubContext = "BILL";
   let unifiedScanner = null;
   let hubTorchOn = false;
@@ -2199,7 +2241,6 @@
     lastSnappedPhotoDataUrl = "";
     lastSnappedVisSig = null;
     document.getElementById("photoMatchResultArea").style.display = "none";
-    document.getElementById("hubInlineSearchInput").value = "";
     openModal("smartCameraHubModal");
     switchHubMode(initialMode);
   }
@@ -2217,18 +2258,11 @@
     document.getElementById("hubPanePhoto").style.display = mode === "PHOTO" ? "flex" : "none";
     document.getElementById("hubPaneLoose").style.display = mode === "LOOSE" ? "flex" : "none";
 
-    if (mode === "SCAN") {
-      renderHubInlineSearch();
-      startUnifiedScanner();
-    } else {
-      stopUnifiedScanner();
-    }
+    if (mode === "SCAN") startUnifiedScanner();
+    else stopUnifiedScanner();
 
-    // Automatically trigger camera immediately on Photo Match tab click (Screenshot 47)!
     if (mode === "PHOTO") {
-      setTimeout(() => {
-        document.getElementById("directPhotoMatchInput").click();
-      }, 150);
+      setTimeout(() => { document.getElementById("directPhotoMatchInput").click(); }, 150);
     }
 
     if (mode === "LOOSE") {
@@ -2248,7 +2282,7 @@
         unifiedScanner = new Html5Qrcode("unifiedQrReader");
         unifiedScanner.start(
           { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 210, height: 110 } },
+          { fps: 10, qrbox: { width: 195, height: 88 } },
           (decodedText) => {
             const now = Date.now();
             if (now - hubScanCooldown < 1600) return;
@@ -2288,7 +2322,7 @@
     const matched = getShop().products.find(p => p.barcode && p.barcode === clean);
     if (matched) {
       if (hubContext === "BILL") {
-        switchBottomTab("billing");
+        if (activeViewName !== "billing") switchBottomTab("billing");
         addProductToCart(matched.id, 1);
         speak(matched.name + ", " + matched.sell + " rupaye.");
       } else {
@@ -2299,24 +2333,6 @@
       closeSmartCameraHub();
       openProductModal(null, clean);
     }
-  }
-
-  function renderHubInlineSearch() {
-    const q = (document.getElementById("hubInlineSearchInput").value || "").toLowerCase().trim();
-    const list = getShop().products.filter(p => !q || p.name.toLowerCase().includes(q) || (p.barcode && p.barcode.includes(q))).slice(0, 4);
-    document.getElementById("hubInlineSearchList").innerHTML = list.map(p => `
-      <div class="list-card" style="padding:7px 10px; cursor:pointer;" onclick="selectHubSearchItem('${p.id}')">
-        <div class="avatar-circle" style="width:34px; height:34px; border-radius:9px; font-size:16px;">${renderProductVisual(p, false)}</div>
-        <div class="card-info"><h4 style="font-size:13.5px;">${p.name}</h4><small>₹${p.sell}</small></div>
-        <span style="font-weight:800; color:var(--emerald); font-size:12.5px;">+ Add</span>
-      </div>
-    `).join("");
-  }
-
-  function selectHubSearchItem(prodId) {
-    switchBottomTab("billing");
-    addProductToCart(prodId, 1);
-    playAddChime();
   }
 
   async function handlePhotoMatchCapture(event) {
@@ -2391,7 +2407,7 @@
     }
   }
 
-  /* Minimal Loose Item Logic (Screenshot 49) */
+  /* Minimal Loose Item Logic */
   let looseUnitMode = "Kg";
   function setLooseUnit(unit) {
     looseUnitMode = unit;
@@ -2419,152 +2435,225 @@
     const rate = parseFloat(document.getElementById("looseRateInput").value);
     if (!qty || qty <= 0 || !rate || rate <= 0) { speak("Matra aur rate daalein."); return; }
 
-    switchBottomTab("billing");
-    cart.push({ id: "loose_" + Date.now(), name, emoji: looseUnitMode === "Kg" ? "🌾" : "🛍️", unit: looseUnitMode, buy: Math.round(rate * 0.85), sell: rate, origSell: rate, qty });
+    if (activeViewName !== "billing") switchBottomTab("billing");
+    insertItemAtTopOfCart({
+      uid: "u_" + Date.now() + Math.random(),
+      id: "loose_" + Date.now(),
+      name,
+      emoji: looseUnitMode === "Kg" ? "🌾" : "🛍️",
+      unit: looseUnitMode,
+      buy: Math.round(rate * 0.85),
+      sell: rate,
+      origSell: rate,
+      qty
+    });
     closeSmartCameraHub();
-    renderBilling();
-    playAddChime();
     speak(name + " parchi mein jud gaya.");
   }
 
-  /* ==================== 8. MINIMAL ADD/EDIT PRODUCT MODAL (SCREENSHOT 49) ==================== */
-  let editingProdId = null;
-  let tempProdPhoto = "";
-  let tempProdVisSig = null;
-  let prodModalUnit = "Pcs";
+  /* ==================== 8. SPOTLIGHT KACHCHA CALCULATOR (CONTINUOUS '+' & VOICE NAME) ==================== */
+  function openKachchaCalc(isDirect) {
+    calcDirectCheckout = isDirect;
+    calcStr = "";
+    calcMultiplier = null;
+    document.getElementById("calcCustomNameInput").value = "";
+    document.getElementById("calcExprLabel").innerText = "";
+    document.getElementById("calcDisplay").innerText = "₹ 0";
+    document.getElementById("calcModalTitle").innerText = isDirect ? "🧮 Direct Kachcha Bill" : "🧮 Kachcha Saman (+ ₹)";
+    document.getElementById("slipCalcPad").style.display = isDirect ? "none" : "grid";
+    document.getElementById("directKachchaPayRow").style.display = isDirect ? "grid" : "none";
 
-  function setProdModalUnit(unit) {
-    prodModalUnit = unit;
-    document.getElementById("prodUnitPieceBtn").className = "v-unit-btn" + (unit === "Pcs" ? " active" : "");
-    document.getElementById("prodUnitKiloBtn").className = "v-unit-btn" + (unit === "Kg" ? " active" : "");
-    document.getElementById("prodBuyLabel").innerText = unit === "Kg" ? "Buying price of 1 Kg (₹)" : "Buying price of 1 Piece (₹)";
-    document.getElementById("prodSellLabel").innerText = unit === "Kg" ? "Your selling price of 1 Kg (₹)" : "Your selling price of 1 Piece (₹)";
-    document.getElementById("prodStockLabel").innerText = unit === "Kg" ? "Current kilos in shop" : "Current pieces in shop";
+    // Enable spotlight mode so Parchi stays 100% sharp & unblurred while grid dims!
+    if (!isDirect) {
+      document.body.classList.add("calc-spotlight-open");
+    }
+    openModal("calcModal");
   }
 
-  function openProductModal(prodId = null, prefillBarcode = "") {
-    editingProdId = prodId;
-    tempProdPhoto = "";
-    tempProdVisSig = null;
-    document.getElementById("customBarcodePreviewBox").style.display = "none";
-    document.getElementById("prodBuyFieldWrap").style.display = isStaffMode ? "none" : "flex";
+  function closeSpotlightCalc() {
+    document.body.classList.remove("calc-spotlight-open");
+    closeModal("calcModal");
+  }
 
-    if (prodId) {
-      const p = getShop().products.find(item => item.id === prodId);
-      document.getElementById("prodModalHeading").innerText = "✏️ Edit Product";
-      document.getElementById("prodNameInput").value = p.name;
-      document.getElementById("prodBuyInput").value = p.buy;
-      document.getElementById("prodSellInput").value = p.sell;
-      document.getElementById("prodStockInput").value = p.stock;
-      setProdModalUnit(p.unit === "Kg" ? "Kg" : "Pcs");
-      document.getElementById("prodCategoryInput").value = p.category || "Others";
-      document.getElementById("prodAlertLimitInput").value = p.alertLimit || 5;
-      document.getElementById("prodBarcodeInput").value = p.barcode || "";
-      tempProdPhoto = p.photo || "";
-      tempProdVisSig = p.visSig || null;
-      document.getElementById("prodPhotoPreview").innerHTML = p.photo ? `<img src="${p.photo}" />` : (p.emoji || "📦");
-      if (p.barcode) renderBarcodeSvg(p.barcode);
+  function pressCalc(digit) {
+    playUiTick();
+    if (calcStr.length >= 6) return;
+    calcStr += digit;
+    refreshCalcScreen();
+  }
+
+  function pressCalcMultiply() {
+    playUiTick();
+    const val = Number(calcStr);
+    if (!val || val <= 0) return;
+    calcMultiplier = val;
+    calcStr = "";
+    refreshCalcScreen();
+  }
+
+  function clearCalc() {
+    playUiTick();
+    calcStr = "";
+    calcMultiplier = null;
+    refreshCalcScreen();
+  }
+
+  function refreshCalcScreen() {
+    const curr = Number(calcStr) || 0;
+    if (calcMultiplier !== null) {
+      const prod = calcMultiplier * curr;
+      document.getElementById("calcExprLabel").innerText = `₹${calcMultiplier} × ${curr || '?'}`;
+      document.getElementById("calcDisplay").innerText = "₹ " + prod;
     } else {
-      document.getElementById("prodModalHeading").innerText = "+ Add Product";
-      document.getElementById("prodNameInput").value = "";
-      document.getElementById("prodBuyInput").value = "";
-      document.getElementById("prodSellInput").value = "";
-      document.getElementById("prodStockInput").value = "10";
-      setProdModalUnit("Pcs");
-      document.getElementById("prodAlertLimitInput").value = "5";
-      document.getElementById("prodBarcodeInput").value = prefillBarcode;
-      document.getElementById("prodPhotoPreview").innerHTML = "📸";
-      if (prefillBarcode) renderBarcodeSvg(prefillBarcode);
-    }
-    openModal("productModal");
-  }
-
-  function handleProductPhotoUpload(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    compressImageFile(file, 140, (base64Img, visSig) => {
-      tempProdPhoto = base64Img;
-      tempProdVisSig = visSig;
-      document.getElementById("prodPhotoPreview").innerHTML = `<img src="${base64Img}" />`;
-      playAddChime();
-    });
-  }
-
-  function generateCustomProductBarcode() {
-    let code = document.getElementById("prodBarcodeInput").value.trim();
-    if (!code) {
-      code = "890" + String(Math.floor(100000000 + Math.random() * 900000000));
-      document.getElementById("prodBarcodeInput").value = code;
-    }
-    renderBarcodeSvg(code);
-    playAddChime();
-  }
-
-  function renderBarcodeSvg(code) {
-    document.getElementById("customBarcodePreviewBox").style.display = "block";
-    if (typeof JsBarcode !== "undefined") {
-      try { JsBarcode("#generatedBarcodeSvg", code, { width: 2, height: 50, fontSize: 13 }); } catch (e) {}
+      document.getElementById("calcExprLabel").innerText = "";
+      document.getElementById("calcDisplay").innerText = "₹ " + curr;
     }
   }
 
-  function printGeneratedBarcode() {
-    const svgHtml = document.getElementById("generatedBarcodeSvg").outerHTML;
-    const itemName = document.getElementById("prodNameInput").value || "Item";
-    document.getElementById("printableArea").innerHTML = `<div style="text-align:center; padding:20px;"><div style="font-weight:800; margin-bottom:6px;">${itemName}</div>${svgHtml}</div>`;
-    window.print();
-  }
-
-  function saveProductForm() {
-    const name = document.getElementById("prodNameInput").value.trim();
-    const sell = Number(document.getElementById("prodSellInput").value);
-    const buy = Number(document.getElementById("prodBuyInput").value) || 0;
-    const stock = Number(document.getElementById("prodStockInput").value) || 0;
-    const category = document.getElementById("prodCategoryInput").value;
-    const alertLimit = Number(document.getElementById("prodAlertLimitInput").value) || 5;
-    const barcode = document.getElementById("prodBarcodeInput").value.trim();
-
-    if (!name || !sell || sell <= 0) { speak("Naam aur selling price daalein."); return; }
-
-    const shop = getShop();
-    if (editingProdId) {
-      const p = shop.products.find(item => item.id === editingProdId);
-      if (p) {
-        p.name = name; p.buy = buy; p.sell = sell; p.stock = stock; p.unit = prodModalUnit;
-        p.category = category; p.alertLimit = alertLimit; p.barcode = barcode;
-        if (tempProdPhoto) { p.photo = tempProdPhoto; p.visSig = tempProdVisSig; }
+  function voiceFillKachchaCalc() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) { speak("Mic support nahi hai."); return; }
+    const rec = new SpeechRec();
+    rec.lang = "hi-IN";
+    playUiTick();
+    rec.onresult = (e) => {
+      const raw = e.results[0][0].transcript.trim();
+      const norm = normalizeHindiVoice(raw);
+      const numMatch = norm.match(/(\d+)/);
+      if (numMatch) {
+        calcStr = numMatch[1];
+        calcMultiplier = null;
+        refreshCalcScreen();
       }
-    } else {
-      const newProd = { id: "prod_" + Date.now(), name, emoji: prodModalUnit === "Kg" ? "🌾" : "📦", photo: tempProdPhoto, visSig: tempProdVisSig, buy, sell, stock, unit: prodModalUnit, category, alertLimit, barcode };
-      shop.products.unshift(newProd);
-      if (document.getElementById("view-billing").classList.contains("active")) addProductToCart(newProd.id, 1);
-    }
-
-    saveState();
-    closeModal("productModal");
-    renderAll();
-    playAddChime();
-    speak(name + " save ho gaya hai.");
+      const cleanedName = raw.replace(/\d+/g, "").replace(/(rupaye|rupees|ka|ki|ke)/gi, "").trim();
+      if (cleanedName) {
+        document.getElementById("calcCustomNameInput").value = cleanedName.charAt(0).toUpperCase() + cleanedName.slice(1);
+      }
+      playAddChime();
+    };
+    rec.start();
   }
 
-  /* ==================== 9. BILLING PARCHI, BARGAINING & CHECKOUT ==================== */
+  function confirmCalc(actionMode) {
+    const curr = Number(calcStr) || 0;
+    let unitPrice = curr;
+    let qty = 1;
+
+    if (calcMultiplier !== null) {
+      unitPrice = calcMultiplier;
+      qty = curr > 0 ? curr : 1;
+    }
+
+    const totalAmt = unitPrice * qty;
+    if (!totalAmt || totalAmt <= 0) {
+      if (actionMode === "DONE") closeSpotlightCalc();
+      return;
+    }
+
+    const customName = document.getElementById("calcCustomNameInput").value.trim() || "Kachcha Saman";
+    const itemObj = {
+      uid: "u_" + Date.now() + Math.random(),
+      id: "kachcha_" + Date.now(),
+      name: customName,
+      emoji: "🧾",
+      unit: "Pcs",
+      buy: Math.round(unitPrice * 0.82),
+      sell: unitPrice,
+      origSell: unitPrice,
+      qty
+    };
+
+    if (actionMode === "ADD_MORE") {
+      // Add to top of parchi with blink & reset calculator WITHOUT closing!
+      insertItemAtTopOfCart(itemObj);
+      calcStr = "";
+      calcMultiplier = null;
+      document.getElementById("calcCustomNameInput").value = "";
+      refreshCalcScreen();
+      return;
+    }
+
+    if (actionMode === "DONE") {
+      insertItemAtTopOfCart(itemObj);
+      closeSpotlightCalc();
+      return;
+    }
+
+    // Direct checkout from My Sales
+    closeSpotlightCalc();
+    if (actionMode === "ONLINE") { cart = [itemObj]; startOnlineQrCheckout(); }
+    else if (actionMode === "UDHAAR") { cart = [itemObj]; openUdhaarCheckout(); }
+    else { cart = [itemObj]; finalizeSale("CASH"); }
+  }
+
+  /* ==================== 9. BILLING PARCHI (TOP-INSERT + BLINK + SMART VISIBILITY) ==================== */
   function renderProductVisual(p, isGrid) {
     if (p.photo) return isGrid ? `<img src="${p.photo}" class="prod-thumb" alt="${p.name}" />` : `<img src="${p.photo}" alt="${p.name}" />`;
     return isGrid ? `<div class="emoji">${p.emoji || '📦'}</div>` : (p.emoji || '📦');
   }
 
+  function insertItemAtTopOfCart(newItem) {
+    tapHaptic();
+    playAddChime();
+    newlyAddedUid = newItem.uid;
+    cart.unshift(newItem);
+    renderBilling();
+    const parchi = document.getElementById("parchiBox");
+    if (parchi) parchi.scrollTop = 0;
+  }
+
+  function addProductToCart(prodId, qtyToAdd = 1) {
+    tapHaptic();
+    playAddChime();
+    const prod = getShop().products.find(p => p.id === prodId);
+    if (!prod) return;
+
+    const existingIdx = cart.findIndex(c => c.id === prod.id && c.sell === prod.sell);
+    if (existingIdx !== -1) {
+      const existing = cart[existingIdx];
+      existing.qty = Math.round((existing.qty + qtyToAdd) * 100) / 100;
+      newlyAddedUid = existing.uid;
+      // Move updated item to top of parchi so user sees it clearly!
+      cart.splice(existingIdx, 1);
+      cart.unshift(existing);
+    } else {
+      const uid = "u_" + Date.now() + Math.random();
+      newlyAddedUid = uid;
+      cart.unshift({
+        uid,
+        id: prod.id,
+        name: prod.name,
+        emoji: prod.emoji,
+        unit: prod.unit || "Pcs",
+        buy: prod.buy,
+        sell: prod.sell,
+        origSell: prod.sell,
+        qty: qtyToAdd
+      });
+    }
+
+    renderBilling();
+    const parchi = document.getElementById("parchiBox");
+    if (parchi) parchi.scrollTop = 0;
+  }
+
   function renderBilling() {
     const shop = getShop();
     const parchi = document.getElementById("parchiBox");
+    const checkoutBar = document.getElementById("billingCheckoutBar");
 
     if (cart.length === 0) {
       parchi.innerHTML = `<div class="parchi-empty">🧾 Parchi khali hai.<br/>Photo tap karein, <b>Scan / Photo</b> dabayein, ya <b>Bol Kar</b> bolein.</div>`;
+      checkoutBar.classList.remove("show");
     } else {
-      parchi.innerHTML = cart.map((item, idx) => {
+      if (activeViewName === "billing") checkoutBar.classList.add("show");
+      const rowsHtml = cart.map((item, idx) => {
         const lineTotal = Math.round(item.sell * item.qty * 10) / 10;
         const origLineTotal = Math.round((item.origSell || item.sell) * item.qty * 10) / 10;
         const hasDiscount = origLineTotal > lineTotal;
+        const blinkClass = item.uid && item.uid === newlyAddedUid ? " just-added" : "";
         return `
-          <div class="parchi-row">
+          <div class="parchi-row${blinkClass}">
             <div class="parchi-name" title="${item.name}"><span>${item.emoji || '📦'}</span> <span>${item.name}</span></div>
             <div class="qty-stepper">
               <button onclick="changeCartQty(${idx}, -1)">-</button>
@@ -2577,6 +2666,15 @@
           </div>
         `;
       }).join("");
+
+      parchi.innerHTML = `
+        <div class="parchi-header-strip">
+          <span class="section-tag">Parchi (${cart.length} Items)</span>
+          <button class="saaf-mini-btn" onclick="clearCart()">🗑️ Saaf</button>
+        </div>
+        ${rowsHtml}
+      `;
+      newlyAddedUid = null;
     }
 
     const total = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
@@ -2587,24 +2685,16 @@
     if (origTotal > total) { origEl.style.display = "inline"; origEl.innerText = "₹ " + origTotal; }
     else { origEl.style.display = "none"; }
 
-    document.getElementById("billingPhotoGrid").innerHTML = shop.products.map(p => `
+    const gridQuery = normalizeHindiVoice(document.getElementById("billingGridSearchInput").value || "");
+    const filteredProducts = shop.products.filter(p => !gridQuery || p.name.toLowerCase().includes(gridQuery));
+
+    document.getElementById("billingPhotoGrid").innerHTML = filteredProducts.map(p => `
       <div class="photo-tile" onclick="addProductToCart('${p.id}')">
         ${renderProductVisual(p, true)}
         <div class="name">${p.name}</div>
         <div class="rate">₹${p.sell}</div>
       </div>
     `).join("");
-  }
-
-  function addProductToCart(prodId, qtyToAdd = 1) {
-    tapHaptic();
-    playAddChime();
-    const prod = getShop().products.find(p => p.id === prodId);
-    if (!prod) return;
-    const existing = cart.find(c => c.id === prod.id && c.sell === prod.sell);
-    if (existing) existing.qty = Math.round((existing.qty + qtyToAdd) * 100) / 100;
-    else cart.push({ id: prod.id, name: prod.name, emoji: prod.emoji, unit: prod.unit || "Pcs", buy: prod.buy, sell: prod.sell, origSell: prod.sell, qty: qtyToAdd });
-    renderBilling();
   }
 
   function changeCartQty(idx, delta) {
@@ -2681,43 +2771,119 @@
     playAddChime();
   }
 
-  /* Kachcha Calculator (Supports both Add-to-Slip & Direct Online/Cash/Udhaar) */
-  function openKachchaCalc(isDirect) {
-    calcDirectCheckout = isDirect;
-    calcStr = "";
-    document.getElementById("calcDisplay").innerText = "₹ 0";
-    document.getElementById("calcModalTitle").innerText = isDirect ? "🧮 Direct Kachcha Bill" : "🧮 Parchi Mein + ₹ Jodein";
-    document.getElementById("calcAddToSlipBtn").style.display = isDirect ? "none" : "block";
-    document.getElementById("directKachchaPayRow").style.display = isDirect ? "grid" : "none";
-    openModal("calcModal");
+  /* ==================== 10. ADD/EDIT PRODUCT MODAL ==================== */
+  let editingProdId = null;
+  let tempProdPhoto = "";
+  let tempProdVisSig = null;
+  let prodModalUnit = "Pcs";
+
+  function setProdModalUnit(unit) {
+    prodModalUnit = unit;
+    document.getElementById("prodUnitPieceBtn").className = "v-unit-btn" + (unit === "Pcs" ? " active" : "");
+    document.getElementById("prodUnitKiloBtn").className = "v-unit-btn" + (unit === "Kg" ? " active" : "");
+    document.getElementById("prodBuyLabel").innerText = unit === "Kg" ? "Buying price of 1 Kg (₹)" : "Buying price of 1 Piece (₹)";
+    document.getElementById("prodSellLabel").innerText = unit === "Kg" ? "Your selling price of 1 Kg (₹)" : "Your selling price of 1 Piece (₹)";
+    document.getElementById("prodStockLabel").innerText = unit === "Kg" ? "Current kilos in shop" : "Current pieces in shop";
   }
 
-  function pressCalc(digit) { playUiTick(); if (calcStr.length >= 6) return; calcStr += digit; document.getElementById("calcDisplay").innerText = "₹ " + Number(calcStr); }
-  function clearCalc() { playUiTick(); calcStr = ""; document.getElementById("calcDisplay").innerText = "₹ 0"; }
+  function openProductModal(prodId = null, prefillBarcode = "") {
+    editingProdId = prodId;
+    tempProdPhoto = "";
+    tempProdVisSig = null;
+    document.getElementById("customBarcodePreviewBox").style.display = "none";
+    document.getElementById("prodBuyFieldWrap").style.display = isStaffMode ? "none" : "flex";
 
-  function confirmCalc(mode) {
-    const amt = Number(calcStr);
-    if (!amt || amt <= 0) return;
-    closeModal("calcModal");
-    const item = { id: "kachcha_" + Date.now(), name: "Kachcha Saman", emoji: "🧾", unit: "Pcs", buy: Math.round(amt * 0.82), sell: amt, origSell: amt, qty: 1 };
-
-    if (mode === "SLIP") {
-      cart.push(item);
-      renderBilling();
-      playAddChime();
-    } else if (mode === "ONLINE") {
-      cart = [item];
-      startOnlineQrCheckout();
-    } else if (mode === "UDHAAR") {
-      cart = [item];
-      openUdhaarCheckout();
+    if (prodId) {
+      const p = getShop().products.find(item => item.id === prodId);
+      document.getElementById("prodModalHeading").innerText = "✏️ Edit Product";
+      document.getElementById("prodNameInput").value = p.name;
+      document.getElementById("prodBuyInput").value = p.buy;
+      document.getElementById("prodSellInput").value = p.sell;
+      document.getElementById("prodStockInput").value = p.stock;
+      setProdModalUnit(p.unit === "Kg" ? "Kg" : "Pcs");
+      document.getElementById("prodCategoryInput").value = p.category || "Others";
+      document.getElementById("prodAlertLimitInput").value = p.alertLimit || 5;
+      document.getElementById("prodBarcodeInput").value = p.barcode || "";
+      tempProdPhoto = p.photo || "";
+      tempProdVisSig = p.visSig || null;
+      document.getElementById("prodPhotoPreview").innerHTML = p.photo ? `<img src="${p.photo}" />` : (p.emoji || "📦");
+      if (p.barcode) renderBarcodeSvg(p.barcode);
     } else {
-      cart = [item];
-      finalizeSale("CASH");
+      document.getElementById("prodModalHeading").innerText = "+ Add Product";
+      document.getElementById("prodNameInput").value = "";
+      document.getElementById("prodBuyInput").value = "";
+      document.getElementById("prodSellInput").value = "";
+      document.getElementById("prodStockInput").value = "10";
+      setProdModalUnit("Pcs");
+      document.getElementById("prodAlertLimitInput").value = "5";
+      document.getElementById("prodBarcodeInput").value = prefillBarcode;
+      document.getElementById("prodPhotoPreview").innerHTML = "📸";
+      if (prefillBarcode) renderBarcodeSvg(prefillBarcode);
     }
+    openModal("productModal");
   }
 
-  /* 3-Way Checkout, Online QR & Receipt */
+  function handleProductPhotoUpload(event) {
+    const file = event.target.files[0]; if (!file) return;
+    compressImageFile(file, 140, (base64Img, visSig) => {
+      tempProdPhoto = base64Img; tempProdVisSig = visSig;
+      document.getElementById("prodPhotoPreview").innerHTML = `<img src="${base64Img}" />`;
+      playAddChime();
+    });
+  }
+
+  function generateCustomProductBarcode() {
+    let code = document.getElementById("prodBarcodeInput").value.trim();
+    if (!code) { code = "890" + String(Math.floor(100000000 + Math.random() * 900000000)); document.getElementById("prodBarcodeInput").value = code; }
+    renderBarcodeSvg(code);
+    playAddChime();
+  }
+
+  function renderBarcodeSvg(code) {
+    document.getElementById("customBarcodePreviewBox").style.display = "block";
+    if (typeof JsBarcode !== "undefined") { try { JsBarcode("#generatedBarcodeSvg", code, { width: 2, height: 50, fontSize: 13 }); } catch (e) {} }
+  }
+
+  function printGeneratedBarcode() {
+    const svgHtml = document.getElementById("generatedBarcodeSvg").outerHTML;
+    const itemName = document.getElementById("prodNameInput").value || "Item";
+    document.getElementById("printableArea").innerHTML = `<div style="text-align:center; padding:20px;"><div style="font-weight:800; margin-bottom:6px;">${itemName}</div>${svgHtml}</div>`;
+    window.print();
+  }
+
+  function saveProductForm() {
+    const name = document.getElementById("prodNameInput").value.trim();
+    const sell = Number(document.getElementById("prodSellInput").value);
+    const buy = Number(document.getElementById("prodBuyInput").value) || 0;
+    const stock = Number(document.getElementById("prodStockInput").value) || 0;
+    const category = document.getElementById("prodCategoryInput").value;
+    const alertLimit = Number(document.getElementById("prodAlertLimitInput").value) || 5;
+    const barcode = document.getElementById("prodBarcodeInput").value.trim();
+
+    if (!name || !sell || sell <= 0) { speak("Naam aur selling price daalein."); return; }
+
+    const shop = getShop();
+    if (editingProdId) {
+      const p = shop.products.find(item => item.id === editingProdId);
+      if (p) {
+        p.name = name; p.buy = buy; p.sell = sell; p.stock = stock; p.unit = prodModalUnit;
+        p.category = category; p.alertLimit = alertLimit; p.barcode = barcode;
+        if (tempProdPhoto) { p.photo = tempProdPhoto; p.visSig = tempProdVisSig; }
+      }
+    } else {
+      const newProd = { id: "prod_" + Date.now(), name, emoji: prodModalUnit === "Kg" ? "🌾" : "📦", photo: tempProdPhoto, visSig: tempProdVisSig, buy, sell, stock, unit: prodModalUnit, category, alertLimit, barcode };
+      shop.products.unshift(newProd);
+      if (activeViewName === "billing") addProductToCart(newProd.id, 1);
+    }
+
+    saveState();
+    closeModal("productModal");
+    renderAll();
+    playAddChime();
+    speak(name + " save ho gaya hai.");
+  }
+
+  /* ==================== 11. CHECKOUT, QR, RECEIPT & MY SALES ==================== */
   function startOnlineQrCheckout() {
     if (cart.length === 0) { speak("Pehle parchi mein item jodein."); return; }
     const shop = getShop();
@@ -2757,11 +2923,9 @@
     let custName = "Walk-in Grahak";
     let custPhone = "";
 
-    if (paymentMode === "CASH") {
-      shop.cashToday = Math.round((shop.cashToday + total) * 10) / 10;
-    } else if (paymentMode === "ONLINE") {
-      shop.onlineToday = Math.round(((shop.onlineToday || 0) + total) * 10) / 10;
-    } else if (paymentMode === "UDHAAR" && customerId) {
+    if (paymentMode === "CASH") shop.cashToday = Math.round((shop.cashToday + total) * 10) / 10;
+    else if (paymentMode === "ONLINE") shop.onlineToday = Math.round(((shop.onlineToday || 0) + total) * 10) / 10;
+    else if (paymentMode === "UDHAAR" && customerId) {
       shop.udhaarToday = Math.round(((shop.udhaarToday || 0) + total) * 10) / 10;
       const cust = shop.customers.find(c => c.id === customerId);
       if (cust) { cust.balance = Math.round((cust.balance + total) * 10) / 10; custName = cust.name; custPhone = cust.phone; }
@@ -2874,7 +3038,7 @@
     openModal("udhaarPickModal");
   }
 
-  /* ==================== 10. MY SALES: DATA SHEET, KHATA & ZERO-GAP GALLA MATCH ==================== */
+  /* My Sales Tabs */
   function switchSalesSubTab(tab) {
     playUiTick();
     document.getElementById("salesTabSheet").className = "del-opt" + (tab === "SHEET" ? " active" : "");
@@ -2963,7 +3127,7 @@
     openModal("top50Modal");
   }
 
-  /* Compact Galla Match (All Currencies: 500, 200, 100, 50, 20, 10, 5, 2, 1) */
+  /* Compact Galla Match */
   let lastGallaCounted = 0;
   function renderGalla() { calcGalla(); }
 
@@ -3019,12 +3183,8 @@
     const leftInBox = Number(document.getElementById("gallaNextOpeningInput").value || 0);
     if (!confirm(`Kya aap aaj ka hisaab close karke kal ke liye galle mein ₹${leftInBox} opening balance set karna chahte hain?`)) return;
     const shop = getShop();
-    shop.salesToday = 0;
-    shop.profitToday = 0;
-    shop.onlineToday = 0;
-    shop.udhaarToday = 0;
-    shop.cashToday = leftInBox;
-    shop.billsToday = [];
+    shop.salesToday = 0; shop.profitToday = 0; shop.onlineToday = 0; shop.udhaarToday = 0;
+    shop.cashToday = leftInBox; shop.billsToday = [];
     ["note500","note200","note100","note50","note20","note10","coin5","coin2","coin1","gallaExpenseInput","gallaNextOpeningInput"].forEach(id => {
       document.getElementById(id).value = "";
     });
@@ -3034,7 +3194,7 @@
     speak(`Aaj ka hisaab close ho gaya. Kal ke liye galle mein ${leftInBox} rupaye set hain.`);
   }
 
-  /* ==================== 11. KHATA, PROFILE, ORDERS & ONLINE STORE ==================== */
+  /* ==================== 12. KHATA, PROFILE, ORDERS & ONLINE STORE ==================== */
   let tempCustPhoto = "";
   function openAddCustomerModal() {
     tempCustPhoto = "";
@@ -3046,12 +3206,8 @@
   }
 
   function handleCustomerPhotoUpload(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    compressImageFile(file, 120, (base64Img) => {
-      tempCustPhoto = base64Img;
-      document.getElementById("custPhotoPreview").innerHTML = `<img src="${base64Img}" />`;
-    });
+    const file = event.target.files[0]; if (!file) return;
+    compressImageFile(file, 120, (base64Img) => { tempCustPhoto = base64Img; document.getElementById("custPhotoPreview").innerHTML = `<img src="${base64Img}" />`; });
   }
 
   function renderKhata() {
@@ -3320,7 +3476,10 @@
     document.getElementById(id).classList.add("open");
     if (id === "ordersModal") renderOrdersModal();
   }
-  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+  function closeModal(id) {
+    if (id === "calcModal") document.body.classList.remove("calc-spotlight-open");
+    document.getElementById(id).classList.remove("open");
+  }
 
   /* Customer Public Store */
   let customerStoreShop = null;
@@ -3333,7 +3492,7 @@
     customerStoreOwnerPhone = OWNER_PHONE;
     customerCart = {};
     document.getElementById("ownerTopbar").style.display = "none";
-    document.getElementById("mainBottomNav").style.display = "none";
+    document.getElementById("mainBottomNav").classList.add("hidden");
     document.getElementById("previewExitBanner").style.display = "flex";
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
     document.getElementById("view-customer-store").classList.add("active");
@@ -3342,7 +3501,6 @@
 
   function exitCustomerStorePreview() {
     document.getElementById("ownerTopbar").style.display = "flex";
-    document.getElementById("mainBottomNav").style.display = "grid";
     document.getElementById("previewExitBanner").style.display = "none";
     switchBottomTab("shop");
   }
@@ -3350,7 +3508,7 @@
   async function initPublicCustomerStore(storePhone) {
     customerStoreOwnerPhone = storePhone;
     document.getElementById("ownerTopbar").style.display = "none";
-    document.getElementById("mainBottomNav").style.display = "none";
+    document.getElementById("mainBottomNav").classList.add("hidden");
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
     document.getElementById("view-customer-store").classList.add("active");
     if (db) {
@@ -3438,7 +3596,7 @@
 
   if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
     const swCode = `
-      const CACHE = 'dukaansathi-final-v1';
+      const CACHE = 'dukaansathi-final-v2';
       self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./']))); self.skipWaiting(); });
       self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
     `;
