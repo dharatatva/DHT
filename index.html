@@ -63,6 +63,18 @@
       .app-shell { max-width: 480px; box-shadow: 0 25px 60px rgba(15, 23, 42, 0.18); }
     }
 
+    /* Dark Spotlight Layer for Calculator (Non-clickable so only X closes it) */
+    .spotlight-dark-layer {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      z-index: 190;
+      display: none;
+    }
+    body.calc-spotlight-open .spotlight-dark-layer {
+      display: block;
+    }
+
     /* Soundbox Visual Toast */
     .soundbox-banner {
       position: fixed;
@@ -201,7 +213,7 @@
       text-overflow: ellipsis;
     }
     .store-sub-line {
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 700;
       color: var(--ink-soft);
       display: flex;
@@ -397,11 +409,7 @@
     }
 
     /* Single-Line Billing Filter + Loose + Add Bar */
-    .billing-inline-bar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
+    .billing-inline-bar { display: flex; align-items: center; gap: 6px; }
     .billing-inline-bar .search-bar { flex: 1; }
     .pill-mini-action {
       border: none;
@@ -418,7 +426,7 @@
 
     /* Product Photo Grid */
     .section-tag { font-size: 11px; font-weight: 800; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.4px; }
-    .photo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; transition: opacity 0.2s ease; }
+    .photo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .photo-tile {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -441,7 +449,7 @@
     .photo-tile .rate { font-size: 11px; font-weight: 800; color: var(--emerald-deep); background: var(--emerald-tint); padding: 2px 7px; border-radius: 6px; }
     .out-pill { position: absolute; top: 4px; right: 4px; background: var(--crimson); color: #fff; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 5px; }
 
-    /* Live Direct Voice Listening Strip (Cleanly auto-clears on end/timeout) */
+    /* Live Direct Voice Listening Strip */
     .live-voice-strip {
       display: none;
       background: #0f172a;
@@ -457,7 +465,7 @@
     }
     .live-voice-strip.active { display: flex; }
 
-    /* Billing Parchi Slip (Stays 100% Crisp even when Calculator is Open!) */
+    /* Billing Parchi Slip (Stays 100% Crisp above Spotlight Dark Layer!) */
     .parchi-box {
       background: #fffdf7;
       border: 1.5px dashed #f59e0b;
@@ -470,7 +478,7 @@
       flex-direction: column;
       gap: 6px;
       position: relative;
-      z-index: 210;
+      z-index: 205;
     }
     .parchi-header-strip {
       display: flex;
@@ -497,29 +505,75 @@
       padding: 7px 8px;
       border-radius: 11px;
       border: 1px solid #fef3c7;
-      gap: 5px;
+      gap: 6px;
     }
 
-    /* Soft Blink Highlight Animation for Newly Added Item */
     @keyframes itemAddedBlink {
       0% { background-color: #bbf7d0; border-color: #10b981; transform: scale(1.015); }
       50% { background-color: #fef08a; border-color: #f59e0b; }
       100% { background-color: #ffffff; border-color: #fef3c7; transform: scale(1); }
     }
-    .parchi-row.just-added {
-      animation: itemAddedBlink 1.5s ease-out;
+    .parchi-row.just-added { animation: itemAddedBlink 1.5s ease-out; }
+
+    /* Parchi Left Clickable Area: Thumbnail + Name + Inline Edit Icon */
+    .parchi-item-tap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .parchi-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--surface-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .parchi-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .parchi-name-text {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .inline-edit-pen {
+      font-size: 11.5px;
+      color: var(--royal);
+      flex-shrink: 0;
+      opacity: 0.85;
     }
 
-    .parchi-name { font-weight: 700; font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .qty-stepper { display: flex; align-items: center; gap: 3px; background: var(--surface-soft); border-radius: 8px; padding: 2px; flex-shrink: 0; }
     .qty-stepper button { width: 25px; height: 25px; border: none; background: #fff; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
     .qty-stepper span { font-weight: 800; font-size: 12px; padding: 0 3px; min-width: 22px; text-align: center; }
     .parchi-price { font-weight: 800; font-size: 13px; min-width: 44px; text-align: right; flex-shrink: 0; }
-    .parchi-price s { display: block; font-size: 9.5px; color: var(--ink-muted); font-weight: 600; }
-    .row-icon-btn { border: none; background: var(--surface-soft); width: 25px; height: 25px; border-radius: 7px; font-size: 11.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .del-only-btn {
+      border: none;
+      background: var(--crimson-tint);
+      color: var(--crimson);
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
 
     /* Billing Action Tools */
-    .billing-tools-3 { display: grid; grid-template-columns: 1.3fr 1.1fr 1fr; gap: 8px; transition: opacity 0.2s ease; }
+    .billing-tools-3 { display: grid; grid-template-columns: 1.3fr 1.1fr 1fr; gap: 8px; }
     .tool-btn {
       border: none;
       border-radius: 14px;
@@ -540,15 +594,7 @@
     .tool-btn.mic.listening { background: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.3); }
     .tool-btn.calc { background: var(--royal-tint); color: var(--royal-deep); border: 1px solid rgba(37, 99, 235, 0.2); }
 
-    /* Dim background grid only when Spotlight Calculator is open (Parchi stays 100% sharp!) */
-    body.calc-spotlight-open #billingPhotoGrid,
-    body.calc-spotlight-open #billingInlineBar,
-    body.calc-spotlight-open #billingToolsRow {
-      opacity: 0.22;
-      pointer-events: none;
-    }
-
-    /* Sticky 3-Way Checkout Bar (Only visible when cart has items!) */
+    /* Sticky 3-Way Checkout Bar */
     .checkout-bar {
       position: fixed;
       bottom: 0;
@@ -578,31 +624,9 @@
     .pay-btn.udhaar { background: #e11d48; color: #fff; }
 
     /* Minimal Card-Style Loose / Product Form */
-    .minimal-form-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 13px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      box-shadow: var(--shadow-sm);
-    }
+    .minimal-form-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 13px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-sm); }
     .item-top-trio { display: flex; align-items: center; gap: 10px; }
-    .item-square-thumb {
-      width: 56px;
-      height: 56px;
-      border-radius: 13px;
-      background: #fef3c7;
-      border: 1px solid rgba(217, 119, 6, 0.25);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 28px;
-      flex-shrink: 0;
-      overflow: hidden;
-      cursor: pointer;
-    }
+    .item-square-thumb { width: 56px; height: 56px; border-radius: 13px; background: #fef3c7; border: 1px solid rgba(217, 119, 6, 0.25); display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; overflow: hidden; cursor: pointer; }
     .item-square-thumb img { width: 100%; height: 100%; object-fit: cover; }
     .name-box-wrap { flex: 1; background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 5px 9px; min-width: 0; }
     .name-box-wrap small { display: block; font-size: 10px; font-weight: 800; color: #92400e; text-align: center; margin-bottom: 2px; }
@@ -655,18 +679,8 @@
     .del-opt { border: none; padding: 8px 6px; border-radius: 9px; font-weight: 800; font-size: 12px; cursor: pointer; background: transparent; color: var(--ink-soft); }
     .del-opt.active { background: #fff; color: var(--emerald-deep); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
 
-    /* Compact Scanner Frame (Screenshot 52: Smaller height, clean target frame, no bottom search list) */
-    .scanner-viewport-card {
-      background: #0f172a;
-      border-radius: 16px;
-      overflow: hidden;
-      position: relative;
-      border: 2px solid #10b981;
-      height: 165px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
+    /* Compact Scanner Frame */
+    .scanner-viewport-card { background: #0f172a; border-radius: 16px; overflow: hidden; position: relative; border: 2px solid #10b981; height: 165px; display: flex; flex-direction: column; justify-content: space-between; }
     #unifiedQrReader { width: 100%; height: 132px; overflow: hidden; }
     .scan-reticle-overlay { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%); width: 200px; height: 92px; pointer-events: none; z-index: 10; }
     .scan-corner { position: absolute; width: 18px; height: 18px; border-color: #34d399; border-style: solid; }
@@ -700,10 +714,42 @@
     .plan-price-row strong { font-size: 24px; font-weight: 900; }
     .plan-price-row s { font-size: 12px; color: var(--ink-muted); }
 
-    /* Thermal Receipt & Charts */
-    .thermal-slot { background: #1e293b; height: 12px; border-radius: 8px; margin: 0 8px; }
-    .thermal-paper { background: #fff; border: 1px solid #cbd5e1; border-top: none; margin: -5px 14px 0 14px; padding: 14px; border-radius: 0 0 13px 13px; font-family: "Courier New", Courier, monospace; }
-    .thermal-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed #e2e8f0; }
+    /* Structured Retail Cash-Memo Invoice (Screenshot 56) */
+    .thermal-slot { background: #1e293b; height: 12px; border-radius: 8px; margin: 0 6px; }
+    .thermal-paper {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-top: none;
+      margin: -5px 12px 0 12px;
+      padding: 14px 12px;
+      border-radius: 0 0 13px 13px;
+      font-family: "Courier New", Courier, monospace;
+      color: #0f172a;
+    }
+    .inv-table-head {
+      display: grid;
+      grid-template-columns: 2.2fr 0.7fr 0.9fr 1fr;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 5px 0;
+      border-top: 1.5px dashed #0f172a;
+      border-bottom: 1.5px dashed #0f172a;
+      text-transform: uppercase;
+    }
+    .inv-table-row {
+      display: grid;
+      grid-template-columns: 2.2fr 0.7fr 0.9fr 1fr;
+      font-size: 12px;
+      padding: 5px 0;
+      border-bottom: 1px dotted #cbd5e1;
+      align-items: center;
+    }
+    .inv-summary-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      padding: 3px 0;
+    }
 
     .chart-box { background: var(--surface-soft); border: 1px solid var(--border); border-radius: 14px; padding: 12px 8px 8px 8px; display: flex; align-items: flex-end; justify-content: space-between; height: 130px; gap: 6px; }
     .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
@@ -719,16 +765,18 @@
     /* Modals / Drawers */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(4px); display: none; align-items: flex-end; justify-content: center; z-index: 200; }
     .modal-backdrop.open { display: flex; }
-    /* Spotlight Calculator Backdrop: Transparent so Parchi at top stays 100% unblurred & visible! */
+
+    /* Spotlight Calculator Backdrop: Sits above dark layer (190), Parchi sits at 205, Sheet sits at 220 */
     .modal-backdrop.spotlight-backdrop {
       background: transparent;
       backdrop-filter: none;
       pointer-events: none;
+      z-index: 220;
     }
     .modal-backdrop.spotlight-backdrop .modal-sheet {
       pointer-events: auto;
-      box-shadow: 0 -14px 42px rgba(15, 23, 42, 0.28);
-      border-top: 1.5px solid var(--border);
+      box-shadow: 0 -14px 42px rgba(0, 0, 0, 0.42);
+      border-top: 1px solid var(--border);
     }
 
     .modal-sheet {
@@ -751,38 +799,9 @@
     .close-x { background: var(--surface-soft); border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 15px; font-weight: 800; cursor: pointer; }
 
     /* Spotlight Calculator Display & Keypad */
-    .calc-name-bar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--gold-tint);
-      border: 1px solid #fde68a;
-      padding: 5px 8px;
-      border-radius: 11px;
-    }
-    .calc-name-bar input {
-      flex: 1;
-      border: none;
-      background: #fff;
-      padding: 7px 10px;
-      border-radius: 8px;
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--ink);
-      outline: none;
-    }
-    .calc-display {
-      background: #0f172a;
-      color: #34d399;
-      font-size: 28px;
-      font-weight: 800;
-      padding: 10px 14px;
-      border-radius: 12px;
-      text-align: right;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
+    .calc-name-bar { display: flex; align-items: center; gap: 6px; background: var(--gold-tint); border: 1px solid #fde68a; padding: 5px 8px; border-radius: 11px; }
+    .calc-name-bar input { flex: 1; border: none; background: #fff; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; font-weight: 700; color: var(--ink); outline: none; }
+    .calc-display { background: #0f172a; color: #34d399; font-size: 28px; font-weight: 800; padding: 10px 14px; border-radius: 12px; text-align: right; display: flex; align-items: center; justify-content: space-between; }
     .calc-display small { font-size: 12px; color: #94a3b8; font-weight: 700; }
     .numpad-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
     .num-key { background: var(--surface-soft); border: none; border-radius: 11px; padding: 13px 6px; font-size: 19px; font-weight: 800; cursor: pointer; }
@@ -816,6 +835,9 @@
 <body>
 
 <div class="app-shell">
+  <!-- Non-Dismissible Dark Overlay for Spotlight Calculator (Closes ONLY via X button) -->
+  <div id="spotlightDarkLayer" class="spotlight-dark-layer"></div>
+
   <!-- Soundbox Audio + Visual Banner -->
   <div id="soundboxBanner" class="soundbox-banner">
     <div style="font-size:19px;">🔊</div>
@@ -847,7 +869,8 @@
       </button>
     </div>
 
-    <div class="header-pills">
+    <!-- Right Pills (Automatically hidden & blank on Make Bill page) -->
+    <div id="headerRightPills" class="header-pills">
       <button class="stat-pill" onclick="switchBottomTab('sales'); switchSalesSubTab('SHEET');" title="Aaj Ke Bills">
         <span>🧾</span>
         <span id="headerBillCount">0</span>
@@ -891,9 +914,9 @@
     </button>
   </main>
 
-  <!-- ==================== 2. MAKE BILL VIEW (CLEAN WORKSPACE — NO SUB-HEADER, NO BOTTOM NAV) ==================== -->
+  <!-- ==================== 2. MAKE BILL VIEW (CLEAN WORKSPACE) ==================== -->
   <section id="view-billing" class="view" style="padding-bottom: 84px;">
-    <!-- Live Direct Voice Listening Strip (Auto-hides cleanly when done/timed out) -->
+    <!-- Live Direct Voice Listening Strip -->
     <div id="liveVoiceStrip" class="live-voice-strip">
       <div style="display:flex; align-items:center; gap:8px;">
         <span>🎙️</span>
@@ -902,7 +925,7 @@
       <button onclick="stopDirectVoiceBilling()" style="background:#ef4444; color:#fff; border:none; padding:4px 9px; border-radius:7px; font-weight:800; font-size:11px; cursor:pointer;">Stop</button>
     </div>
 
-    <!-- Live Parchi (Saaf icon appears ONLY when cart has items!) -->
+    <!-- Live Parchi (Shows uploaded product photos + Name + inline Edit + lone Delete) -->
     <div id="parchiBox" class="parchi-box"></div>
 
     <!-- Single-Line Search + Voice Search + Loose + Add Item -->
@@ -952,7 +975,7 @@
     </div>
   </div>
 
-  <!-- ==================== 3. MY SALES VIEW (SHEET + KHATA + COMPACT GALLA MATCH) ==================== -->
+  <!-- ==================== 3. MY SALES VIEW ==================== -->
   <section id="view-sales" class="view">
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
       <button id="salesTabSheet" class="del-opt active" onclick="switchSalesSubTab('SHEET')">📊 Bikri Sheet</button>
@@ -1107,7 +1130,7 @@
     </div>
   </section>
 
-  <!-- ==================== 3-TAB BOTTOM NAVIGATION (HIDDEN ON MAKE BILL) ==================== -->
+  <!-- ==================== 3-TAB BOTTOM NAVIGATION ==================== -->
   <nav id="mainBottomNav" class="bottom-nav">
     <button id="navTabShop" class="nav-tab active" onclick="switchBottomTab('shop')">
       <span class="nav-icon-box">🏪</span>
@@ -1144,7 +1167,7 @@
   </div>
 </div>
 
-<!-- 2. COMPACT SMART CAMERA HUB (SMALL SCANNER FRAME + AUTO-CAMERA PHOTO MATCH + LOOSE ITEM) -->
+<!-- 2. COMPACT SMART CAMERA HUB -->
 <div id="smartCameraHubModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
@@ -1161,7 +1184,6 @@
 
     <input type="file" id="directPhotoMatchInput" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoMatchCapture(event)" />
 
-    <!-- TAB 1: COMPACT BARCODE / QR SCANNER (NO EXTRA BOTTOM LIST) -->
     <div id="hubPaneScan" style="display:flex; flex-direction:column; gap:8px;">
       <div class="scanner-viewport-card">
         <div id="unifiedQrReader"></div>
@@ -1179,7 +1201,6 @@
       </div>
     </div>
 
-    <!-- TAB 2: PHOTO MATCH -->
     <div id="hubPanePhoto" style="display:none; flex-direction:column; gap:10px;">
       <button class="full-btn teal" onclick="document.getElementById('directPhotoMatchInput').click()">
         <span>📸</span>
@@ -1199,7 +1220,6 @@
       </div>
     </div>
 
-    <!-- TAB 3: MINIMAL CARD-STYLE LOOSE ITEM -->
     <div id="hubPaneLoose" style="display:none; flex-direction:column; gap:10px;">
       <div class="minimal-form-card">
         <div class="item-top-trio">
@@ -1240,28 +1260,25 @@
   </div>
 </div>
 
-<!-- 3. SPOTLIGHT KACHCHA CALCULATOR (UNBLURRED PARCHI + CUSTOM NAME/MIC + CONTINUOUS '+' MULTI-ADD) -->
+<!-- 3. SPOTLIGHT KACHCHA CALCULATOR (CLOSES ONLY VIA X BUTTON OR ADD & DONE) -->
 <div id="calcModal" class="modal-backdrop spotlight-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3 id="calcModalTitle">🧮 Kachcha Calculator</h3>
+      <h3 id="calcModalTitle">🧮 Kachcha Saman (+ ₹)</h3>
       <button class="close-x" onclick="closeSpotlightCalc()">✕</button>
     </div>
 
-    <!-- Optional Custom Name Input + Mic (Defaults to 'Kachcha Saman' if left blank) -->
     <div class="calc-name-bar">
       <input type="text" id="calcCustomNameInput" placeholder="Kachcha Saman (Tap to name or speak)" />
       <button class="inline-mic-btn" onclick="voiceFillKachchaCalc()" title="Bol Kar Naam / Rakam Daalein">🎤</button>
     </div>
 
-    <!-- Calculator Display (Supports multiplication like 15 × 4) -->
     <div class="calc-display">
       <small id="calcExprLabel"></small>
       <span id="calcDisplay">₹ 0</span>
     </div>
 
-    <!-- 4-Column Keypad with Continuous '+' Add & Done -->
     <div class="numpad-4" id="slipCalcPad">
       <button class="num-key" onclick="pressCalc('7')">7</button>
       <button class="num-key" onclick="pressCalc('8')">8</button>
@@ -1283,7 +1300,6 @@
       <button class="num-key ok-done" style="grid-column: span 2;" onclick="confirmCalc('DONE')">✔ Add & Done</button>
     </div>
 
-    <!-- Direct Kachcha Checkout 3-Way Choice (When opened from My Sales) -->
     <div id="directKachchaPayRow" style="display:none; grid-template-columns:repeat(3, 1fr); gap:8px;">
       <button class="full-btn green" style="padding:11px; font-size:13px;" onclick="confirmCalc('ONLINE')">📱 Online</button>
       <button class="full-btn gold" style="padding:11px; font-size:13px;" onclick="confirmCalc('CASH')">💵 Cash</button>
@@ -1530,12 +1546,12 @@
   </div>
 </div>
 
-<!-- 8. SOBER THERMAL RECEIPT MODAL -->
+<!-- 8. STRUCTURED RETAIL INVOICE MODAL (SEE BILL) -->
 <div id="billReceiptModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3>🧾 See Bill</h3>
+      <h3>🧾 Tax / Cash Invoice</h3>
       <button class="close-x" onclick="closeModal('billReceiptModal')">✕</button>
     </div>
 
@@ -1577,10 +1593,10 @@
       <h3>✏️ Item Sudharein</h3>
       <button class="close-x" onclick="closeModal('editCartItemModal')">✕</button>
     </div>
-    <input type="text" id="editCartName" class="form-input" readonly style="background:var(--surface-soft);" />
+    <input type="text" id="editCartName" class="form-input" style="background:var(--surface-soft);" />
     <div class="form-grid-2">
       <div><small class="section-tag">Quantity</small><input type="number" step="0.05" id="editCartQty" class="form-input" /></div>
-      <div><small class="section-tag">Rate (₹)</small><input type="number" id="editCartRate" class="form-input" /></div>
+      <div><small class="section-tag">Per Unit Rate (₹)</small><input type="number" id="editCartRate" class="form-input" /></div>
     </div>
     <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
       <input type="checkbox" id="updateMasterRateCheck" style="width:17px; height:17px;" />
@@ -1595,10 +1611,10 @@
   <div class="modal-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3>💰 Final Bill Amount</h3>
+      <h3>💰 Final Bill Amount (Chhoot)</h3>
       <button class="close-x" onclick="closeModal('bargainModal')">✕</button>
     </div>
-    <div style="font-size:12.5px; font-weight:700; color:var(--ink-soft);">Original Total: <strong id="bargainOrigLabel">₹ 0</strong></div>
+    <div style="font-size:12.5px; font-weight:700; color:var(--ink-soft);">Subtotal: <strong id="bargainOrigLabel">₹ 0</strong></div>
     <div class="chip-row">
       <button class="sample-chip" onclick="applyQuickBargain('ROUND')">Round Off</button>
       <button class="sample-chip" onclick="applyQuickBargain(5)">- ₹5</button>
@@ -1785,7 +1801,7 @@
     btn.className = "stat-pill mute-btn" + (isAudioMuted ? " muted" : "");
   }
 
-  /* ==================== 2. MULTI-LANGUAGE & VISUAL FINGERPRINT ==================== */
+  /* ==================== 2. MICRO-THUMBNAIL COMPRESSION & VISUAL FINGERPRINT ==================== */
   const I18N = { hinglish: { ttsLang: "hi-IN" }, hi: { ttsLang: "hi-IN" }, mr: { ttsLang: "mr-IN" }, gu: { ttsLang: "gu-IN" } };
   let currentLang = localStorage.getItem("dukaanLang") || "hinglish";
 
@@ -1816,6 +1832,7 @@
     return Math.max(0, Math.round((1 - diffSum / (sigA.length * 100)) * 100));
   }
 
+  // Ultra-lightweight micro-thumbnail (~2.5 KB) so uploaded photos show everywhere without slowing app
   function compressImageFile(file, maxSize, callback) {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -1827,7 +1844,7 @@
         else { if (h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; } }
         canvas.width = w; canvas.height = h;
         canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-        callback(canvas.toDataURL("image/jpeg", 0.68), computeVisualSignatureFromImage(img));
+        callback(canvas.toDataURL("image/jpeg", 0.56), computeVisualSignatureFromImage(img));
       };
       img.src = e.target.result;
     };
@@ -1855,6 +1872,7 @@
       staffCode: "",
       planName: "Free trial active",
       daysLeft: 29,
+      billSerial: 1,
       onlineOrdersEnabled: true,
       deliveryOption: "BOTH",
       onlineOrdersCount: 0,
@@ -1873,7 +1891,7 @@
         { day: "29 Nov", amt: 3100 }
       ],
       billsToday: [
-        { id: "b1", time: "10:15 AM", total: 175, origTotal: 175, profit: 25, mode: "CASH", customerName: "Cash Grahak", items: [{ name: "Chini (1 Kg)", qty: 1, unit: "Kg", sell: 45, origSell: 45 }, { name: "Tel (1 Ltr)", qty: 1, unit: "Pcs", sell: 130, origSell: 130 }] }
+        { id: "b1", billNo: "#001", time: "10:15 AM", total: 175, origTotal: 175, discount: 0, profit: 25, mode: "CASH", customerName: "Cash Grahak", items: [{ name: "Chini (1 Kg)", qty: 1, unit: "Kg", sell: 45 }, { name: "Tel (1 Ltr)", qty: 1, unit: "Pcs", sell: 130 }] }
       ],
       products: JSON.parse(JSON.stringify(DEFAULT_PRODUCTS)),
       customers: [
@@ -1890,11 +1908,12 @@
       const first = raw.shops[0];
       return {
         hideProfit: !!raw.hideProfit,
-        shop: { ...JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE.shop)), ...first, onlineToday: first.onlineToday || 0, udhaarToday: first.udhaarToday || 0 }
+        shop: { ...JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE.shop)), ...first, billSerial: 1, onlineToday: first.onlineToday || 0, udhaarToday: first.udhaarToday || 0 }
       };
     }
     if (raw.shop.onlineToday === undefined) raw.shop.onlineToday = 0;
     if (raw.shop.udhaarToday === undefined) raw.shop.udhaarToday = 0;
+    if (!raw.shop.billSerial) raw.shop.billSerial = (raw.shop.billsToday ? raw.shop.billsToday.length : 0) + 1;
     return raw;
   }
 
@@ -1902,6 +1921,7 @@
   function getShop() { return appState.shop; }
 
   let cart = [];
+  let cartDiscount = 0; // Clean whole-rupee discount
   let newlyAddedUid = null;
   let activeViewName = "shop";
   let lowStockOnlyFilter = false;
@@ -1974,10 +1994,21 @@
     const shop = getShop();
     document.getElementById("topStoreLogoBox").innerHTML = renderStoreLogoHtml(shop);
     document.getElementById("topShopName").innerText = shop.name;
-    document.getElementById("topSubStatus").innerText = isStaffMode ? "Staff Mode" : `${shop.daysLeft}d left • Profile`;
     document.getElementById("headerBillCount").innerText = (shop.billsToday ? shop.billsToday.length : 0);
     document.getElementById("headerOrderCount").innerText = (shop.onlineOrdersCount || 0);
     document.getElementById("headerBackToShopBtn").className = "header-back-pill" + (activeViewName !== "shop" ? " show" : "");
+
+    const rightPills = document.getElementById("headerRightPills");
+    const subStatus = document.getElementById("topSubStatus");
+
+    // Clean Make Bill header: shows "Make Bill" under name and leaves right side blank!
+    if (activeViewName === "billing") {
+      subStatus.innerText = "Make Bill";
+      rightPills.style.display = "none";
+    } else {
+      subStatus.innerText = isStaffMode ? "Staff Mode" : `${shop.daysLeft}d left • Profile`;
+      rightPills.style.display = "flex";
+    }
     updateMuteButtonUI();
   }
 
@@ -1993,13 +2024,9 @@
     document.getElementById("navTabShop").className = "nav-tab" + (tabName === "shop" ? " active" : "");
     document.getElementById("navTabSales").className = "nav-tab" + (tabName === "sales" ? " active" : "");
 
-    // Hide bottom navigation bar in Make Bill screen for maximum workspace & zero clutter!
     const bottomNav = document.getElementById("mainBottomNav");
-    if (tabName === "billing") {
-      bottomNav.classList.add("hidden");
-    } else {
-      bottomNav.classList.remove("hidden");
-    }
+    if (tabName === "billing") bottomNav.classList.add("hidden");
+    else bottomNav.classList.remove("hidden");
 
     renderAll();
   }
@@ -2087,7 +2114,7 @@
     rec.start();
   }
 
-  /* ==================== 6. EXTENDED DIRECT VOICE BILLING (CLEAN AUTO-CLEAR, NO STUCK HIGHLIGHT) ==================== */
+  /* ==================== 6. DIRECT VOICE BILLING (NO BACKGROUND VOICE ANNOUNCEMENT) ==================== */
   let directVoiceRec = null;
   let voiceKeepAliveActive = false;
   let voiceMaxDurationTimer = null;
@@ -2114,20 +2141,16 @@
 
     strip.classList.add("active");
     micBtn.classList.add("listening");
-    statusText.innerText = "Sun raha hoon... Aaram se bolein (12 sec active)";
+    statusText.innerText = "Sun raha hoon... Aaram se bolein";
 
-    // Hard safety timeout after 12 seconds so highlight NEVER stays stuck
     clearTimeout(voiceMaxDurationTimer);
-    voiceMaxDurationTimer = setTimeout(() => {
-      stopDirectVoiceBilling();
-    }, 12000);
+    voiceMaxDurationTimer = setTimeout(() => { stopDirectVoiceBilling(); }, 12000);
 
     startVoiceSessionLoop(SpeechRec);
   }
 
   function startVoiceSessionLoop(SpeechRec) {
     if (!voiceKeepAliveActive) return;
-
     try {
       directVoiceRec = new SpeechRec();
       directVoiceRec.lang = "hi-IN";
@@ -2141,23 +2164,16 @@
         parseAndAddVoiceItems(spoken);
       };
 
-      directVoiceRec.onerror = () => {
-        stopDirectVoiceBilling();
-      };
-
+      directVoiceRec.onerror = () => { stopDirectVoiceBilling(); };
       directVoiceRec.onend = () => {
-        // Auto-restart while within the 12-second window unless user clicked Stop
         if (voiceKeepAliveActive) {
           try { directVoiceRec.start(); } catch (err) { stopDirectVoiceBilling(); }
         } else {
           cleanupVoiceHighlightUI();
         }
       };
-
       directVoiceRec.start();
-    } catch (e) {
-      stopDirectVoiceBilling();
-    }
+    } catch (e) { stopDirectVoiceBilling(); }
   }
 
   function stopDirectVoiceBilling() {
@@ -2177,6 +2193,7 @@
     if (micBtn) micBtn.classList.remove("listening");
   }
 
+  // Adds spoken items silently (only visual blink in parchi + soft chime, no TTS voice interruption)
   function parseAndAddVoiceItems(rawText) {
     const text = normalizeHindiVoice(rawText);
     const shop = getShop();
@@ -2200,23 +2217,18 @@
         id: "voice_" + Date.now(),
         name: "Bol Kar Item",
         emoji: "🎤",
+        photo: "",
         unit: "Pcs",
         buy: Math.round(amt * 0.82),
         sell: amt,
-        origSell: amt,
         qty: 1
       });
-      matchedCount = 1;
-    }
-
-    if (matchedCount > 0) {
-      speak(matchedCount + " item bill mein jud gaye.");
     }
   }
 
   function voiceFillField(targetInputId) {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) { speak("Mic support nahi hai."); return; }
+    if (!SpeechRec) return;
     const rec = new SpeechRec();
     rec.lang = "hi-IN";
     playUiTick();
@@ -2324,7 +2336,6 @@
       if (hubContext === "BILL") {
         if (activeViewName !== "billing") switchBottomTab("billing");
         addProductToCart(matched.id, 1);
-        speak(matched.name + ", " + matched.sell + " rupaye.");
       } else {
         closeSmartCameraHub();
         openProductModal(matched.id);
@@ -2342,7 +2353,7 @@
     document.getElementById("photoMatchStatusBadge").innerText = "🔍 Database match ho raha hai...";
     document.getElementById("photoMatchCardsList").innerHTML = "";
 
-    compressImageFile(file, 160, async (dataUrl, snappedSig) => {
+    compressImageFile(file, 96, async (dataUrl, snappedSig) => {
       lastSnappedPhotoDataUrl = dataUrl;
       lastSnappedVisSig = snappedSig;
       document.getElementById("snappedProdImg").src = dataUrl;
@@ -2384,7 +2395,6 @@
     const best = matches[0].product;
     document.getElementById("photoMatchStatusBadge").innerText = `✅ Match: ${best.name} (${matches[0].score}%)`;
     playAddChime();
-    speak(best.name + ", " + best.sell + " rupaye.");
 
     listBox.innerHTML = matches.map(m => `
       <div class="list-card" style="background:var(--emerald-tint);">
@@ -2441,17 +2451,16 @@
       id: "loose_" + Date.now(),
       name,
       emoji: looseUnitMode === "Kg" ? "🌾" : "🛍️",
+      photo: "",
       unit: looseUnitMode,
       buy: Math.round(rate * 0.85),
       sell: rate,
-      origSell: rate,
       qty
     });
     closeSmartCameraHub();
-    speak(name + " parchi mein jud gaya.");
   }
 
-  /* ==================== 8. SPOTLIGHT KACHCHA CALCULATOR (CONTINUOUS '+' & VOICE NAME) ==================== */
+  /* ==================== 8. SPOTLIGHT KACHCHA CALCULATOR (CLOSES ONLY VIA X) ==================== */
   function openKachchaCalc(isDirect) {
     calcDirectCheckout = isDirect;
     calcStr = "";
@@ -2463,7 +2472,6 @@
     document.getElementById("slipCalcPad").style.display = isDirect ? "none" : "grid";
     document.getElementById("directKachchaPayRow").style.display = isDirect ? "grid" : "none";
 
-    // Enable spotlight mode so Parchi stays 100% sharp & unblurred while grid dims!
     if (!isDirect) {
       document.body.classList.add("calc-spotlight-open");
     }
@@ -2512,7 +2520,7 @@
 
   function voiceFillKachchaCalc() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) { speak("Mic support nahi hai."); return; }
+    if (!SpeechRec) return;
     const rec = new SpeechRec();
     rec.lang = "hi-IN";
     playUiTick();
@@ -2556,15 +2564,14 @@
       id: "kachcha_" + Date.now(),
       name: customName,
       emoji: "🧾",
+      photo: "",
       unit: "Pcs",
       buy: Math.round(unitPrice * 0.82),
       sell: unitPrice,
-      origSell: unitPrice,
       qty
     };
 
     if (actionMode === "ADD_MORE") {
-      // Add to top of parchi with blink & reset calculator WITHOUT closing!
       insertItemAtTopOfCart(itemObj);
       calcStr = "";
       calcMultiplier = null;
@@ -2579,14 +2586,13 @@
       return;
     }
 
-    // Direct checkout from My Sales
     closeSpotlightCalc();
-    if (actionMode === "ONLINE") { cart = [itemObj]; startOnlineQrCheckout(); }
-    else if (actionMode === "UDHAAR") { cart = [itemObj]; openUdhaarCheckout(); }
-    else { cart = [itemObj]; finalizeSale("CASH"); }
+    if (actionMode === "ONLINE") { cart = [itemObj]; cartDiscount = 0; startOnlineQrCheckout(); }
+    else if (actionMode === "UDHAAR") { cart = [itemObj]; cartDiscount = 0; openUdhaarCheckout(); }
+    else { cart = [itemObj]; cartDiscount = 0; finalizeSale("CASH"); }
   }
 
-  /* ==================== 9. BILLING PARCHI (TOP-INSERT + BLINK + SMART VISIBILITY) ==================== */
+  /* ==================== 9. BILLING PARCHI (UPLOADED PHOTO + INLINE NAME EDIT + SINGLE DELETE) ==================== */
   function renderProductVisual(p, isGrid) {
     if (p.photo) return isGrid ? `<img src="${p.photo}" class="prod-thumb" alt="${p.name}" />` : `<img src="${p.photo}" alt="${p.name}" />`;
     return isGrid ? `<div class="emoji">${p.emoji || '📦'}</div>` : (p.emoji || '📦');
@@ -2612,8 +2618,8 @@
     if (existingIdx !== -1) {
       const existing = cart[existingIdx];
       existing.qty = Math.round((existing.qty + qtyToAdd) * 100) / 100;
+      existing.photo = prod.photo || existing.photo || "";
       newlyAddedUid = existing.uid;
-      // Move updated item to top of parchi so user sees it clearly!
       cart.splice(existingIdx, 1);
       cart.unshift(existing);
     } else {
@@ -2624,10 +2630,10 @@
         id: prod.id,
         name: prod.name,
         emoji: prod.emoji,
+        photo: prod.photo || "",
         unit: prod.unit || "Pcs",
         buy: prod.buy,
         sell: prod.sell,
-        origSell: prod.sell,
         qty: qtyToAdd
       });
     }
@@ -2643,26 +2649,29 @@
     const checkoutBar = document.getElementById("billingCheckoutBar");
 
     if (cart.length === 0) {
+      cartDiscount = 0;
       parchi.innerHTML = `<div class="parchi-empty">🧾 Parchi khali hai.<br/>Photo tap karein, <b>Scan / Photo</b> dabayein, ya <b>Bol Kar</b> bolein.</div>`;
       checkoutBar.classList.remove("show");
     } else {
       if (activeViewName === "billing") checkoutBar.classList.add("show");
       const rowsHtml = cart.map((item, idx) => {
         const lineTotal = Math.round(item.sell * item.qty * 10) / 10;
-        const origLineTotal = Math.round((item.origSell || item.sell) * item.qty * 10) / 10;
-        const hasDiscount = origLineTotal > lineTotal;
         const blinkClass = item.uid && item.uid === newlyAddedUid ? " just-added" : "";
+        const thumbHtml = item.photo ? `<img src="${item.photo}" alt="${item.name}" />` : (item.emoji || '📦');
         return `
           <div class="parchi-row${blinkClass}">
-            <div class="parchi-name" title="${item.name}"><span>${item.emoji || '📦'}</span> <span>${item.name}</span></div>
+            <div class="parchi-item-tap" onclick="openEditCartItem(${idx})" title="Tap to edit name, qty or rate">
+              <div class="parchi-thumb">${thumbHtml}</div>
+              <span class="parchi-name-text">${item.name}</span>
+              <span class="inline-edit-pen">✏️</span>
+            </div>
             <div class="qty-stepper">
               <button onclick="changeCartQty(${idx}, -1)">-</button>
               <span>${item.qty}</span>
               <button onclick="changeCartQty(${idx}, 1)">+</button>
             </div>
-            <div class="parchi-price">${hasDiscount ? `<s>₹${origLineTotal}</s>` : ''}<span>₹${lineTotal}</span></div>
-            <button class="row-icon-btn" onclick="openEditCartItem(${idx})">✏️</button>
-            <button class="row-icon-btn" style="color:var(--crimson);" onclick="removeCartItem(${idx})">🗑️</button>
+            <div class="parchi-price">₹${lineTotal}</div>
+            <button class="del-only-btn" onclick="removeCartItem(${idx})" title="Delete">🗑️</button>
           </div>
         `;
       }).join("");
@@ -2677,12 +2686,13 @@
       newlyAddedUid = null;
     }
 
-    const total = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
-    const origTotal = Math.round(cart.reduce((s, i) => s + (i.origSell || i.sell) * i.qty, 0) * 10) / 10;
-    document.getElementById("cartTotalDisplay").innerText = "₹ " + total;
+    const subtotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
+    if (cartDiscount > subtotal) cartDiscount = 0;
+    const finalTotal = Math.max(0, Math.round((subtotal - cartDiscount) * 10) / 10);
 
+    document.getElementById("cartTotalDisplay").innerText = "₹ " + finalTotal;
     const origEl = document.getElementById("cartOrigTotalDisplay");
-    if (origTotal > total) { origEl.style.display = "inline"; origEl.innerText = "₹ " + origTotal; }
+    if (cartDiscount > 0) { origEl.style.display = "inline"; origEl.innerText = "₹ " + subtotal; }
     else { origEl.style.display = "none"; }
 
     const gridQuery = normalizeHindiVoice(document.getElementById("billingGridSearchInput").value || "");
@@ -2707,7 +2717,7 @@
   }
 
   function removeCartItem(idx) { playUndoTone(); cart.splice(idx, 1); renderBilling(); }
-  function clearCart() { playUndoTone(); cart = []; renderBilling(); }
+  function clearCart() { playUndoTone(); cart = []; cartDiscount = 0; renderBilling(); }
 
   let editingCartIdx = -1;
   function openEditCartItem(idx) {
@@ -2722,14 +2732,23 @@
 
   function saveCartItemEdit() {
     if (editingCartIdx < 0) return;
+    const newName = document.getElementById("editCartName").value.trim();
     const newQty = parseFloat(document.getElementById("editCartQty").value);
     const newRate = parseFloat(document.getElementById("editCartRate").value);
-    if (!newQty || newQty <= 0 || !newRate || newRate < 0) return;
+    if (!newQty || newQty <= 0 || isNaN(newRate) || newRate < 0) return;
+
     const item = cart[editingCartIdx];
-    item.qty = newQty; item.sell = newRate; item.origSell = newRate;
+    if (newName) item.name = newName;
+    item.qty = newQty;
+    item.sell = newRate;
+
     if (document.getElementById("updateMasterRateCheck").checked) {
       const prod = getShop().products.find(p => p.id === item.id);
-      if (prod) { prod.sell = newRate; saveState(); }
+      if (prod) {
+        if (newName) prod.name = newName;
+        prod.sell = newRate;
+        saveState();
+      }
     }
     closeModal("editCartItemModal");
     renderBilling();
@@ -2738,34 +2757,27 @@
 
   function openBargainModal() {
     if (cart.length === 0) return;
-    const origTotal = Math.round(cart.reduce((s, i) => s + (i.origSell || i.sell) * i.qty, 0));
-    const currTotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0));
-    document.getElementById("bargainOrigLabel").innerText = "₹ " + origTotal;
-    document.getElementById("bargainFinalInput").value = currTotal;
+    const subtotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0));
+    document.getElementById("bargainOrigLabel").innerText = "₹ " + subtotal;
+    document.getElementById("bargainFinalInput").value = Math.max(0, subtotal - cartDiscount);
     openModal("bargainModal");
   }
 
   function applyQuickBargain(mode) {
     playUiTick();
-    const origTotal = Math.round(cart.reduce((s, i) => s + (i.origSell || i.sell) * i.qty, 0));
+    const subtotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0));
     const input = document.getElementById("bargainFinalInput");
-    const curr = Number(input.value) || origTotal;
-    if (mode === "RESET") input.value = origTotal;
+    const curr = Number(input.value) || subtotal;
+    if (mode === "RESET") input.value = subtotal;
     else if (mode === "ROUND") input.value = Math.floor(curr / 10) * 10;
     else input.value = Math.max(0, curr - mode);
   }
 
   function confirmBargainTotal() {
+    const subtotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0));
     const finalAmt = parseFloat(document.getElementById("bargainFinalInput").value);
-    const origTotal = cart.reduce((s, i) => s + (i.origSell || i.sell) * i.qty, 0);
-    if (isNaN(finalAmt) || finalAmt < 0 || origTotal <= 0) return;
-    const ratio = finalAmt / origTotal;
-    let runningSum = 0;
-    cart.forEach((item, index) => {
-      const baseRate = item.origSell || item.sell;
-      if (index === cart.length - 1) item.sell = Math.round((Math.max(0, finalAmt - runningSum) / item.qty) * 100) / 100;
-      else { item.sell = Math.round(baseRate * ratio * 10) / 10; runningSum += item.sell * item.qty; }
-    });
+    if (isNaN(finalAmt) || finalAmt < 0) return;
+    cartDiscount = Math.max(0, Math.round((subtotal - finalAmt) * 10) / 10);
     closeModal("bargainModal");
     renderBilling();
     playAddChime();
@@ -2825,7 +2837,7 @@
 
   function handleProductPhotoUpload(event) {
     const file = event.target.files[0]; if (!file) return;
-    compressImageFile(file, 140, (base64Img, visSig) => {
+    compressImageFile(file, 96, (base64Img, visSig) => {
       tempProdPhoto = base64Img; tempProdVisSig = visSig;
       document.getElementById("prodPhotoPreview").innerHTML = `<img src="${base64Img}" />`;
       playAddChime();
@@ -2869,6 +2881,8 @@
         p.name = name; p.buy = buy; p.sell = sell; p.stock = stock; p.unit = prodModalUnit;
         p.category = category; p.alertLimit = alertLimit; p.barcode = barcode;
         if (tempProdPhoto) { p.photo = tempProdPhoto; p.visSig = tempProdVisSig; }
+        // Update matching cart item photo/name if present
+        cart.forEach(c => { if (c.id === p.id) { c.photo = p.photo || ""; c.name = p.name; } });
       }
     } else {
       const newProd = { id: "prod_" + Date.now(), name, emoji: prodModalUnit === "Kg" ? "🌾" : "📦", photo: tempProdPhoto, visSig: tempProdVisSig, buy, sell, stock, unit: prodModalUnit, category, alertLimit, barcode };
@@ -2880,14 +2894,14 @@
     closeModal("productModal");
     renderAll();
     playAddChime();
-    speak(name + " save ho gaya hai.");
   }
 
-  /* ==================== 11. CHECKOUT, QR, RECEIPT & MY SALES ==================== */
+  /* ==================== 11. CHECKOUT & PROPER RETAIL INVOICE (SEE BILL) ==================== */
   function startOnlineQrCheckout() {
     if (cart.length === 0) { speak("Pehle parchi mein item jodein."); return; }
     const shop = getShop();
-    const total = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
+    const subtotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
+    const total = Math.max(0, Math.round((subtotal - cartDiscount) * 10) / 10);
     const upi = shop.upiId || "dukaansathi@upi";
     const upiUri = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(shop.name)}&am=${total}&cu=INR`;
 
@@ -2904,9 +2918,11 @@
     stopDirectVoiceBilling();
     const shop = getShop();
 
-    const total = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
-    const origTotal = Math.round(cart.reduce((s, i) => s + (i.origSell || i.sell) * i.qty, 0) * 10) / 10;
-    const profit = Math.round(cart.reduce((s, i) => s + (i.sell - i.buy) * i.qty, 0));
+    const subtotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
+    const discount = Math.min(subtotal, cartDiscount);
+    const total = Math.max(0, Math.round((subtotal - discount) * 10) / 10);
+    const rawProfit = cart.reduce((s, i) => s + (i.sell - i.buy) * i.qty, 0);
+    const profit = Math.round(rawProfit - discount);
 
     cart.forEach(cItem => {
       const prod = shop.products.find(p => p.id === cItem.id);
@@ -2931,12 +2947,25 @@
       if (cust) { cust.balance = Math.round((cust.balance + total) * 10) / 10; custName = cust.name; custPhone = cust.phone; }
     }
 
-    const nowStr = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) + " " +
+    const serialNum = shop.billSerial || ((shop.billsToday ? shop.billsToday.length : 0) + 1);
+    const billNo = "#" + String(serialNum).padStart(3, "0");
+    shop.billSerial = serialNum + 1;
+
+    const nowStr = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }) + " " +
       new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 
     const billObj = {
-      id: "bill_" + Date.now(), time: nowStr, total, origTotal, profit,
-      mode: paymentMode, customerId, customerName: custName, customerPhone: custPhone,
+      id: "bill_" + Date.now(),
+      billNo,
+      time: nowStr,
+      total,
+      origTotal: subtotal,
+      discount,
+      profit,
+      mode: paymentMode,
+      customerId,
+      customerName: custName,
+      customerPhone: custPhone,
       items: JSON.parse(JSON.stringify(cart))
     };
 
@@ -2945,6 +2974,7 @@
     lastCreatedBill = billObj;
 
     cart = [];
+    cartDiscount = 0;
     saveState();
     renderAll();
     openThermalReceiptModal(billObj);
@@ -2956,24 +2986,68 @@
     else speak(custName + " ke khate mein " + total + " rupaye udhaar likh diye gaye.");
   }
 
+  // Proper Structured Retail Cash Memo / Invoice (Item | Qty | Rate | Total)
   function openThermalReceiptModal(billObj) {
     const shop = getShop();
     document.getElementById("walkinSharePhone").value = billObj.customerPhone || "";
+
     const rowsHtml = billObj.items.map(i => {
-      const sub = Math.round(i.sell * i.qty * 10) / 10;
-      const origSub = Math.round((i.origSell || i.sell) * i.qty * 10) / 10;
-      return `<div class="thermal-row"><div style="flex:1; font-weight:700;">${i.name} (${i.qty} ${i.unit || 'pc'})</div><div style="text-align:right; font-weight:800;">${origSub > sub ? `<s style="font-size:10px; color:#94a3b8; display:block;">₹${origSub}</s>` : ''}₹${sub}</div></div>`;
+      const lineTotal = Math.round(i.sell * i.qty * 10) / 10;
+      return `
+        <div class="inv-table-row">
+          <div style="font-weight:700; padding-right:4px; word-break:break-word;">${i.name}</div>
+          <div style="text-align:center;">${i.qty}</div>
+          <div style="text-align:right;">₹${i.sell}</div>
+          <div style="text-align:right; font-weight:800;">₹${lineTotal}</div>
+        </div>
+      `;
     }).join("");
 
+    const subtotal = billObj.origTotal || billObj.total;
+    const discount = billObj.discount || Math.max(0, Math.round((subtotal - billObj.total) * 10) / 10);
+
     document.getElementById("thermalPaperContent").innerHTML = `
-      <div style="text-align:center; border-bottom:1.5px solid #0f172a; padding-bottom:6px; margin-bottom:6px;">
-        <div style="font-weight:900; font-size:15px;">🏪 ${shop.name}</div>
-        <div style="font-size:11px; color:#475569;">${billObj.time} • ${billObj.mode}</div>
+      <div style="text-align:center; padding-bottom:8px;">
+        <div style="font-weight:900; font-size:16px; letter-spacing:0.3px;">${shop.name.toUpperCase()}</div>
+        <div style="font-size:10.5px; color:#475569; margin-top:2px;">CASH MEMO / RETAIL INVOICE</div>
+        <div style="display:flex; justify-content:space-between; font-size:11px; color:#334155; margin-top:6px; font-weight:700;">
+          <span>Bill: ${billObj.billNo || '#001'}</span>
+          <span>${billObj.time}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:11px; color:#334155; margin-top:2px;">
+          <span>To: ${billObj.customerName}</span>
+          <span>Mode: <b>${billObj.mode}</b></span>
+        </div>
       </div>
+
+      <div class="inv-table-head">
+        <div>Item</div>
+        <div style="text-align:center;">Qty</div>
+        <div style="text-align:right;">Rate</div>
+        <div style="text-align:right;">Total</div>
+      </div>
+
       ${rowsHtml}
-      <div style="display:flex; justify-content:space-between; margin-top:8px; padding-top:6px; border-top:1.5px solid #0f172a; font-weight:900; font-size:15px;">
-        <span>${billObj.items.length} Items</span>
-        <span>${billObj.origTotal > billObj.total ? `<s style="font-size:11px; color:#94a3b8; margin-right:5px;">₹${billObj.origTotal}</s>` : ''}₹${billObj.total}</span>
+
+      <div style="margin-top:8px; padding-top:6px; border-top:1.5px dashed #0f172a;">
+        <div class="inv-summary-line">
+          <span>Total Items: ${billObj.items.length}</span>
+          <span>Subtotal: ₹${subtotal}</span>
+        </div>
+        ${discount > 0 ? `
+          <div class="inv-summary-line" style="color:#059669; font-weight:700;">
+            <span>Chhoot (Discount)</span>
+            <span>- ₹${discount}</span>
+          </div>
+        ` : ''}
+        <div class="inv-summary-line" style="font-size:16px; font-weight:900; margin-top:4px; padding-top:5px; border-top:1.5px solid #0f172a;">
+          <span>GRAND TOTAL</span>
+          <span>₹${billObj.total}</span>
+        </div>
+      </div>
+
+      <div style="text-align:center; font-size:10.5px; color:#64748b; margin-top:8px;">
+        *** Dhanyavaad! Phir Padharein ***
       </div>
     `;
     openModal("billReceiptModal");
@@ -2983,8 +3057,9 @@
     if (!lastCreatedBill) return;
     const shop = getShop();
     const typedPhone = document.getElementById("walkinSharePhone").value.replace(/\D/g, "");
-    const lines = lastCreatedBill.items.map(i => `• ${i.name} (${i.qty}) = ₹${Math.round(i.sell * i.qty * 10) / 10}`).join("\n");
-    const msg = `🧾 *${shop.name} - Digital Parchi*\n🕒 ${lastCreatedBill.time}\n\n${lines}\n\n*Kul Bill: ₹${lastCreatedBill.total}* (${lastCreatedBill.mode})\nDhanyavaad!`;
+    const lines = lastCreatedBill.items.map(i => `• ${i.name} | ${i.qty} × ₹${i.sell} = ₹${Math.round(i.sell * i.qty * 10) / 10}`).join("\n");
+    const discLine = (lastCreatedBill.discount && lastCreatedBill.discount > 0) ? `\nChhoot: -₹${lastCreatedBill.discount}` : "";
+    const msg = `🧾 *${shop.name} - Invoice ${lastCreatedBill.billNo || ''}*\n🕒 ${lastCreatedBill.time}\n\n${lines}${discLine}\n\n*Grand Total: ₹${lastCreatedBill.total}* (${lastCreatedBill.mode})\nDhanyavaad!`;
     window.open(`https://wa.me/${typedPhone.length >= 10 ? "91" + typedPhone : ""}?text=${encodeURIComponent(msg)}`, "_blank");
   }
 
@@ -3094,7 +3169,7 @@
       box.innerHTML = list.map(b => `
         <div class="list-card" style="padding:9px 11px;">
           <div class="card-info" onclick='lastCreatedBill = ${JSON.stringify(b).replace(/'/g, "&apos;")}; openThermalReceiptModal(lastCreatedBill);'>
-            <h4>₹${b.total} • <span style="color:${b.mode === 'UDHAAR' ? 'var(--crimson)' : b.mode === 'ONLINE' ? 'var(--emerald)' : 'var(--gold)'};">${b.mode}</span></h4>
+            <h4>${b.billNo || ''} ₹${b.total} • <span style="color:${b.mode === 'UDHAAR' ? 'var(--crimson)' : b.mode === 'ONLINE' ? 'var(--emerald)' : 'var(--gold)'};">${b.mode}</span></h4>
             <small>${b.customerName} (${b.time})</small>
           </div>
           <button class="mini-btn" style="background:var(--crimson-tint); color:var(--crimson);" onclick="reverseBillRecord('${b.id}'); renderSalesDataSheet();">🗑️ Cancel</button>
@@ -3207,7 +3282,7 @@
 
   function handleCustomerPhotoUpload(event) {
     const file = event.target.files[0]; if (!file) return;
-    compressImageFile(file, 120, (base64Img) => { tempCustPhoto = base64Img; document.getElementById("custPhotoPreview").innerHTML = `<img src="${base64Img}" />`; });
+    compressImageFile(file, 96, (base64Img) => { tempCustPhoto = base64Img; document.getElementById("custPhotoPreview").innerHTML = `<img src="${base64Img}" />`; });
   }
 
   function renderKhata() {
@@ -3326,7 +3401,7 @@
 
   function handleStoreLogoUpload(event) {
     const file = event.target.files[0]; if (!file) return;
-    compressImageFile(file, 140, (base64Img) => { getShop().logo = base64Img; saveState(); renderProfileModal(); renderTopHeader(); playAddChime(); });
+    compressImageFile(file, 96, (base64Img) => { getShop().logo = base64Img; saveState(); renderProfileModal(); renderTopHeader(); playAddChime(); });
   }
 
   function editStoreNameInline() {
@@ -3362,6 +3437,7 @@
     isStaffMode = false;
     appState = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
     cart = [];
+    cartDiscount = 0;
     saveState();
     closeModal("profileModal");
     renderAll();
@@ -3596,7 +3672,7 @@
 
   if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
     const swCode = `
-      const CACHE = 'dukaansathi-final-v2';
+      const CACHE = 'dukaansathi-final-v3';
       self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./']))); self.skipWaiting(); });
       self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
     `;
