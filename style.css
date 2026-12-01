@@ -260,6 +260,32 @@ html, body {
   color: var(--emerald-deep);
 }
 
+/* Info Circle Button & Locked Settings Row */
+.info-circle-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--royal-deep);
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  line-height: 1;
+  transition: transform 0.12s var(--ease-smooth);
+}
+.info-circle-btn:active {
+  transform: scale(0.9);
+}
+.locked-setting-row {
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
 /* ==================== DARK SPOTLIGHT LAYER (CLOSES ONLY VIA X) ==================== */
 .spotlight-dark-layer {
   position: fixed;
@@ -352,7 +378,7 @@ body.calc-spotlight-open .spotlight-dark-layer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   position: sticky;
   top: 0;
   z-index: 50;
@@ -465,7 +491,7 @@ body.calc-spotlight-open .spotlight-dark-layer {
 .header-pills {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -474,13 +500,13 @@ body.calc-spotlight-open .spotlight-dark-layer {
   border: 1px solid var(--border);
   color: var(--ink);
   height: 33px;
-  padding: 0 8px;
+  padding: 0 9px;
   border-radius: 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   cursor: pointer;
   white-space: nowrap;
   transition: transform 0.14s var(--ease-smooth), background-color 0.14s var(--ease-smooth);
@@ -493,31 +519,27 @@ body.calc-spotlight-open .spotlight-dark-layer {
   border-color: rgba(37, 99, 235, 0.16);
   color: var(--royal-deep);
 }
-.stat-pill.mute-btn {
-  padding: 0 8px;
-  font-size: 14px;
-}
-.stat-pill.mute-btn.muted {
-  background: var(--crimson-tint);
-  color: var(--crimson);
-  border-color: rgba(225, 29, 72, 0.2);
-}
 
 .wa-share-pill {
-  background: var(--emerald);
-  color: #fff;
+  background: #25d366;
+  color: #ffffff;
   border: none;
   height: 33px;
   padding: 0 10px;
   border-radius: 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(37, 211, 102, 0.28);
   transition: transform 0.14s var(--ease-smooth), background-color 0.2s var(--ease-smooth);
+}
+.wa-share-pill.wa-icon-only {
+  width: 34px;
+  padding: 0;
 }
 .wa-share-pill:active {
   transform: scale(0.94);
@@ -1767,9 +1789,14 @@ body.calc-spotlight-open .spotlight-dark-layer {
   display: flex;
   flex-direction: column;
   text-align: center;
+  transition: transform 0.14s var(--ease-smooth), border-color 0.14s var(--ease-smooth);
 }
-.plan-card.featured {
-  border-color: #d97706;
+.plan-card:active {
+  transform: scale(0.96);
+}
+.plan-card.active-plan {
+  border-color: var(--emerald);
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.14);
 }
 .plan-top-band {
   padding: 6px 4px;
