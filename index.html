@@ -72,7 +72,7 @@
     </div>
   </div>
 
-  <!-- ==================== 100/100 LUXURY MINIMAL HEADER ==================== -->
+  <!-- ==================== CLEAN UNCLUTTERED HEADER ==================== -->
   <header id="ownerTopbar" class="topbar">
     <div class="header-left-group">
       <button type="button" id="headerBackToShopBtn" class="header-back-pill" onclick="switchBottomTab('shop')" title="Back to My Shop">←</button>
@@ -88,22 +88,22 @@
       </button>
     </div>
 
-    <!-- Header Right Controls (Shown on My Shop & My Sales) -->
+    <!-- Header Right Controls (Sound moved to Settings; Orders icon shown ONLY when Online Store ON & >=1 order) -->
     <div id="headerRightPills" class="header-pills">
       <button type="button" class="stat-pill" onclick="switchBottomTab('sales'); switchSalesSubTab('SHEET');" title="Aaj Ke Bills">
         <span>🧾</span>
         <span id="headerBillCount">0</span>
       </button>
 
-      <button type="button" class="stat-pill orders" onclick="openModal('ordersModal')" title="Online Orders">
+      <button type="button" id="headerOrdersBtn" class="stat-pill orders" style="display:none;" onclick="openModal('ordersModal')" title="Online Orders">
         <span>🛍️</span>
         <span id="headerOrderCount">0</span>
       </button>
 
-      <button type="button" id="headerMuteBtn" class="stat-pill mute-btn" onclick="toggleGlobalAudio()" title="Sound On / Mute">🔊</button>
-
-      <button type="button" class="wa-share-pill" onclick="openShareStoreModal()" title="WhatsApp Par Store Share Karein">
-        <span>📲 Share</span>
+      <button type="button" class="wa-share-pill wa-icon-only" onclick="openShareStoreModal()" title="WhatsApp Par Store Share Karein" aria-label="Share on WhatsApp">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.96 1.38-.51.08-1.15.11-1.85-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.37 1.46.3.15.47.12.65-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.5.22.57.35.08.13.08.73-.16 1.41z"/>
+        </svg>
       </button>
     </div>
 
@@ -125,7 +125,7 @@
       <div style="display:flex; gap:5px;">
         <button type="button" class="back-btn" style="background:var(--gold-tint); color:#92400e; padding:7px 8px; font-size:11.5px;" onclick="openOfferPosterModal()">🎨 Poster</button>
         <button type="button" class="back-btn" style="background:var(--royal-tint); color:var(--royal-deep); padding:7px 8px; font-size:11.5px;" onclick="openParchaModal()">🧾 Parcha</button>
-        <button type="button" class="back-btn" style="background:var(--emerald); color:#fff; border:none; padding:7px 10px; font-size:11.5px;" onclick="openProductModal(null)">+ Add</button>
+        <button type="button" class="back-btn" style="background:var(--emerald); color:#fff; border:none; padding:7px 10px; font-size:11.5px;" onclick="openShopSmartAddMenu()">+ Add</button>
       </div>
     </div>
 
@@ -449,7 +449,7 @@
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>🏪 Naya Store Setup</h3>
-      <button type="button" class="close-x" onclick="closeModal('onboardingModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeOnboardingWizard()">✕</button>
     </div>
 
     <input type="tel" id="onboardPhoneInput" class="form-input" placeholder="10-Digit Mobile Number" maxlength="10" />
@@ -479,6 +479,76 @@
     </div>
 
     <button type="button" class="full-btn green" onclick="completeStoreOnboarding()">🚀 Store Banayein & 14-Day Trial Shuru</button>
+  </div>
+</div>
+
+<!-- B. 3-OPTION SMART STORE ADD HUB (QR SCAN | PHOTO MATCH & ADD | LOOSE ITEM) -->
+<div id="shopSmartAddModal" class="modal-backdrop">
+  <div class="modal-sheet motion-sheet">
+    <div class="drawer-handle"></div>
+    <div class="modal-head">
+      <h3>➕ Store Mein Product Jodein</h3>
+      <button type="button" class="close-x" onclick="closeModal('shopSmartAddModal')">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <button type="button" class="list-card" style="cursor:pointer; text-align:left; background:var(--emerald-tint); border-color:rgba(5,150,105,0.25);" onclick="closeModal('shopSmartAddModal'); switchBottomTab('billing'); openTopSplitScanner();">
+        <div class="avatar-circle" style="background:#fff;">📷</div>
+        <div class="card-info">
+          <h4>1. QR / Barcode Scan Karein</h4>
+          <small>Registered barcode ka naam auto-fill hoga, naye par rate daalein</small>
+        </div>
+        <span style="font-weight:800; color:var(--emerald-deep);">→</span>
+      </button>
+
+      <button type="button" class="list-card" style="cursor:pointer; text-align:left; background:var(--royal-tint); border-color:rgba(37,99,235,0.22);" onclick="closeModal('shopSmartAddModal'); openSmartCameraHub('PHOTO', 'SHOP');">
+        <div class="avatar-circle" style="background:#fff;">📸</div>
+        <div class="card-info">
+          <h4>2. Photo Khinch Kar Match / Add</h4>
+          <small>Pehle check karega ki item store mein hai ya naya banana hai</small>
+        </div>
+        <span style="font-weight:800; color:var(--royal-deep);">→</span>
+      </button>
+
+      <button type="button" class="list-card" style="cursor:pointer; text-align:left; background:var(--gold-tint); border-color:rgba(217,119,6,0.25);" onclick="closeModal('shopSmartAddModal'); openSmartCameraHub('LOOSE', 'SHOP');">
+        <div class="avatar-circle" style="background:#fff;">🌾</div>
+        <div class="card-info">
+          <h4>3. Loose Samaan (Kg / Gram)</h4>
+          <small>Khule samaan ka kilo ya piece rate set karein</small>
+        </div>
+        <span style="font-weight:800; color:#92400e;">→</span>
+      </button>
+
+      <button type="button" class="full-btn" style="background:var(--surface-soft); color:var(--ink); padding:11px; font-size:13.5px;" onclick="closeModal('shopSmartAddModal'); openProductModal(null);">
+        ✍️ Seedha Naam & Rate Likhein
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- C. FEATURE INFO & VOICE GUIDE POPUP (FOR GST / LOYALTY) -->
+<div id="featureInfoModal" class="modal-backdrop">
+  <div class="modal-sheet motion-sheet">
+    <div class="drawer-handle"></div>
+    <div class="modal-head">
+      <h3 id="featureInfoTitle">ℹ️ Jankari</h3>
+      <button type="button" class="close-x" onclick="closeModal('featureInfoModal')">✕</button>
+    </div>
+    <div id="featureInfoBody" style="background:var(--surface-soft); padding:13px; border-radius:14px; font-size:13.5px; line-height:1.5; color:var(--ink);"></div>
+    <button type="button" class="full-btn gold" id="featureInfoSpeakBtn">🔊 Bol Kar Sunein</button>
+  </div>
+</div>
+
+<!-- D. SUBSCRIPTION PLAN DETAILS POPUP (SHOWN ON PLAN TAP) -->
+<div id="planDetailsModal" class="modal-backdrop">
+  <div class="modal-sheet motion-sheet">
+    <div class="drawer-handle"></div>
+    <div class="modal-head">
+      <h3 id="planDetailTitle">Plan Details</h3>
+      <button type="button" class="close-x" onclick="closeModal('planDetailsModal')">✕</button>
+    </div>
+    <div id="planDetailPricing" style="background:var(--emerald-tint); padding:10px 12px; border-radius:13px; font-weight:800; color:var(--emerald-deep); text-align:center;"></div>
+    <div id="planDetailFeaturesList" style="display:flex; flex-direction:column; gap:7px; font-size:13px;"></div>
+    <button type="button" class="full-btn green" id="confirmActivatePlanBtn">✔ Activate Plan</button>
   </div>
 </div>
 
@@ -709,7 +779,7 @@
   </div>
 </div>
 
-<!-- 8. SIMPLIFIED ADD / EDIT PRODUCT MODAL -->
+<!-- 8. SIMPLIFIED ADD / EDIT PRODUCT MODAL (EXTRA BUTTON HIDES WHEN EXPANDED; GST HIDES WHEN KACHCHA ONLY) -->
 <div id="productModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -741,7 +811,7 @@
         <input type="number" id="prodSellInput" class="spec-num-box" style="width:96px; height:38px; font-size:17px;" placeholder="00" />
       </div>
 
-      <button type="button" class="outline-pill-btn" style="width:100%; text-align:center;" onclick="toggleProdExtraDetails()">⚙️ Extra Details (Buy Price, Stock, GST, Tag)</button>
+      <button type="button" id="prodExtraToggleBtn" class="outline-pill-btn" style="width:100%; text-align:center;" onclick="expandProdExtraDetails()">⚙️ Extra Details (Buy Price, Stock, Tag)</button>
 
       <div id="prodExtraDetailsDrawer" style="display:none; flex-direction:column; gap:8px;">
         <div id="prodBuyFieldWrap" class="spec-line-row">
@@ -752,7 +822,7 @@
           <span>Current stock</span>
           <input type="number" step="0.1" id="prodStockInput" class="spec-num-box" value="20" />
         </div>
-        <div class="form-grid-2">
+        <div id="prodTagGstGrid" class="form-grid-2">
           <select id="prodTagInput" class="form-input" style="padding:8px 10px; font-size:13px;">
             <option value="NONE">Tag: Normal</option>
             <option value="NEW">🆕 New Arrival</option>
@@ -806,7 +876,7 @@
   </div>
 </div>
 
-<!-- 10. SINGLE-STORE MY PROFILE, PLANS, STAFF LOCK & GST/LOYALTY SETTINGS -->
+<!-- 10. SINGLE-STORE MY PROFILE, PLANS, PER-DAY STAFF CODE & SETTINGS (SOUND + ONLINE + GST + LOYALTY) -->
 <div id="profileModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -840,7 +910,7 @@
       <button type="button" id="profTabStaff" class="del-opt" onclick="switchProfileTab('STAFF')">Staff Lock</button>
     </div>
 
-    <!-- Subscription Plans -->
+    <!-- Subscription Plans (Neutral during Free Trial; tap any plan to view full features popup) -->
     <div id="profPanePlan" style="display:flex; flex-direction:column; gap:9px;">
       <div class="trial-status-card">
         <div>
@@ -854,46 +924,68 @@
       </div>
 
       <div class="plans-grid-3">
-        <div class="plan-card">
+        <div class="plan-card" id="planCardStarter" onclick="openPlanDetailsModal('Starter')" style="cursor:pointer;">
           <div class="plan-top-band green">Starter</div>
           <div class="plan-body">
             <div class="plan-price-row"><strong>₹99</strong><small>/mo</small></div>
             <div style="font-size:10.5px; font-weight:700; color:var(--ink-soft);">1 Staff • ₹990/yr</div>
-            <button type="button" class="full-btn green" style="padding:8px; font-size:12px; margin-top:auto;" onclick="activateSubscriptionPlan('Starter', 30, 1)">Select</button>
+            <button type="button" class="full-btn green" style="padding:8px; font-size:12px; margin-top:auto;">Details</button>
           </div>
         </div>
 
-        <div class="plan-card featured">
-          <div class="plan-top-band gold">⭐ Business</div>
+        <div class="plan-card" id="planCardBusiness" onclick="openPlanDetailsModal('Business')" style="cursor:pointer;">
+          <div class="plan-top-band gold">Business</div>
           <div class="plan-body">
             <div class="plan-price-row"><strong>₹199</strong><small>/mo</small></div>
             <div style="font-size:10.5px; font-weight:700; color:#b45309;">5 Staff + GST</div>
-            <button type="button" class="full-btn gold" style="padding:8px; font-size:12px; margin-top:auto;" onclick="activateSubscriptionPlan('Business', 30, 5)">Select</button>
+            <button type="button" class="full-btn gold" style="padding:8px; font-size:12px; margin-top:auto;">Details</button>
           </div>
         </div>
 
-        <div class="plan-card">
+        <div class="plan-card" id="planCardPro" onclick="openPlanDetailsModal('Pro')" style="cursor:pointer;">
           <div class="plan-top-band" style="background:var(--royal-tint); color:var(--royal-deep);">Pro</div>
           <div class="plan-body">
             <div class="plan-price-row"><strong>₹399</strong><small>/mo</small></div>
             <div style="font-size:10.5px; font-weight:700; color:var(--royal-deep);">15 Staff</div>
-            <button type="button" class="full-btn blue" style="padding:8px; font-size:12px; margin-top:auto;" onclick="activateSubscriptionPlan('Pro', 30, 15)">Select</button>
+            <button type="button" class="full-btn blue" style="padding:8px; font-size:12px; margin-top:auto;">Details</button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Settings Tab -->
+    <!-- Settings Tab: Sound + Online Store Toggle + Read-Only/Hidden GST & Loyalty + UPI/PIN -->
     <div id="profPaneSettings" style="display:none; flex-direction:column; gap:9px;">
+      <!-- Sound & Online Store Quick Row -->
+      <div class="form-grid-2">
+        <div class="spec-line-row" style="padding:6px 10px;">
+          <span style="font-size:12px;">🔊 Soundbox</span>
+          <select id="settingsSoundSelect" style="border:none; font-weight:800; background:transparent;" onchange="setSoundFromSettings()">
+            <option value="ON">🟢 ON</option>
+            <option value="OFF">🔇 Mute</option>
+          </select>
+        </div>
+        <div class="spec-line-row" style="padding:6px 10px;">
+          <span style="font-size:12px;">🛍️ Online Store</span>
+          <select id="settingsOnlineStoreSelect" style="border:none; font-weight:800; background:transparent;" onchange="setOnlineStoreFromSettings()">
+            <option value="ON">🟢 Active</option>
+            <option value="OFF">🔴 Off</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Dual Kachcha / GST Billing Setup (Hides/Locks inputs when Kachcha Only + Info Voice Button) -->
       <div style="background:var(--royal-tint); border:1px solid rgba(37,99,235,0.2); padding:9px 11px; border-radius:13px; display:flex; flex-direction:column; gap:7px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:12.5px; font-weight:800; color:var(--royal-deep);">🏛️ GST Billing Mode</span>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <span style="font-size:12.5px; font-weight:800; color:var(--royal-deep);">🏛️ GST Billing Mode</span>
+            <button type="button" class="info-circle-btn" onclick="openFeatureInfo('GST')" title="GST Kaise Kaam Karta Hai">ⓘ</button>
+          </div>
           <select id="gstEnabledSelect" style="padding:4px 8px; border-radius:8px; font-weight:800;" onchange="saveGstSettings()">
             <option value="OFF">🔴 Kachcha Only</option>
             <option value="ON">🟢 Kachcha + GST</option>
           </select>
         </div>
-        <div class="form-grid-2">
+        <div id="gstFieldsRow" class="form-grid-2">
           <input type="text" id="shopGstinInput" class="form-input" style="padding:7px 9px; font-size:12.5px;" placeholder="15-Digit GSTIN" maxlength="15" onchange="saveGstSettings()" />
           <select id="shopDefaultGstRate" class="form-input" style="padding:7px 9px; font-size:12.5px;" onchange="saveGstSettings()">
             <option value="5">Default 5% GST</option>
@@ -904,15 +996,19 @@
         </div>
       </div>
 
+      <!-- Loyalty Points Control (Hides/Locks inputs when OFF + Info Voice Button) -->
       <div style="background:var(--gold-tint); border:1px solid #fde68a; padding:9px 11px; border-radius:13px; display:flex; flex-direction:column; gap:7px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:12.5px; font-weight:800; color:#92400e;">🎁 Customer Loyalty Points</span>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <span style="font-size:12.5px; font-weight:800; color:#92400e;">🎁 Customer Loyalty Points</span>
+            <button type="button" class="info-circle-btn" onclick="openFeatureInfo('LOYALTY')" title="Loyalty Points Kaise Kaam Karte Hain">ⓘ</button>
+          </div>
           <select id="loyaltyEnabledSelect" style="padding:4px 8px; border-radius:8px; font-weight:800;" onchange="saveLoyaltySettings()">
             <option value="ON">🟢 ON</option>
             <option value="OFF">🔴 OFF</option>
           </select>
         </div>
-        <div class="form-grid-2">
+        <div id="loyaltyFieldsRow" class="form-grid-2">
           <div class="spec-line-row" style="padding:5px 8px; background:#fff;"><span style="font-size:11px;">Har ₹ Spend</span><input type="number" id="loyaltySpendInput" class="spec-num-box" style="width:60px; height:28px; font-size:13px;" value="100" onchange="saveLoyaltySettings()" /></div>
           <div class="spec-line-row" style="padding:5px 8px; background:#fff;"><span style="font-size:11px;">Milenge Pts</span><input type="number" id="loyaltyEarnPtsInput" class="spec-num-box" style="width:60px; height:28px; font-size:13px;" value="2" onchange="saveLoyaltySettings()" /></div>
         </div>
@@ -939,22 +1035,26 @@
       </div>
     </div>
 
-    <!-- Staff Code & Active Device Limit Control -->
+    <!-- Per-Day Staff Code & Active Device Limit Control -->
     <div id="profPaneStaff" style="display:none; flex-direction:column; gap:9px;">
       <div style="background:var(--emerald-tint); padding:10px 12px; border-radius:14px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span class="section-tag" style="color:var(--emerald-deep);">👥 Staff Code (Profit Locked)</span>
+          <span class="section-tag" style="color:var(--emerald-deep);">👥 Aaj Ka Staff Code (Valid Today)</span>
           <span id="staffQuotaCounterBadge" style="font-size:11px; font-weight:800; color:var(--emerald-deep);">0 / 1 Active</span>
         </div>
+        <div id="staffCodeDateLabel" style="font-size:11px; color:var(--ink-soft); margin-top:2px;">Sirf aaj ki tarikh ke liye valid • Kal naya code banayein</div>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:6px;">
           <div id="generatedStaffCodeBox" style="font-size:19px; font-weight:900; letter-spacing:3px; background:#fff; padding:5px 12px; border-radius:10px; border:1.5px dashed var(--emerald);">------</div>
-          <button type="button" class="mini-btn wa" style="padding:8px 12px;" onclick="generateStaffJoiningCode()">Make Code</button>
+          <div style="display:flex; gap:5px;">
+            <button type="button" class="mini-btn wa" style="padding:8px 10px;" onclick="generateStaffJoiningCode()">Make Code</button>
+            <button type="button" class="mini-btn jama" style="padding:8px 10px;" onclick="shareStaffCodeWhatsApp()">📲</button>
+          </div>
         </div>
         <div id="activeStaffDevicesList" style="display:flex; flex-direction:column; gap:5px; margin-top:8px;"></div>
       </div>
 
       <div style="background:var(--surface-soft); padding:10px 12px; border-radius:14px;">
-        <div class="section-tag" style="margin-bottom:5px;">👷 Staff Login (Enter 6-Digit Code)</div>
+        <div class="section-tag" style="margin-bottom:5px;">👷 Staff Login (Enter Today's 6-Digit Code)</div>
         <div style="display:flex; gap:8px;">
           <input type="tel" id="joinStaffCodeInput" class="form-input" style="padding:8px 10px; font-size:13.5px;" placeholder="553585" maxlength="6" />
           <button type="button" class="mini-btn jama" style="padding:0 14px;" onclick="joinShopWithStaffCode()">Join →</button>
