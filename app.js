@@ -1001,30 +1001,74 @@ function getHighAccuracyScannerConfig() {
 }
 
 function getResponsiveBarcodeBox(vw, vh) {
-  const w = Math.max(210, Math.min(Math.floor(vw * 0.88), 340));
-  const h = Math.max(100, Math.min(Math.floor(vh * 0.6), 170));
+  if (!vw || !vh || vw < 120 || vh < 80) {
+    return { width: 210, height: 95 };
+  }
+  const w = Math.max(50, Math.min(Math.floor(vw * 0.84), vw - 16, 300));
+  const h = Math.max(50, Math.min(Math.floor(vh * 0.56), vh - 16, 130));
   return { width: w, height: h };
 }
 
-async function startHtml5QrWithBestCamera(scannerInst, onDecode) {
-  const scanOptions = {
-    fps: 15,
-    qrbox: getResponsiveBarcodeBox,
-    disableFlip: false
-  };
-  const hdConstraints = {
-    facingMode: { ideal: "environment" },
-    width: { ideal: 1280 },
-    height: { ideal: 720 }
-  };
+async function createAndStartBestScanner(containerId, onDecode) {
+  const el = document.getElementById(containerId);
+  if (el) el.innerHTML = "";
+
+  // Attempt 1: High-accuracy config + 720p HD videoConstraints (keeping cameraIdOrConfig strictly 1-key!)
   try {
-    await scannerInst.start(hdConstraints, scanOptions, onDecode, () => {});
-  } catch (e) {
-    await scannerInst.start({ facingMode: "environment" }, scanOptions, onDecode, () => {});
+    const inst = new Html5Qrcode(containerId, getHighAccuracyScannerConfig());
+    await inst.start(
+      { facingMode: "environment" },
+      {
+        fps: 15,
+        qrbox: getResponsiveBarcodeBox,
+        disableFlip: false,
+        videoConstraints: {
+          facingMode: "environment",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      },
+      onDecode,
+      () => {}
+    );
+    try {
+      await inst.applyVideoConstraints({ advanced: [{ focusMode: "continuous" }] });
+    } catch (e) {}
+    return inst;
+  } catch (err1) {
+    const msg1 = String(err1 && (err1.name || err1.message || err1) || "");
+    if (/NotAllowedError|PermissionDenied/i.test(msg1)) throw err1;
   }
+
+  // Attempt 2: Standard reliable fallback (works on all Android/iOS browsers)
+  if (el) el.innerHTML = "";
   try {
-    await scannerInst.applyVideoConstraints({ advanced: [{ focusMode: "continuous" }] });
-  } catch (e) {}
+    const inst = new Html5Qrcode(containerId, getHighAccuracyScannerConfig());
+    await inst.start(
+      { facingMode: "environment" },
+      { fps: 12, qrbox: { width: 220, height: 95 } },
+      onDecode,
+      () => {}
+    );
+    return inst;
+  } catch (err2) {
+    const msg2 = String(err2 && (err2.name || err2.message || err2) || "");
+    if (/NotAllowedError|PermissionDenied/i.test(msg2)) throw err2;
+  }
+
+  // Attempt 3: Explicit cameraId fallback via getCameras()
+  if (el) el.innerHTML = "";
+  const cameras = await Html5Qrcode.getCameras();
+  if (!cameras || !cameras.length) throw new Error("No camera found");
+  const backCam = cameras.find(c => /back|rear|environment/i.test(c.label || "")) || cameras[cameras.length - 1];
+  const inst = new Html5Qrcode(containerId);
+  await inst.start(
+    backCam.id,
+    { fps: 12, qrbox: { width: 210, height: 90 } },
+    onDecode,
+    () => {}
+  );
+  return inst;
 }
 
 function startNativeVideoBarcodeWatcher(containerId, onCode) {
@@ -1050,7 +1094,7 @@ function startNativeVideoBarcodeWatcher(containerId, onCode) {
       }
     } catch (e) {}
     busy = false;
-  }, 220);
+  }, 200);
 }
 
 // Universal Product Lookup for Scanned QR / Barcode (OpenFoodFacts + OpenBeautyFacts + OpenProductsFacts)
@@ -1169,9 +1213,11 @@ function ensureShopQrScannerModalExists() {
 async function scanShopBarcodeLookup() {
   tapHaptic();
   playUiTick();
+  stopShopQrScannerEngineOnly();
+  closeTopSplitScanner();
   ensureShopQrScannerModalExists();
   const statusEl = document.getElementById("shopScanStatusText");
-  if (statusEl) statusEl.innerText = "⏳ Scanner load ho raha hai...";
+  if (statusEl) statusEl.innerText = "⏳ Camera chalu ho raha hai...";
   openModal("shopQrScannerModal");
   shopQrScannerRunning = true;
 
@@ -1182,7 +1228,10 @@ async function scanShopBarcodeLookup() {
     return;
   }
 
-  if (statusEl) statusEl.innerText = "📷 Barcode / QR ko box ke beech rakhein";
+  // Wait briefly for top-sheet layout to measure cleanly
+  await new Promise(r => setTimeout(r, 140));
+  if (!shopQrScannerRunning) return;
+
   const onDecoded = (decodedText) => {
     const now = Date.now();
     if (!shopQrScannerRunning || now - shopQrScanCooldown < 1500) return;
@@ -1191,15 +1240,22 @@ async function scanShopBarcodeLookup() {
   };
 
   try {
-    if (shopQrScannerInstance) return;
-    shopQrScannerInstance = new Html5Qrcode("shopInlineQrReader", getHighAccuracyScannerConfig());
-    await startHtml5QrWithBestCamera(shopQrScannerInstance, onDecoded);
-    if (shopQrScannerRunning) {
-      clearInterval(shopQrNativeWatcher);
-      shopQrNativeWatcher = startNativeVideoBarcodeWatcher("shopInlineQrReader", onDecoded);
+    shopQrScannerInstance = await createAndStartBestScanner("shopInlineQrReader", onDecoded);
+    if (!shopQrScannerRunning) {
+      stopShopQrScannerEngineOnly();
+      return;
     }
+    if (statusEl) statusEl.innerText = "📷 Barcode / QR ko box ke beech rakhein";
+    clearInterval(shopQrNativeWatcher);
+    shopQrNativeWatcher = startNativeVideoBarcodeWatcher("shopInlineQrReader", onDecoded);
   } catch (e) {
-    if (statusEl) statusEl.innerText = "⚠️ Camera permission allow karein ya Manual Code use karein";
+    shopQrScannerInstance = null;
+    const errText = String(e && (e.name || e.message || e) || "");
+    if (statusEl) {
+      statusEl.innerText = /NotAllowedError|PermissionDenied/i.test(errText)
+        ? "⚠️ Browser address bar se Camera Allow karein"
+        : "⚠️ Camera start nahi hua — Dobara tap ya Manual Code use karein";
+    }
   }
 }
 
@@ -1549,12 +1605,13 @@ function toggleTopSplitScanner() {
 }
 
 async function openTopSplitScanner() {
+  closeShopQrScanner();
   const box = document.getElementById("topSplitScannerBox");
   const btn = document.getElementById("toggleTopScannerBtn");
   const statusEl = document.getElementById("topScanStatusText");
   box.style.display = "flex";
   if (btn) btn.classList.add("scanning-active");
-  if (statusEl) statusEl.innerText = "⏳ Scanner load ho raha hai...";
+  if (statusEl) statusEl.innerText = "⏳ Camera chalu ho raha hai...";
   topScannerRunning = true;
 
   const ok = await ensureQrScannerLoaded();
@@ -1564,7 +1621,9 @@ async function openTopSplitScanner() {
     return;
   }
 
-  if (statusEl) statusEl.innerText = "📷 Barcode / QR camera ke saamne rakhein";
+  await new Promise(r => setTimeout(r, 120));
+  if (!topScannerRunning) return;
+
   const onDecoded = (decodedText) => {
     const now = Date.now();
     if (!topScannerRunning || now - topScanCooldown < 1500) return;
@@ -1574,14 +1633,22 @@ async function openTopSplitScanner() {
 
   try {
     if (topInlineScanner) return;
-    topInlineScanner = new Html5Qrcode("topInlineQrReader", getHighAccuracyScannerConfig());
-    await startHtml5QrWithBestCamera(topInlineScanner, onDecoded);
-    if (topScannerRunning) {
-      clearInterval(topNativeWatcher);
-      topNativeWatcher = startNativeVideoBarcodeWatcher("topInlineQrReader", onDecoded);
+    topInlineScanner = await createAndStartBestScanner("topInlineQrReader", onDecoded);
+    if (!topScannerRunning) {
+      closeTopSplitScanner();
+      return;
     }
+    if (statusEl) statusEl.innerText = "📷 Barcode / QR camera ke saamne rakhein";
+    clearInterval(topNativeWatcher);
+    topNativeWatcher = startNativeVideoBarcodeWatcher("topInlineQrReader", onDecoded);
   } catch (e) {
-    if (statusEl) statusEl.innerText = "⚠️ Camera permission allow karein";
+    topInlineScanner = null;
+    const errText = String(e && (e.name || e.message || e) || "");
+    if (statusEl) {
+      statusEl.innerText = /NotAllowedError|PermissionDenied/i.test(errText)
+        ? "⚠️ Browser address bar se Camera Allow karein"
+        : "⚠️ Camera start nahi hua — Dobara tap karein";
+    }
   }
 }
 
@@ -3671,7 +3738,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v9';
+    const CACHE = 'dukaansathi-modular-v10';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
