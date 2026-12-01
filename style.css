@@ -1,0 +1,4 @@
+body{background:#f3f6f8}
+.sidebar{width:230px;background:#1b5e20;color:#fff;min-height:100vh}
+.sidebar .nav-item{padding:10px 0}
+.stat{border-left:5px solid #198754}
