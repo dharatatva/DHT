@@ -22,12 +22,15 @@ let isStaffMode = localStorage.getItem("dukaanIsStaffMode") === "true";
 let isAudioMuted = localStorage.getItem("dukaanAudioMuted") === "true";
 let syncTimer = null;
 let lastSyncFingerprint = "";
+let previousModalBeforeOnboarding = null;
 
 let DEVICE_ID = localStorage.getItem("dukaanDeviceId");
 if (!DEVICE_ID) {
   DEVICE_ID = "dev_" + Math.random().toString(36).slice(2, 8).toUpperCase();
   localStorage.setItem("dukaanDeviceId", DEVICE_ID);
 }
+
+const getTodayKey = () => new Date().toISOString().slice(0, 10);
 
 const loadedExternalScripts = {};
 function loadExternalLibrary(key, src) {
@@ -119,25 +122,43 @@ const playUndoTone = () => {
   playTone(390, 0.16, 0.065, 0.08, "sine");
 };
 
-function toggleGlobalAudio() {
-  isAudioMuted = !isAudioMuted;
-  localStorage.setItem("dukaanAudioMuted", String(isAudioMuted));
-  updateMuteButtonUI();
-  if (isAudioMuted && "speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-  } else if (!isAudioMuted) {
-    playAddChime();
+/* ==================== 2. HINGLISH TRANSLITERATION & VISUAL THUMBNAIL ENGINE ==================== */
+const DEVANAGARI_TO_HINGLISH = {
+  "आलू": "Aalu", "प्याज": "Pyaz", "टमाटर": "Tamatar", "चीनी": "Chini", "तेल": "Tel",
+  "नमक": "Namak", "पारले": "Parle", "आटा": "Aata", "दूध": "Doodh", "साबुन": "Sabun",
+  "चाय": "Chai", "चावल": "Chawal", "दाल": "Daal", "गुड़": "Gur", "घी": "Ghee",
+  "मसाला": "Masala", "बिस्कुट": "Biscuit", "हल्दी": "Haldi", "मिर्च": "Mirch",
+  "धनिया": "Dhaniya", "जीरा": "Jeera", "अदरक": "Adrak", "लहसुन": "Lahsun",
+  "केला": "Kela", "सेब": "Seb", "संतरा": "Santra", "आम": "Aam", "पनीर": "Paneer",
+  "दही": "Dahi", "मक्खन": "Makhan", "अंडा": "Anda", "ब्रेड": "Bread", "पानी": "Pani"
+};
+
+const CHAR_MAP = {
+  "अ":"a","आ":"aa","इ":"i","ई":"ee","उ":"u","ऊ":"oo","ऋ":"ri","ए":"e","ऐ":"ai","ओ":"o","औ":"au",
+  "क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"ng",
+  "च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"ny",
+  "ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n",
+  "त":"t","थ":"th","द":"d","ध":"dh","न":"n",
+  "प":"p","फ":"ph","ब":"b","भ":"bh","म":"m",
+  "य":"y","र":"r","ल":"l","व":"v","श":"sh","ष":"sh","स":"s","ह":"h",
+  "ा":"a","ि":"i","ी":"ee","ु":"u","ू":"oo","ृ":"ri","े":"e","ै":"ai","ो":"o","ौ":"au",
+  "ं":"n","ँ":"n","ः":"h","़":"","्":"","़":""
+};
+
+function toHinglishText(raw) {
+  const clean = (raw || "").trim();
+  if (!clean) return "";
+  if (DEVANAGARI_TO_HINGLISH[clean]) return DEVANAGARI_TO_HINGLISH[clean];
+
+  let out = "";
+  for (const ch of clean) {
+    if (CHAR_MAP[ch] !== undefined) out += CHAR_MAP[ch];
+    else out += ch;
   }
+  const normalized = out.replace(/\s+/g, " ").trim();
+  return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : clean;
 }
 
-function updateMuteButtonUI() {
-  const btn = document.getElementById("headerMuteBtn");
-  if (!btn) return;
-  btn.innerText = isAudioMuted ? "🔇" : "🔊";
-  btn.className = "stat-pill mute-btn" + (isAudioMuted ? " muted" : "");
-}
-
-/* ==================== 2. MICRO-THUMBNAIL & VISUAL SIGNATURE ENGINE ==================== */
 function computeVisualSignatureFromImage(img) {
   const canvas = document.createElement("canvas");
   canvas.width = 4;
@@ -280,8 +301,10 @@ const DEFAULT_SINGLE_STATE = {
     logo: "",
     upiId: "sharmakirana@upi",
     staffCode: "",
+    staffCodeDate: "",
     maxStaffAllowed: 1,
     activeStaffDevices: [],
+    planTier: "TRIAL",
     planName: "Free trial active",
     daysLeft: 14,
     billSerial: 2,
@@ -290,10 +313,10 @@ const DEFAULT_SINGLE_STATE = {
     gstin: "",
     defaultGstRate: 5,
     currentBillMode: "KACHCHA",
-    loyaltyEnabled: true,
+    loyaltyEnabled: false,
     loyaltySpendPerPoint: 100,
     loyaltyEarnPts: 2,
-    onlineOrdersEnabled: true,
+    onlineOrdersEnabled: false,
     deliveryOption: "BOTH",
     onlineOrdersCount: 0,
     onlineOrdersList: [],
@@ -335,6 +358,15 @@ function loadAndMigrateState() {
   if (!Array.isArray(merged.suppliers)) merged.suppliers = base.suppliers;
   if (!Array.isArray(merged.activeStaffDevices)) merged.activeStaffDevices = [];
   if (!merged.maxStaffAllowed) merged.maxStaffAllowed = 1;
+  if (!merged.planTier) merged.planTier = "TRIAL";
+
+  // Reset expired per-day staff sessions if day changed
+  const today = getTodayKey();
+  if (merged.staffCodeDate && merged.staffCodeDate !== today) {
+    merged.staffCode = "";
+    merged.activeStaffDevices = [];
+  }
+
   merged.customers.forEach(c => {
     if (c.points === undefined) c.points = 0;
     if (!c.pastItems) c.pastItems = [];
@@ -387,7 +419,7 @@ async function syncToCloud() {
   if (!db || !navigator.onLine || OWNER_PHONE.length < 10) return;
   try {
     const clean = JSON.parse(JSON.stringify(appState));
-    const fp = `${clean.shop.name}|${clean.shop.salesToday}|${clean.shop.products.length}|${clean.shop.customers.length}|${clean.shop.maxStaffAllowed}|${clean.shop.activeStaffDevices.length}`;
+    const fp = `${clean.shop.name}|${clean.shop.salesToday}|${clean.shop.products.length}|${clean.shop.customers.length}|${clean.shop.maxStaffAllowed}|${clean.shop.activeStaffDevices.length}|${clean.shop.staffCodeDate}`;
     if (fp === lastSyncFingerprint) {
       setSyncDot("ok");
       return;
@@ -510,10 +542,21 @@ function updatePinDots() {
 }
 
 function openOnboardingWizard() {
+  const currentlyOpen = document.querySelector(".modal-backdrop.open:not(.spotlight-backdrop)");
+  previousModalBeforeOnboarding = currentlyOpen ? currentlyOpen.id : null;
   document.getElementById("pinLockOverlay").style.display = "none";
   selectedOnboardCategory = getShop().category || "KIRANA";
   selectBusinessCategory(selectedOnboardCategory);
   openModal("onboardingModal");
+}
+
+function closeOnboardingWizard() {
+  closeModal("onboardingModal");
+  const shop = getShop();
+  if (shop.appPin && shop.appPin.length === 4 && !previousModalBeforeOnboarding) {
+    showPinOverlay("4-Digit PIN daal kar dukaan kholein");
+  }
+  previousModalBeforeOnboarding = null;
 }
 
 function sendDemoOtp() {
@@ -547,6 +590,7 @@ function completeStoreOnboarding() {
   const preset = BUSINESS_CATEGORY_PRESETS[selectedOnboardCategory] || BUSINESS_CATEGORY_PRESETS.KIRANA;
   OWNER_PHONE = ph;
   isStaffMode = false;
+  previousModalBeforeOnboarding = null;
   localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
   localStorage.setItem("dukaanIsStaffMode", "false");
 
@@ -556,6 +600,7 @@ function completeStoreOnboarding() {
   fresh.shop.city = city;
   fresh.shop.appPin = pin.length === 4 ? pin : "";
   fresh.shop.defaultGstRate = preset.defaultGst;
+  fresh.shop.planTier = "TRIAL";
   fresh.shop.planName = "Free trial active";
   fresh.shop.daysLeft = 14;
   fresh.shop.maxStaffAllowed = 1;
@@ -659,7 +704,12 @@ function renderTopHeader() {
   document.getElementById("topStoreLogoBox").innerHTML = renderStoreLogoHtml(shop);
   document.getElementById("topShopName").innerText = shop.name;
   document.getElementById("headerBillCount").innerText = (shop.billsToday ? shop.billsToday.length : 0);
-  document.getElementById("headerOrderCount").innerText = (shop.onlineOrdersCount || 0);
+
+  const orderCount = shop.onlineOrdersCount || 0;
+  document.getElementById("headerOrderCount").innerText = orderCount;
+  const showOrdersPill = !!(shop.onlineOrdersEnabled && orderCount > 0);
+  document.getElementById("headerOrdersBtn").style.display = showOrdersPill ? "flex" : "none";
+
   document.getElementById("headerBackToShopBtn").className = "header-back-pill" + (activeViewName !== "shop" ? " show" : "");
 
   const rightPills = document.getElementById("headerRightPills");
@@ -675,11 +725,10 @@ function renderTopHeader() {
     document.getElementById("heldBillsBadgeBtn").style.display = heldCount > 0 ? "flex" : "none";
     document.getElementById("heldBillsCount").innerText = heldCount;
   } else {
-    subStatus.innerText = isStaffMode ? "Staff Mode" : `${shop.daysLeft}d left • Profile`;
+    subStatus.innerText = isStaffMode ? "Staff Mode" : "My Profile";
     rightPills.style.display = "flex";
     holdPills.style.display = "none";
   }
-  updateMuteButtonUI();
 }
 
 function holdCurrentBill() {
@@ -757,7 +806,11 @@ function switchBottomTab(tabName) {
   renderAll();
 }
 
-/* ==================== 7. MY SHOP CATALOG, DEMO WIPE & OFFER POSTER MAKER ==================== */
+/* ==================== 7. MY SHOP CATALOG, 3-WAY ADD HUB, DEMO WIPE & OFFER POSTER ==================== */
+function openShopSmartAddMenu() {
+  openModal("shopSmartAddModal");
+}
+
 function setShopTagFilter(tag) {
   playUiTick();
   shopTagFilter = tag;
@@ -832,10 +885,10 @@ function voicePriceCheck() {
   const rec = new SR();
   rec.lang = "hi-IN";
   rec.onresult = (e) => {
-    const spoken = normalizeHindiVoice(e.results[0][0].transcript);
-    document.getElementById("shopSearchInput").value = spoken;
+    const hinglish = toHinglishText(e.results[0][0].transcript);
+    document.getElementById("shopSearchInput").value = hinglish;
     renderMyShopCatalog();
-    const match = getShop().products.find(p => p.name.toLowerCase().includes(spoken));
+    const match = getShop().products.find(p => p.name.toLowerCase().includes(hinglish.toLowerCase()));
     if (match) speak(`${match.name} ka rate ${match.sell} rupaye hai.`);
   };
   rec.start();
@@ -1044,7 +1097,7 @@ async function lookupBarcodeProductName(code) {
     if (data && data.status === 1 && data.product) {
       const pName = (data.product.product_name || data.product.brands || "").trim();
       if (pName) {
-        if (!nameInput.value.trim()) nameInput.value = pName;
+        if (!nameInput.value.trim()) nameInput.value = toHinglishText(pName);
         statusEl.classList.remove("shimmer-pulse");
         statusEl.innerText = `✅ Auto-detected: ${pName}`;
         return;
@@ -1102,7 +1155,7 @@ function confirmExpressBarcodeItem() {
   }
 
   const shop = getShop();
-  const typedName = document.getElementById("expressProdNameInput").value.trim();
+  const typedName = toHinglishText(document.getElementById("expressProdNameInput").value.trim());
   const finalName = typedName || activeExpressBarcode || "Barcode Item";
 
   const newProd = {
@@ -1129,7 +1182,7 @@ function confirmExpressBarcodeItem() {
   renderAll();
 }
 
-/* ==================== 9. DIRECT VOICE BILLING & CAMERA HUB (LAZY OCR + LOOSE) ==================== */
+/* ==================== 9. DIRECT VOICE BILLING & CAMERA HUB (HINGLISH + PHOTO MATCH + LOOSE) ==================== */
 let directVoiceRec = null, voiceKeepAliveActive = false, voiceMaxDurationTimer = null;
 function triggerDirectVoiceBilling() {
   tapHaptic();
@@ -1157,7 +1210,7 @@ function startVoiceLoop(SR) {
     directVoiceRec.continuous = true;
     directVoiceRec.onresult = (e) => {
       const spoken = e.results[e.results.length - 1][0].transcript;
-      document.getElementById("liveVoiceStatusText").innerText = `Suna: "${spoken}"`;
+      document.getElementById("liveVoiceStatusText").innerText = `Suna: "${toHinglishText(spoken)}"`;
       parseAndAddVoiceItems(spoken);
     };
     directVoiceRec.onerror = stopDirectVoiceBilling;
@@ -1204,8 +1257,8 @@ function voiceFillField(id) {
   const rec = new SR();
   rec.lang = "hi-IN";
   rec.onresult = (e) => {
-    const s = e.results[0][0].transcript.trim();
-    document.getElementById(id).value = s.charAt(0).toUpperCase() + s.slice(1);
+    const hinglish = toHinglishText(e.results[0][0].transcript);
+    document.getElementById(id).value = hinglish;
     playAddChime();
   };
   rec.start();
@@ -1239,7 +1292,7 @@ async function handlePhotoMatchCapture(ev) {
   const f = ev.target.files[0];
   if (!f) return;
   document.getElementById("photoMatchResultArea").style.display = "flex";
-  document.getElementById("photoMatchStatusBadge").innerText = "🔍 Matching...";
+  document.getElementById("photoMatchStatusBadge").innerText = "🔍 Checking existing items...";
   compressImageFile(f, 96, async (url, sig) => {
     lastSnappedPhotoDataUrl = url;
     lastSnappedVisSig = sig;
@@ -1255,11 +1308,27 @@ async function handlePhotoMatchCapture(ev) {
       if (ocr && ocr.includes(p.name.split(" ")[0].toLowerCase())) sc += 45;
       return { p, sc: Math.min(99, sc) };
     }).filter(x => x.sc >= 45).sort((a, b) => b.sc - a.sc).slice(0, 3);
+
     const box = document.getElementById("photoMatchCardsList");
-    if (!scored.length) { document.getElementById("photoMatchStatusBadge").innerText = "⚠️ Match nahi mila"; box.innerHTML = ""; return; }
-    document.getElementById("photoMatchStatusBadge").innerText = `✅ Match: ${scored[0].p.name}`;
+    const actionLabel = hubContext === "SHOP" ? "✏️ Edit" : "➕ Add";
+    const actionFn = hubContext === "SHOP"
+      ? (id) => `closeSmartCameraHub(); openProductModal('${id}');`
+      : (id) => `closeSmartCameraHub(); switchBottomTab('billing'); addProductToCart('${id}', 1);`;
+
+    if (!scored.length) {
+      document.getElementById("photoMatchStatusBadge").innerText = "🆕 Store mein naya item lagta hai";
+      box.innerHTML = "";
+      return;
+    }
+    document.getElementById("photoMatchStatusBadge").innerText = `✅ Pehle se maujood: ${scored[0].p.name}`;
     playAddChime();
-    box.innerHTML = scored.map(m => `<div class="list-card" style="background:var(--emerald-tint);"><div class="avatar-circle">${renderProductVisual(m.p, false)}</div><div class="card-info"><h4>${m.p.name}</h4><p>₹${m.p.sell}</p></div><button type="button" class="mini-btn wa" onclick="closeSmartCameraHub(); switchBottomTab('billing'); addProductToCart('${m.p.id}', 1);">➕ Add</button></div>`).join("");
+    box.innerHTML = scored.map(m => `
+      <div class="list-card" style="background:var(--emerald-tint);">
+        <div class="avatar-circle">${renderProductVisual(m.p, false)}</div>
+        <div class="card-info"><h4>${m.p.name}</h4><p>₹${m.p.sell}</p></div>
+        <button type="button" class="mini-btn wa" onclick="${actionFn(m.p.id)}">${actionLabel}</button>
+      </div>
+    `).join("");
   });
 }
 
@@ -1286,9 +1355,18 @@ function updateLoosePreview() {
   document.getElementById("looseConfirmBtn").innerText = `OK (Add ₹ ${Math.round(q * r * 10) / 10})`;
 }
 function confirmAddLooseItem() {
-  const name = document.getElementById("looseNameInput").value.trim() || "Khula Samaan";
+  const name = toHinglishText(document.getElementById("looseNameInput").value.trim()) || "Khula Samaan";
   const qty = parseFloat(document.getElementById("looseQtyInput").value), rate = parseFloat(document.getElementById("looseRateInput").value);
   if (!qty || qty <= 0 || !rate || rate <= 0) return;
+  if (hubContext === "SHOP") {
+    const newLoose = { id: "prod_" + Date.now(), name, emoji: "🌾", photo: "", buy: Math.round(rate * 0.85), sell: rate, stock: qty, unit: looseUnitMode, tag: "NONE", gstRate: getShop().defaultGstRate || 5, alertLimit: 2, barcode: "" };
+    getShop().products.unshift(newLoose);
+    saveState();
+    closeSmartCameraHub();
+    renderAll();
+    playAddChime();
+    return;
+  }
   if (activeViewName !== "billing") switchBottomTab("billing");
   insertItemAtTopOfCart({ uid: "u_" + Date.now(), id: "loose_" + Date.now(), name, emoji: looseUnitMode === "Kg" ? "🌾" : "🛍️", photo: "", unit: looseUnitMode, buy: Math.round(rate * 0.85), sell: rate, qty, gstRate: getShop().defaultGstRate || 5 });
   closeSmartCameraHub();
@@ -1351,7 +1429,7 @@ function voiceFillKachchaCalc() {
     const raw = e.results[0][0].transcript.trim(), m = normalizeHindiVoice(raw).match(/(\d+)/);
     if (m) { calcStr = m[1]; calcMultiplier = null; refreshCalcScreen(); }
     const nm = raw.replace(/\d+/g, "").replace(/(rupaye|ka|ki|ke)/gi, "").trim();
-    if (nm) document.getElementById("calcCustomNameInput").value = nm.charAt(0).toUpperCase() + nm.slice(1);
+    if (nm) document.getElementById("calcCustomNameInput").value = toHinglishText(nm);
   };
   rec.start();
 }
@@ -1360,7 +1438,7 @@ function confirmCalc(mode) {
   const unitPrice = calcMultiplier !== null ? calcMultiplier : c;
   const qty = calcMultiplier !== null ? (c > 0 ? c : 1) : 1;
   if (!unitPrice || unitPrice <= 0) { if (mode === "DONE") closeSpotlightCalc(); return; }
-  const name = document.getElementById("calcCustomNameInput").value.trim() || "Kachcha Saman";
+  const name = toHinglishText(document.getElementById("calcCustomNameInput").value.trim()) || "Kachcha Saman";
   const obj = { uid: "u_" + Date.now(), id: "kachcha_" + Date.now(), name, emoji: "🧾", photo: "", unit: "Pcs", buy: Math.round(unitPrice * 0.82), sell: unitPrice, qty, gstRate: getShop().defaultGstRate || 5 };
   if (mode === "ADD_MORE") {
     insertItemAtTopOfCart(obj);
@@ -1600,7 +1678,7 @@ function openEditCartItem(idx) {
 
 function saveCartItemEdit() {
   if (editingCartIdx < 0) return;
-  const nm = document.getElementById("editCartName").value.trim();
+  const nm = toHinglishText(document.getElementById("editCartName").value.trim());
   const qty = parseFloat(document.getElementById("editCartQty").value);
   const rt = parseFloat(document.getElementById("editCartRate").value);
   const isEx = document.getElementById("isExchangeReturnCheck").checked;
@@ -1640,7 +1718,7 @@ function confirmBargainTotal() {
   renderBilling();
 }
 
-/* ==================== 12. PRODUCT SAVE (MINIMAL + COLLAPSIBLE EXTRA) + RATE HIKE ==================== */
+/* ==================== 12. PRODUCT SAVE (EXTRA BUTTON HIDES WHEN EXPANDED; GST HIDES WHEN KACHCHA ONLY) ==================== */
 let editingProdId = null, tempProdPhoto = "", tempProdVisSig = null, prodModalUnit = "Pcs";
 function setProdModalUnit(u) {
   prodModalUnit = u;
@@ -1648,16 +1726,27 @@ function setProdModalUnit(u) {
   document.getElementById("prodUnitKiloBtn").className = "v-unit-btn" + (u === "Kg" ? " active" : "");
 }
 
-function toggleProdExtraDetails() {
+function expandProdExtraDetails() {
   playUiTick();
-  const drawer = document.getElementById("prodExtraDetailsDrawer");
-  drawer.style.display = drawer.style.display === "flex" ? "none" : "flex";
+  const shop = getShop();
+  document.getElementById("prodExtraToggleBtn").style.display = "none";
+  document.getElementById("prodExtraDetailsDrawer").style.display = "flex";
+  const gstSel = document.getElementById("prodGstSlabInput");
+  const gridBox = document.getElementById("prodTagGstGrid");
+  if (shop.gstEnabled) {
+    gstSel.style.display = "block";
+    gridBox.style.gridTemplateColumns = "1fr 1fr";
+  } else {
+    gstSel.style.display = "none";
+    gridBox.style.gridTemplateColumns = "1fr";
+  }
 }
 
 function openProductModal(id = null, code = "") {
   editingProdId = id;
   tempProdPhoto = "";
   tempProdVisSig = null;
+  document.getElementById("prodExtraToggleBtn").style.display = "block";
   document.getElementById("prodExtraDetailsDrawer").style.display = "none";
   document.getElementById("customBarcodePreviewBox").style.display = "none";
   document.getElementById("prodBuyFieldWrap").style.display = isStaffMode ? "none" : "flex";
@@ -1718,7 +1807,8 @@ function printGeneratedBarcode() {
 
 function saveProductForm() {
   const shop = getShop();
-  const name = document.getElementById("prodNameInput").value.trim();
+  const rawName = document.getElementById("prodNameInput").value.trim();
+  const name = toHinglishText(rawName);
   const sell = Number(document.getElementById("prodSellInput").value);
   if (!sell || sell <= 0) return;
 
@@ -1729,7 +1819,7 @@ function saveProductForm() {
   const finalStock = isNaN(stock) ? 20 : stock;
   const tag = document.getElementById("prodTagInput").value;
   const gstRaw = document.getElementById("prodGstSlabInput").value;
-  const gstRate = gstRaw === "" ? (shop.defaultGstRate || 5) : Number(gstRaw);
+  const gstRate = !shop.gstEnabled ? 0 : (gstRaw === "" ? (shop.defaultGstRate || 5) : Number(gstRaw));
   const barcode = document.getElementById("prodBarcodeInput").value.trim();
 
   let rateHikeProd = null, oldBuy = 0;
@@ -2008,7 +2098,7 @@ function openUdhaarCheckout() {
 }
 
 function quickCreateAndUdhaar() {
-  const nm = document.getElementById("quickUdhaarName").value.trim();
+  const nm = toHinglishText(document.getElementById("quickUdhaarName").value.trim());
   const ph = document.getElementById("quickUdhaarPhone").value.replace(/\D/g, "") || "9999999999";
   if (!nm) return;
   const newCust = { id: "c_" + Date.now(), name: nm, phone: ph, address: "", emoji: "🧑", photo: "", balance: 0, vaadaDate: "", points: 0, totalSpend: 0, visits: 0, pastItems: [] };
@@ -2082,7 +2172,7 @@ function setUnifiedCustomerFilter(f) {
 function renderUnifiedCustomers() {
   const shop = getShop();
   const q = normalizeHindiVoice(document.getElementById("crmSearchInput").value || "");
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getTodayKey();
   const dueToday = shop.customers.filter(c => c.balance > 0 && c.vaadaDate && c.vaadaDate <= todayStr);
   const banner = document.getElementById("vaadaDueBanner");
 
@@ -2153,7 +2243,7 @@ function renderUnifiedCustomers() {
 
 function openAddSupplierModal() { document.getElementById("suppNameInput").value = ""; document.getElementById("suppPhoneInput").value = ""; document.getElementById("suppOpeningDueInput").value = ""; openModal("addSupplierModal"); }
 function saveNewSupplier() {
-  const name = document.getElementById("suppNameInput").value.trim(), phone = document.getElementById("suppPhoneInput").value.replace(/\D/g, ""), balance = Number(document.getElementById("suppOpeningDueInput").value) || 0;
+  const name = toHinglishText(document.getElementById("suppNameInput").value.trim()), phone = document.getElementById("suppPhoneInput").value.replace(/\D/g, ""), balance = Number(document.getElementById("suppOpeningDueInput").value) || 0;
   if (!name) return;
   getShop().suppliers.unshift({ id: "s_" + Date.now(), name, phone, balance });
   saveState(); closeModal("addSupplierModal"); renderUnifiedCustomers(); playAddChime();
@@ -2216,7 +2306,86 @@ function closeDayAndRollover() {
   saveState(); renderAll(); playSuccessChord();
 }
 
-/* ==================== 15. PROFILE, PLANS, STAFF DEVICE LOCK & GST/LOYALTY SETTINGS ==================== */
+/* ==================== 15. PROFILE, PLAN POPUP, PER-DAY STAFF CODE & SETTINGS ==================== */
+const PLAN_CATALOG = {
+  Starter: {
+    title: "Starter Plan",
+    pricing: "₹99 / month • ₹269 / quarter • ₹990 / year",
+    staffLimit: 1,
+    days: 30,
+    features: [
+      "• 1 Owner + 1 Active Staff Device (Per-Day Code)",
+      "• Fast Photo, Barcode Scan & 1-Tap Voice Billing",
+      "• Udhaar Khata, Vaada Tarikh & Galla Match",
+      "• Cloud Sync + Local JSON Backup"
+    ],
+    voiceText: "Starter plan mein ₹99 mahine mein 1 staff device, fast billing, udhaar khata aur galla match milta hai."
+  },
+  Business: {
+    title: "Business Plan",
+    pricing: "₹199 / month • ₹549 / quarter • ₹1,990 / year",
+    staffLimit: 5,
+    days: 30,
+    features: [
+      "• 1 Owner + 5 Active Staff Devices (Per-Day Code)",
+      "• Dual Kachcha ↔ GST Billing + CA Summary Report",
+      "• Customer Loyalty Points & .vcf Broadcast Export",
+      "• Online WhatsApp Store + 1-Tap Offer Poster"
+    ],
+    voiceText: "Business plan mein ₹199 mahine mein 5 staff devices, dual kachcha aur GST billing, loyalty points aur online store milta hai."
+  },
+  Pro: {
+    title: "Pro Plan",
+    pricing: "₹399 / month • ₹1,099 / quarter • ₹3,990 / year",
+    staffLimit: 15,
+    days: 30,
+    features: [
+      "• 1 Owner + 15 Active Staff Devices (Per-Day Code)",
+      "• Business Plan ke sabhi features unlocked",
+      "• Priority Multi-Counter Staff Session Control",
+      "• Complete Sales, Profit & Wholesaler Ledger"
+    ],
+    voiceText: "Pro plan mein ₹399 mahine mein 15 staff devices aur poori dukaan ke sabhi advanced features milte hain."
+  }
+};
+
+function openPlanDetailsModal(tierKey) {
+  const info = PLAN_CATALOG[tierKey];
+  if (!info) return;
+  document.getElementById("planDetailTitle").innerText = info.title;
+  document.getElementById("planDetailPricing").innerText = info.pricing;
+  document.getElementById("planDetailFeaturesList").innerHTML = info.features
+    .map(line => `<div class="list-card" style="padding:8px 11px;"><span>${line}</span></div>`)
+    .join("");
+  document.getElementById("confirmActivatePlanBtn").onclick = () => {
+    closeModal("planDetailsModal");
+    activateSubscriptionPlan(tierKey, info.days, info.staffLimit);
+  };
+  openModal("planDetailsModal");
+}
+
+const FEATURE_INFO_GUIDES = {
+  GST: {
+    title: "🏛️ GST Billing Mode Kaise Kaam Karta Hai?",
+    body: "<b>Kachcha Only:</b> Sirf normal parchi/cash-memo banta hai; GST fields chhupe rehte hain.<br><br><b>Kachcha + GST:</b> Settings mein GSTIN aur default GST% set karne par Make Bill mein <b>📄 Kachcha | 🏛️ GST</b> switch aata hai, jisse alag GST series, CGST/SGST split, aur CA Report banti hai.",
+    voice: "Jab aap Kachcha Only chunte hain toh GST ke box chhupe rehte hain. Kachcha aur GST mode on karne par aap ek tap mein kachcha ya GST bill bana sakte hain aur CA report nikal sakte hain."
+  },
+  LOYALTY: {
+    title: "🎁 Customer Loyalty Points Kaise Kaam Karte Hain?",
+    body: "<b>OFF:</b> Walk-in billing clean rehti hai aur points boxes lock rehte hain.<br><br><b>ON:</b> Grahak ke har ₹ spend par points judte hain aur agle bill mein <b>🎁 Pts</b> se redeem hote hain.",
+    voice: "Loyalty points on karne par grahak ki har kharidari par points judte hain aur agli baar bill banate waqt woh apne points se chhoot le sakta hai."
+  }
+};
+
+function openFeatureInfo(key) {
+  const g = FEATURE_INFO_GUIDES[key];
+  if (!g) return;
+  document.getElementById("featureInfoTitle").innerText = g.title;
+  document.getElementById("featureInfoBody").innerHTML = g.body;
+  document.getElementById("featureInfoSpeakBtn").onclick = () => speak(g.voice);
+  openModal("featureInfoModal");
+}
+
 function openProfileModal(tab = "PLAN") { openModal("profileModal"); renderProfileModal(); switchProfileTab(tab); }
 function switchProfileTab(tab) {
   playUiTick();
@@ -2228,6 +2397,12 @@ function switchProfileTab(tab) {
 
 function renderProfileModal() {
   const shop = getShop();
+  const today = getTodayKey();
+  if (shop.staffCodeDate && shop.staffCodeDate !== today) {
+    shop.staffCode = "";
+    shop.activeStaffDevices = [];
+  }
+
   document.getElementById("profileLogoPreview").innerHTML = renderStoreLogoHtml(shop);
   document.getElementById("profileStoreNameText").innerText = shop.name;
   document.getElementById("profilePhoneText").innerText = OWNER_PHONE;
@@ -2237,30 +2412,66 @@ function renderProfileModal() {
   document.getElementById("planStaffQuotaHint").innerText = `Staff limit: ${shop.maxStaffAllowed || 1} active device(s)`;
   document.getElementById("trialDaysLeftVal").innerText = shop.daysLeft;
 
+  const isTrial = !shop.planTier || shop.planTier === "TRIAL";
+  ["Starter", "Business", "Pro"].forEach(tier => {
+    const card = document.getElementById("planCard" + tier);
+    if (card) card.classList.toggle("active-plan", !isTrial && shop.planTier === tier);
+  });
+
+  document.getElementById("settingsSoundSelect").value = isAudioMuted ? "OFF" : "ON";
+  document.getElementById("settingsOnlineStoreSelect").value = shop.onlineOrdersEnabled ? "ON" : "OFF";
+
   document.getElementById("gstEnabledSelect").value = shop.gstEnabled ? "ON" : "OFF";
   document.getElementById("shopGstinInput").value = shop.gstin || "";
   document.getElementById("shopDefaultGstRate").value = String(shop.defaultGstRate || 5);
+  document.getElementById("gstFieldsRow").className = "form-grid-2" + (shop.gstEnabled ? "" : " locked-setting-row");
+  document.getElementById("shopGstinInput").disabled = !shop.gstEnabled;
+  document.getElementById("shopDefaultGstRate").disabled = !shop.gstEnabled;
 
   document.getElementById("loyaltyEnabledSelect").value = shop.loyaltyEnabled ? "ON" : "OFF";
   document.getElementById("loyaltySpendInput").value = shop.loyaltySpendPerPoint || 100;
   document.getElementById("loyaltyEarnPtsInput").value = shop.loyaltyEarnPts || 2;
+  document.getElementById("loyaltyFieldsRow").className = "form-grid-2" + (shop.loyaltyEnabled ? "" : " locked-setting-row");
+  document.getElementById("loyaltySpendInput").disabled = !shop.loyaltyEnabled;
+  document.getElementById("loyaltyEarnPtsInput").disabled = !shop.loyaltyEnabled;
 
   document.getElementById("profileUpiInput").value = shop.upiId || "";
   document.getElementById("profilePinInput").value = shop.appPin || "";
   document.getElementById("ownerPhoneInput").value = OWNER_PHONE;
-  document.getElementById("generatedStaffCodeBox").innerText = shop.staffCode || "------";
 
-  const devs = shop.activeStaffDevices || [];
+  const codeValidToday = shop.staffCode && shop.staffCodeDate === today;
+  document.getElementById("generatedStaffCodeBox").innerText = codeValidToday ? shop.staffCode : "------";
+  document.getElementById("staffCodeDateLabel").innerText = codeValidToday
+    ? `Aaj (${today}) ke liye code active • Kal expire ho jayega`
+    : `Aaj (${today}) ka code banayein (1 din ke liye valid)`;
+
+  const devs = (shop.activeStaffDevices || []).filter(d => d.date === today);
   const maxS = shop.maxStaffAllowed || 1;
   document.getElementById("staffQuotaCounterBadge").innerText = `${devs.length} / ${maxS} Active`;
   document.getElementById("activeStaffDevicesList").innerHTML = devs.length === 0
-    ? `<small style="color:var(--ink-soft);">Abhi koi staff device connected nahi hai.</small>`
+    ? `<small style="color:var(--ink-soft);">Aaj is code se koi staff active nahi hai.</small>`
     : devs.map((d, i) => `
       <div class="list-card" style="padding:6px 10px; background:#fff;">
-        <span style="font-size:12px; font-weight:800;">📱 ${d.deviceId}</span>
+        <span style="font-size:12px; font-weight:800;">📱 ${d.deviceId} • <small style="display:inline; color:var(--emerald);">Active Today</small></span>
         <button type="button" class="mini-btn" style="background:var(--crimson-tint); color:var(--crimson); padding:4px 8px; font-size:11px;" onclick="removeStaffDevice(${i})">Remove</button>
       </div>
     `).join("");
+}
+
+function setSoundFromSettings() {
+  const wantOn = document.getElementById("settingsSoundSelect").value === "ON";
+  isAudioMuted = !wantOn;
+  localStorage.setItem("dukaanAudioMuted", String(isAudioMuted));
+  if (isAudioMuted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  else if (!isAudioMuted) playAddChime();
+}
+
+function setOnlineStoreFromSettings() {
+  const isOn = document.getElementById("settingsOnlineStoreSelect").value === "ON";
+  getShop().onlineOrdersEnabled = isOn;
+  saveState();
+  renderTopHeader();
+  playUiTick();
 }
 
 function saveGstSettings() {
@@ -2270,6 +2481,7 @@ function saveGstSettings() {
   shop.defaultGstRate = Number(document.getElementById("shopDefaultGstRate").value) || 0;
   if (!shop.gstEnabled) shop.currentBillMode = "KACHCHA";
   saveState();
+  renderProfileModal();
   renderBilling();
   renderSalesDataSheet();
   playAddChime();
@@ -2281,6 +2493,7 @@ function saveLoyaltySettings() {
   shop.loyaltySpendPerPoint = Math.max(1, Number(document.getElementById("loyaltySpendInput").value) || 100);
   shop.loyaltyEarnPts = Math.max(1, Number(document.getElementById("loyaltyEarnPtsInput").value) || 2);
   saveState();
+  renderProfileModal();
   renderBilling();
   playAddChime();
 }
@@ -2296,10 +2509,11 @@ function saveShopUpiAndPin() {
 }
 
 function handleStoreLogoUpload(ev) { const f = ev.target.files[0]; if (!f) return; compressImageFile(f, 96, (u) => { getShop().logo = u; saveState(); renderProfileModal(); renderTopHeader(); }); }
-function editStoreNameInline() { const n = prompt("Dukaan ka naam:", getShop().name); if (n && n.trim()) { getShop().name = n.trim(); saveState(); renderProfileModal(); renderTopHeader(); } }
+function editStoreNameInline() { const n = prompt("Dukaan ka naam:", getShop().name); if (n && n.trim()) { getShop().name = toHinglishText(n.trim()); saveState(); renderProfileModal(); renderTopHeader(); } }
 
 function activateSubscriptionPlan(planTier, daysToAdd, staffLimit) {
   const s = getShop();
+  s.planTier = planTier;
   s.planName = `${planTier} Plan active`;
   s.daysLeft = (Number(s.daysLeft) || 0) + daysToAdd;
   s.maxStaffAllowed = staffLimit;
@@ -2334,29 +2548,46 @@ function deleteShopAccount() {
 }
 
 async function generateStaffJoiningCode() {
+  const today = getTodayKey();
   const code = String(Math.floor(100000 + Math.random() * 900000));
-  getShop().staffCode = code;
-  document.getElementById("generatedStaffCodeBox").innerText = code;
+  const shop = getShop();
+  shop.staffCode = code;
+  shop.staffCodeDate = today;
+  shop.activeStaffDevices = [];
   saveState();
+  renderProfileModal();
   playAddChime();
-  if (db) try { await db.collection("staff_codes").doc(code).set({ ownerPhone: OWNER_PHONE }); } catch (e) {}
+  if (db) {
+    try { await db.collection("staff_codes").doc(code).set({ ownerPhone: OWNER_PHONE, date: today }); } catch (e) {}
+  }
+}
+
+function shareStaffCodeWhatsApp() {
+  const shop = getShop();
+  const today = getTodayKey();
+  if (!shop.staffCode || shop.staffCodeDate !== today) {
+    speak("Pehle aaj ka naya code banayein.");
+    return;
+  }
+  const msg = `🔑 *${shop.name} - Aaj Ka Staff Code (${today})*\nCode: *${shop.staffCode}*\nNote: Yeh code sirf aaj ke liye valid hai.`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
 }
 
 async function joinShopWithStaffCode() {
   const code = document.getElementById("joinStaffCodeInput").value.replace(/\D/g, "");
   if (code.length !== 6) return;
+  const today = getTodayKey();
   const shop = getShop();
-  const maxS = shop.maxStaffAllowed || 1;
-  if (!shop.activeStaffDevices) shop.activeStaffDevices = [];
-  const exists = shop.activeStaffDevices.some(d => d.deviceId === DEVICE_ID);
 
-  if (!exists && shop.activeStaffDevices.length >= maxS) {
-    speak(`Aapke plan mein ${maxS} staff limit poori ho gayi hai. Plan upgrade karein.`);
-    return;
-  }
-
-  if (shop.staffCode === code) {
-    if (!exists) shop.activeStaffDevices.push({ deviceId: DEVICE_ID, joinedAt: new Date().toISOString().slice(0, 10) });
+  if (shop.staffCode === code && shop.staffCodeDate === today) {
+    const maxS = shop.maxStaffAllowed || 1;
+    if (!shop.activeStaffDevices) shop.activeStaffDevices = [];
+    const exists = shop.activeStaffDevices.some(d => d.deviceId === DEVICE_ID && d.date === today);
+    if (!exists && shop.activeStaffDevices.length >= maxS) {
+      speak(`Aaj ke plan mein ${maxS} staff limit poori ho gayi hai.`);
+      return;
+    }
+    if (!exists) shop.activeStaffDevices.push({ deviceId: DEVICE_ID, date: today });
     isStaffMode = true;
     localStorage.setItem("dukaanIsStaffMode", "true");
     saveState();
@@ -2365,10 +2596,17 @@ async function joinShopWithStaffCode() {
     return;
   }
 
-  if (!db) return;
+  if (!db) {
+    speak("Aaj ka code galat ya expire ho chuka hai.");
+    return;
+  }
+
   try {
     const s = await db.collection("staff_codes").doc(code).get();
-    if (!s.exists) return;
+    if (!s.exists || s.data().date !== today) {
+      speak("Yeh staff code aaj ke liye valid nahi hai. Owner se naya code lein.");
+      return;
+    }
     const o = await db.collection("dukaan_backups").doc(s.data().ownerPhone).get();
     if (o.exists && o.data().state) {
       OWNER_PHONE = s.data().ownerPhone;
@@ -2376,14 +2614,14 @@ async function joinShopWithStaffCode() {
       localStorage.setItem("dukaanSathiState", JSON.stringify(o.data().state));
       appState = loadAndMigrateState();
       const loadedShop = getShop();
-      if (!loadedShop.activeStaffDevices) loadedShop.activeStaffDevices = [];
-      if (!loadedShop.activeStaffDevices.some(d => d.deviceId === DEVICE_ID)) {
-        if (loadedShop.activeStaffDevices.length >= (loadedShop.maxStaffAllowed || 1)) {
-          speak("Staff device limit full hai.");
-          return;
-        }
-        loadedShop.activeStaffDevices.push({ deviceId: DEVICE_ID, joinedAt: new Date().toISOString().slice(0, 10) });
+      const maxS = loadedShop.maxStaffAllowed || 1;
+      loadedShop.activeStaffDevices = (loadedShop.activeStaffDevices || []).filter(d => d.date === today);
+      const exists = loadedShop.activeStaffDevices.some(d => d.deviceId === DEVICE_ID);
+      if (!exists && loadedShop.activeStaffDevices.length >= maxS) {
+        speak(`Aaj ke plan mein ${maxS} staff limit poori ho gayi hai.`);
+        return;
       }
+      if (!exists) loadedShop.activeStaffDevices.push({ deviceId: DEVICE_ID, date: today });
       isStaffMode = true;
       localStorage.setItem("dukaanIsStaffMode", "true");
       saveState();
@@ -2404,7 +2642,7 @@ function openAddCustomerModal() {
 }
 function handleCustomerPhotoUpload(ev) { const f = ev.target.files[0]; if (!f) return; compressImageFile(f, 96, (u) => { tempCustPhoto = u; document.getElementById("custPhotoPreview").innerHTML = `<img src="${u}" />`; }); }
 function saveNewCustomer() {
-  const nm = document.getElementById("custNameInput").value.trim(), ph = document.getElementById("custPhoneInput").value.replace(/\D/g, "") || "9999999999", ad = document.getElementById("custAddressInput").value.trim();
+  const nm = toHinglishText(document.getElementById("custNameInput").value.trim()), ph = document.getElementById("custPhoneInput").value.replace(/\D/g, "") || "9999999999", ad = toHinglishText(document.getElementById("custAddressInput").value.trim());
   if (!nm) return;
   getShop().customers.unshift({ id: "c_" + Date.now(), name: nm, phone: ph, address: ad, emoji: "🧑", photo: tempCustPhoto, balance: 0, vaadaDate: "", points: 0, totalSpend: 0, visits: 0, pastItems: [] });
   saveState(); closeModal("addCustomerModal"); renderAll(); playAddChime();
@@ -2450,18 +2688,27 @@ function shareStoreToDirectNumber() {
 function shareStoreToWhatsAppGroup() { window.open(`https://wa.me/?text=${encodeURIComponent(`🛒 *${getShop().name}* - Online Catalog:\n${getPublicStoreUrl()}`)}`, "_blank"); }
 
 function renderOrdersModal() {
-  const shop = getShop(); document.getElementById("storeOnlineToggle").value = shop.onlineOrdersEnabled ? "ON" : "OFF"; document.getElementById("storeDeliveryModeSelect").value = shop.deliveryOption || "BOTH";
+  const shop = getShop();
+  document.getElementById("storeOnlineToggle").value = shop.onlineOrdersEnabled ? "ON" : "OFF";
+  document.getElementById("storeDeliveryModeSelect").value = shop.deliveryOption || "BOTH";
   const o = shop.onlineOrdersList || [];
   document.getElementById("onlineOrdersList").innerHTML = !o.length
     ? `<div class="parchi-empty">Koi online order nahi hai.</div>`
     : o.map(x => `<div class="list-card" style="padding:8px;"><div class="card-info"><h4>${x.customer} • ₹${x.total}</h4><small>${x.mode} • ${x.time}</small></div></div>`).join("");
 }
-function updateStoreSettings() { const s = getShop(); s.onlineOrdersEnabled = document.getElementById("storeOnlineToggle").value === "ON"; s.deliveryOption = document.getElementById("storeDeliveryModeSelect").value; saveState(); }
+function updateStoreSettings() {
+  const s = getShop();
+  s.onlineOrdersEnabled = document.getElementById("storeOnlineToggle").value === "ON";
+  s.deliveryOption = document.getElementById("storeDeliveryModeSelect").value;
+  saveState();
+  renderTopHeader();
+}
 
 const HINDI_WORD_MAP = {
   "चीनी": "chini", "तेल": "tel", "नमक": "namak", "पारले": "parle", "आटा": "aata",
-  "दूध": "doodh", "साबुन": "sabun", "चाय": "chai", "एक": "1", "दो": "2",
-  "तीन": "3", "चार": "4", "पांच": "5", "पचास": "50", "सौ": "100", "रुपये": "ka"
+  "दूध": "doodh", "साबुन": "sabun", "चाय": "chai", "आलू": "aalu", "प्याज": "pyaz",
+  "टमाटर": "tamatar", "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5",
+  "पचास": "50", "सौ": "100", "रुपये": "ka"
 };
 function normalizeHindiVoice(raw) {
   let t = raw.toLowerCase();
@@ -2473,7 +2720,7 @@ function voiceFilterInput(id, cb) {
   if (!SR) return;
   const r = new SR();
   r.lang = "hi-IN";
-  r.onresult = (e) => { document.getElementById(id).value = normalizeHindiVoice(e.results[0][0].transcript); cb(); };
+  r.onresult = (e) => { document.getElementById(id).value = toHinglishText(e.results[0][0].transcript); cb(); };
   r.start();
 }
 
@@ -2501,6 +2748,9 @@ function syncMotionBackdropState() {
 
 function openModal(id) {
   playUiTick();
+  document.querySelectorAll(".modal-backdrop.open:not(.spotlight-backdrop)").forEach(m => {
+    if (m.id !== id) m.classList.remove("open");
+  });
   const el = document.getElementById(id);
   if (!el) return;
   el.classList.add("open");
@@ -2603,7 +2853,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v4';
+    const CACHE = 'dukaansathi-modular-v6';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
