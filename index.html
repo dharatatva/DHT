@@ -3,16 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#059669" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>DukaanSathi - Saral Vyapaar App</title>
   <link rel="manifest" href='data:application/manifest+json,{"name":"DukaanSathi - Saral Vyapaar","short_name":"DukaanSathi","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#059669","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23059669%22/><text y=%22.9em%22 font-size=%2268%22 x=%2214%22>🏪</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body data-category="KIRANA">
 
 <div class="app-shell">
+  <!-- Smooth Transition & Freeze-Safe Backdrop Layer -->
+  <div id="motionBackdropGuard" class="motion-backdrop-guard" aria-hidden="true"></div>
+
+  <!-- 4-Digit Quick PIN Lock Screen (Shown when PIN is locked) -->
+  <div id="pinLockOverlay" class="pin-lock-overlay" style="display:none;">
+    <div class="pin-lock-card motion-pop">
+      <div id="pinLockLogo" class="store-logo-box" style="width:52px; height:52px; font-size:20px; margin:0 auto;">DS</div>
+      <h3 id="pinLockShopName" style="margin-top:8px;">Sharma Kirana Store</h3>
+      <p id="pinLockSubtitle" style="font-size:12.5px; color:var(--ink-soft); margin-top:2px;">4-Digit PIN daal kar dukaan kholein</p>
+
+      <div class="pin-dots-row" id="pinDotsDisplay">
+        <span></span><span></span><span></span><span></span>
+      </div>
+
+      <div class="pin-keypad-3">
+        <button type="button" class="pin-key" onclick="pressPinKey('1')">1</button>
+        <button type="button" class="pin-key" onclick="pressPinKey('2')">2</button>
+        <button type="button" class="pin-key" onclick="pressPinKey('3')">3</button>
+        <button type="button" class="pin-key" onclick="pressPinKey('4')">4</button>
+        <button type="button" class="pin-key" onclick="pressPinKey('5')">5</button>
+        <button type="button" class="pin-key" onclick="pressPinKey('6')">6</button>
+        <button type="button" class="pin-key" onclick="pressPinKey('7')">7</button>
+        <button type="button" class="pin-key" onclick="pressPinKey('8')">8</button>
+        <button type="button" class="pin-key" onclick="pressPinKey('9')">9</button>
+        <button type="button" class="pin-key clr" onclick="clearPinInput()">C</button>
+        <button type="button" class="pin-key" onclick="pressPinKey('0')">0</button>
+        <button type="button" class="pin-key" style="font-size:12px; font-weight:800; color:var(--royal);" onclick="openOnboardingWizard()">OTP / Naya</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Non-Dismissible Dark Overlay for Spotlight Calculator (Closes ONLY via X button) -->
   <div id="spotlightDarkLayer" class="spotlight-dark-layer"></div>
 
@@ -28,14 +59,24 @@
   <!-- 5-Second Undo Toast -->
   <div id="undoBar" class="undo-bar">
     <div style="font-size:13px; font-weight:700;" id="undoText">✅ ₹120 ka bill ban gaya</div>
-    <button class="undo-btn" onclick="undoLastSale()">↩️ Galti Hui? Wapas Lein</button>
+    <button type="button" class="undo-btn" onclick="undoLastSale()">↩️ Galti Hui? Wapas Lein</button>
+  </div>
+
+  <!-- Instant Non-Blocking Cash Confirmation Bar -->
+  <div id="quickCashToast" class="quick-cash-toast">
+    <div style="font-size:12.5px; font-weight:800;" id="quickCashToastText">💵 ₹120 Cash Done</div>
+    <div style="display:flex; gap:5px;">
+      <button type="button" class="mini-btn wa" style="padding:5px 8px; font-size:11px;" onclick="reopenLastBillReceipt()">🧾 Bill</button>
+      <button type="button" class="mini-btn jama" style="padding:5px 8px; font-size:11px;" onclick="shareLastBillOnWhatsApp()">💬 WA</button>
+      <button type="button" class="undo-btn" style="padding:5px 8px; font-size:11px;" onclick="undoLastSale()">↩️ Undo</button>
+    </div>
   </div>
 
   <!-- ==================== 100/100 LUXURY MINIMAL HEADER ==================== -->
   <header id="ownerTopbar" class="topbar">
     <div class="header-left-group">
-      <button id="headerBackToShopBtn" class="header-back-pill" onclick="switchBottomTab('shop')" title="Back to My Shop">←</button>
-      <button class="brand-profile-btn" onclick="openProfileModal('PLAN')" title="My Profile & Plan">
+      <button type="button" id="headerBackToShopBtn" class="header-back-pill" onclick="switchBottomTab('shop')" title="Back to My Shop">←</button>
+      <button type="button" class="brand-profile-btn" onclick="openProfileModal('PLAN')" title="My Profile & Plan">
         <div id="topStoreLogoBox" class="store-logo-box">SK</div>
         <div class="store-name-wrap">
           <div class="store-name-line" id="topShopName">Sharma Kirana</div>
@@ -49,150 +90,184 @@
 
     <!-- Header Right Controls (Shown on My Shop & My Sales) -->
     <div id="headerRightPills" class="header-pills">
-      <button class="stat-pill" onclick="switchBottomTab('sales'); switchSalesSubTab('SHEET');" title="Aaj Ke Bills">
+      <button type="button" class="stat-pill" onclick="switchBottomTab('sales'); switchSalesSubTab('SHEET');" title="Aaj Ke Bills">
         <span>🧾</span>
         <span id="headerBillCount">0</span>
       </button>
 
-      <button class="stat-pill orders" onclick="openModal('ordersModal')" title="Online Orders">
+      <button type="button" class="stat-pill orders" onclick="openModal('ordersModal')" title="Online Orders">
         <span>🛍️</span>
         <span id="headerOrderCount">0</span>
       </button>
 
-      <button id="headerMuteBtn" class="stat-pill mute-btn" onclick="toggleGlobalAudio()" title="Sound On / Mute">🔊</button>
+      <button type="button" id="headerMuteBtn" class="stat-pill mute-btn" onclick="toggleGlobalAudio()" title="Sound On / Mute">🔊</button>
 
-      <button class="wa-share-pill" onclick="openShareStoreModal()" title="WhatsApp Par Store Share Karein">
+      <button type="button" class="wa-share-pill" onclick="openShareStoreModal()" title="WhatsApp Par Store Share Karein">
         <span>📲 Share</span>
       </button>
     </div>
 
     <!-- Hold Bill Controls (Shown ONLY on Make Bill Header Right Space) -->
     <div id="headerHoldPills" class="header-pills" style="display:none;">
-      <button id="holdCurrentBillBtn" class="stat-pill" style="display:none; background:var(--gold-tint); color:#92400e; border-color:rgba(217,119,6,0.3);" onclick="holdCurrentBill()">
+      <button type="button" id="holdCurrentBillBtn" class="stat-pill" style="display:none; background:var(--gold-tint); color:#92400e; border-color:rgba(217,119,6,0.3);" onclick="holdCurrentBill()">
         <span>⏸️ Hold</span>
       </button>
-      <button id="heldBillsBadgeBtn" class="stat-pill orders" style="display:none;" onclick="openHeldBillsModal()">
+      <button type="button" id="heldBillsBadgeBtn" class="stat-pill orders" style="display:none;" onclick="openHeldBillsModal()">
         <span>📋 Held (<span id="heldBillsCount">0</span>)</span>
       </button>
     </div>
   </header>
 
   <!-- ==================== 1. MY SHOP VIEW (DEFAULT HOME — ALL ITEMS + RATES + OFFERS) ==================== -->
-  <main id="view-shop" class="view active">
+  <main id="view-shop" class="view active motion-view">
     <div class="sub-header">
       <div class="screen-title" id="shopCatalogTitle">My Shop (0)</div>
       <div style="display:flex; gap:5px;">
-        <button class="back-btn" style="background:var(--gold-tint); color:#92400e; padding:7px 9px; font-size:12px;" onclick="openOfferPosterModal()">🎨 Poster</button>
-        <button class="back-btn" style="background:var(--royal-tint); color:var(--royal-deep); padding:7px 9px; font-size:12px;" onclick="openParchaModal()">🧾 Parcha</button>
-        <button class="back-btn" style="background:var(--emerald); color:#fff; border:none; padding:7px 10px; font-size:12px;" onclick="openProductModal(null)">+ Add</button>
+        <button type="button" class="back-btn" style="background:var(--gold-tint); color:#92400e; padding:7px 8px; font-size:11.5px;" onclick="openOfferPosterModal()">🎨 Poster</button>
+        <button type="button" class="back-btn" style="background:var(--royal-tint); color:var(--royal-deep); padding:7px 8px; font-size:11.5px;" onclick="openParchaModal()">🧾 Parcha</button>
+        <button type="button" class="back-btn" style="background:var(--emerald); color:#fff; border:none; padding:7px 10px; font-size:11.5px;" onclick="openProductModal(null)">+ Add</button>
       </div>
     </div>
 
     <div class="search-bar">
       <span>🔍</span>
       <input type="text" id="shopSearchInput" placeholder="Item ka naam ya rate poochein..." oninput="renderMyShopCatalog()" />
-      <button class="mic-mini" onclick="voicePriceCheck()" title="Bol Kar Rate Dekhein">🎤</button>
+      <button type="button" class="mic-mini" onclick="voicePriceCheck()" title="Bol Kar Rate Dekhein">🎤</button>
     </div>
 
-    <!-- Marketing Tag Filter Chips (All / New Stock / Clearance Sale) -->
-    <div class="chip-row">
-      <button id="shopTagAll" class="sample-chip active" onclick="setShopTagFilter('ALL')">All</button>
-      <button id="shopTagNew" class="sample-chip" onclick="setShopTagFilter('NEW')">🆕 New Stock</button>
-      <button id="shopTagClearance" class="sample-chip" onclick="setShopTagFilter('CLEARANCE')">🏷️ Clearance Sale</button>
+    <!-- Marketing Tag Filter Chips + 1-Tap Demo Wipe -->
+    <div class="chip-row" style="align-items:center; justify-content:space-between;">
+      <div style="display:flex; gap:5px; flex-wrap:wrap;">
+        <button type="button" id="shopTagAll" class="sample-chip active" onclick="setShopTagFilter('ALL')">All</button>
+        <button type="button" id="shopTagNew" class="sample-chip" onclick="setShopTagFilter('NEW')">🆕 New Stock</button>
+        <button type="button" id="shopTagClearance" class="sample-chip" onclick="setShopTagFilter('CLEARANCE')">🏷️ Clearance</button>
+      </div>
+      <button type="button" id="clearDemoItemsBtn" class="mini-btn" style="background:var(--surface-soft); color:var(--ink-soft); padding:5px 8px; font-size:10.5px;" onclick="clearSampleDemoItems()">🧹 Saaf Demo</button>
     </div>
 
     <div id="shopCatalogGrid" class="photo-grid"></div>
 
     <!-- Floating Low Stock Pill -->
-    <button id="floatingLowStockBtn" class="floating-low-stock" onclick="toggleLowStockFilter()">
+    <button type="button" id="floatingLowStockBtn" class="floating-low-stock" onclick="toggleLowStockFilter()">
       <span>📉</span>
       <span id="lowStockPillText">Low stock</span>
     </button>
   </main>
 
-  <!-- ==================== 2. MAKE BILL VIEW (CLEAN WORKSPACE + LOYALTY + HOLD) ==================== -->
-  <section id="view-billing" class="view" style="padding-bottom: 122px;">
+  <!-- ==================== 2. MAKE BILL VIEW (TOP SPLIT SCANNER + LIVE PARCHI + DUAL KACHCHA/GST) ==================== -->
+  <section id="view-billing" class="view motion-view" style="padding-bottom: 122px;">
+    <!-- Top Split-Screen Live Barcode Scanner -->
+    <div id="topSplitScannerBox" class="top-split-scanner" style="display:none;">
+      <div id="topInlineQrReader"></div>
+      <div class="scan-reticle-overlay">
+        <div class="scan-corner tl"></div>
+        <div class="scan-corner tr"></div>
+        <div class="scan-corner bl"></div>
+        <div class="scan-corner br"></div>
+        <div class="scan-laser"></div>
+      </div>
+      <div class="scanner-bottom-strip">
+        <span id="topScanStatusText">📷 Barcode camera ke saamne rakhein</span>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <button type="button" class="torch-btn" style="background:var(--emerald); color:#fff;" onclick="closeTopSplitScanner(); openSmartCameraHub('PHOTO', 'BILL');">📸 Photo</button>
+          <button type="button" id="topTorchBtn" class="torch-btn" onclick="toggleTopScannerTorch()">🔦</button>
+          <button type="button" class="scanner-close-pill" onclick="closeTopSplitScanner()">✕</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Live Direct Voice Listening Strip -->
     <div id="liveVoiceStrip" class="live-voice-strip">
       <div style="display:flex; align-items:center; gap:8px;">
         <span>🎙️</span>
         <span id="liveVoiceStatusText">Sun raha hoon... Aaram se bolein</span>
       </div>
-      <button onclick="stopDirectVoiceBilling()" style="background:#ef4444; color:#fff; border:none; padding:4px 9px; border-radius:7px; font-weight:800; font-size:11px; cursor:pointer;">Stop</button>
+      <button type="button" onclick="stopDirectVoiceBilling()" style="background:#ef4444; color:#fff; border:none; padding:4px 9px; border-radius:7px; font-weight:800; font-size:11px; cursor:pointer;">Stop</button>
     </div>
 
     <!-- Live Parchi -->
     <div id="parchiBox" class="parchi-box"></div>
+
+    <!-- 1-Tap Loose Weight Quick Patti -->
+    <div id="looseWeightQuickBar" class="loose-weight-bar" style="display:none;">
+      <span id="looseQuickItemLabel" style="font-size:11.5px; font-weight:800; color:#92400e;">🌾 1 Kg:</span>
+      <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="sample-chip" style="padding:4px 8px; font-size:11px;" onclick="applyQuickLooseWeight(0.25)">250g</button>
+        <button type="button" class="sample-chip" style="padding:4px 8px; font-size:11px;" onclick="applyQuickLooseWeight(0.5)">500g</button>
+        <button type="button" class="sample-chip" style="padding:4px 8px; font-size:11px;" onclick="applyQuickLooseWeight(1)">1Kg</button>
+        <button type="button" class="close-x" style="width:22px; height:22px; font-size:11px;" onclick="document.getElementById('looseWeightQuickBar').style.display='none'">✕</button>
+      </div>
+    </div>
 
     <!-- Single-Line Search + Voice Search + Loose + Add Item -->
     <div id="billingInlineBar" class="billing-inline-bar">
       <div class="search-bar">
         <span>🔍</span>
         <input type="text" id="billingGridSearchInput" placeholder="Item khojein..." oninput="renderBilling()" />
-        <button class="mic-mini" onclick="voiceFilterInput('billingGridSearchInput', renderBilling)" title="Bol Kar Khojein">🎤</button>
+        <button type="button" class="mic-mini" onclick="voiceFilterInput('billingGridSearchInput', renderBilling)" title="Bol Kar Khojein">🎤</button>
       </div>
-      <button class="pill-mini-action loose" onclick="openSmartCameraHub('LOOSE', 'BILL')">🌾 Loose</button>
-      <button class="pill-mini-action add" onclick="openProductModal(null)">+ Item</button>
+      <button type="button" class="pill-mini-action loose" onclick="openSmartCameraHub('LOOSE', 'BILL')">🌾 Loose</button>
+      <button type="button" class="pill-mini-action add" onclick="openProductModal(null)">+ Item</button>
     </div>
 
     <!-- Fast Photo Grid -->
     <div id="billingPhotoGrid" class="photo-grid"></div>
 
-    <!-- 3-Button Billing Tools: Scan/Photo Hub, 1-Tap Direct Mic, +₹ Calc -->
+    <!-- Thumb-Zone 3-Button Billing Tools -->
     <div id="billingToolsRow" class="billing-tools-3">
-      <button class="tool-btn hub" onclick="openSmartCameraHub('SCAN', 'BILL')">
+      <button type="button" id="toggleTopScannerBtn" class="tool-btn hub" onclick="toggleTopSplitScanner()">
         <span style="font-size:20px;">📷</span>
         <span>Scan / Photo</span>
       </button>
-      <button id="directVoiceMicBtn" class="tool-btn mic" onclick="triggerDirectVoiceBilling()">
+      <button type="button" id="directVoiceMicBtn" class="tool-btn mic" onclick="triggerDirectVoiceBilling()">
         <span style="font-size:20px;">🎤</span>
         <span>Bol Kar (1-Tap)</span>
       </button>
-      <button class="tool-btn calc" onclick="openKachchaCalc(false)">
+      <button type="button" class="tool-btn calc" onclick="openKachchaCalc(false)">
         <span style="font-size:20px;">🧮</span>
         <span>+ ₹ Calc</span>
       </button>
     </div>
   </section>
 
-  <!-- Loyalty Points Strip (Sits right above Checkout Bar when cart has items & Loyalty is ON) -->
+  <!-- Collapsible Loyalty Points Strip -->
   <div id="loyaltyCheckoutStrip" class="loyalty-checkout-strip">
     <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:0;">
       <span>🎁</span>
-      <input type="tel" id="billingLoyaltyPhone" class="loyalty-phone-input" placeholder="Grahak Mobile (Points)" maxlength="10" oninput="onBillingLoyaltyPhoneChange()" />
+      <input type="tel" id="billingLoyaltyPhone" class="loyalty-phone-input" placeholder="Grahak Mobile (10-digit)" maxlength="10" oninput="onBillingLoyaltyPhoneChange()" />
     </div>
     <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-      <span id="loyaltyBalanceInfo" style="font-size:11px; font-weight:800; color:#92400e;">10-digit no. daalein</span>
-      <button id="loyaltyRedeemBtn" class="redeem-pill-btn" style="display:none;" onclick="toggleRedeemLoyaltyPoints()">Redeem</button>
+      <span id="loyaltyBalanceInfo" style="font-size:11px; font-weight:800; color:#92400e;">No. daalein</span>
+      <button type="button" id="loyaltyRedeemBtn" class="redeem-pill-btn" style="display:none;" onclick="toggleRedeemLoyaltyPoints()">Redeem</button>
     </div>
   </div>
 
   <!-- Sticky 3-Way Checkout Bar (Visible ONLY when cart has >= 1 item!) -->
   <div id="billingCheckoutBar" class="checkout-bar">
     <div class="checkout-total" onclick="openBargainModal()" title="Discount / Final Amount Badlein">
-      <small>TOTAL ✏️ <span style="color:#94a3b8;">(Chhoot)</span></small>
+      <small>TOTAL ✏️ <span id="checkoutTaxHint" style="color:#94a3b8;">(Chhoot)</span></small>
       <div>
         <strong id="cartTotalDisplay">₹ 0</strong>
         <s id="cartOrigTotalDisplay" style="display:none;">₹ 0</s>
       </div>
     </div>
-    <div class="checkout-btns">
-      <button class="pay-btn online" onclick="startOnlineQrCheckout()">📱 Online</button>
-      <button class="pay-btn cash" onclick="finalizeSale('CASH')">💵 Cash</button>
-      <button class="pay-btn udhaar" onclick="openUdhaarCheckout()">📕 Udhaar</button>
+    <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+      <button type="button" id="checkoutPtsToggleBtn" class="pts-mini-pill" style="display:none;" onclick="toggleLoyaltyDrawerStrip()">🎁 Pts</button>
+      <button type="button" class="pay-btn online" onclick="startOnlineQrCheckout()">📱 Online</button>
+      <button type="button" class="pay-btn cash" onclick="finalizeSale('CASH')">💵 Cash</button>
+      <button type="button" class="pay-btn udhaar" onclick="openUdhaarCheckout()">📕 Udhaar</button>
     </div>
   </div>
 
-  <!-- ==================== 3. MY SALES VIEW (SHEET + KHATA + CUSTOMERS CRM + GALLA) ==================== -->
-  <section id="view-sales" class="view">
-    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:5px; background:#e2e8f0; padding:4px; border-radius:12px;">
-      <button id="salesTabSheet" class="del-opt active" onclick="switchSalesSubTab('SHEET')">📊 Sheet</button>
-      <button id="salesTabKhata" class="del-opt" onclick="switchSalesSubTab('KHATA')">📕 Khata</button>
-      <button id="salesTabCustomers" class="del-opt" onclick="switchSalesSubTab('CUSTOMERS')">👥 Grahak</button>
-      <button id="salesTabGalla" class="del-opt" onclick="switchSalesSubTab('GALLA')">💰 Galla</button>
+  <!-- ==================== 3. MY SALES VIEW (SHEET + UNIFIED CUSTOMERS + GALLA) ==================== -->
+  <section id="view-sales" class="view motion-view">
+    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
+      <button type="button" id="salesTabSheet" class="del-opt active" onclick="switchSalesSubTab('SHEET')">📊 Bikri Sheet</button>
+      <button type="button" id="salesTabCustomers" class="del-opt" onclick="switchSalesSubTab('CUSTOMERS')">👥 Customers</button>
+      <button type="button" id="salesTabGalla" class="del-opt" onclick="switchSalesSubTab('GALLA')">💰 Galla Match</button>
     </div>
 
-    <!-- SUB-TAB A: COMPLETE PAYMENT DATA SHEET & TIJORI -->
+    <!-- SUB-TAB A: COMPLETE PAYMENT DATA SHEET, TIJORI & GST CA REPORT -->
     <div id="salesPaneSheet" style="display:flex; flex-direction:column; gap:10px;">
       <div class="sheet-grid-3">
         <div class="sheet-cell" style="background:var(--gold-tint);">
@@ -221,8 +296,9 @@
       </div>
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <button class="back-btn" style="justify-content:center;" onclick="openKachchaCalc(true)">🧮 Direct Kachcha Bill</button>
-        <button class="back-btn" style="justify-content:center; background:var(--emerald-tint); color:var(--emerald-deep);" onclick="shareTijoriReportWhatsApp()">🏦 Tijori Report</button>
+        <button type="button" class="back-btn" style="justify-content:center;" onclick="openKachchaCalc(true)">🧮 Kachcha Bill</button>
+        <button type="button" id="gstCaReportBtn" class="back-btn" style="display:none; justify-content:center; background:var(--royal-tint); color:var(--royal-deep);" onclick="shareGstCaReportWhatsApp()">📑 GST CA Report</button>
+        <button type="button" class="back-btn" style="justify-content:center; background:var(--emerald-tint); color:var(--emerald-deep);" onclick="shareTijoriReportWhatsApp()">🏦 Tijori Report</button>
       </div>
 
       <div class="section-tag">Pichhle 7 Din Ki Bikri</div>
@@ -230,76 +306,47 @@
 
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <div class="section-tag">Aaj Ke Bills</div>
-        <button style="background:none; border:none; color:var(--gold); font-weight:800; font-size:12px; cursor:pointer;" onclick="openTop50Modal()">🏅 Top 50 Items →</button>
+        <button type="button" style="background:none; border:none; color:var(--gold); font-weight:800; font-size:12px; cursor:pointer;" onclick="openTop50Modal()">🏅 Top 50 Items →</button>
       </div>
       <div id="billHistoryList" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
 
-    <!-- SUB-TAB B: DUAL KHATA (GRAHAK LENA HAI + WHOLESALER DENA HAI) -->
-    <div id="salesPaneKhata" style="display:none; flex-direction:column; gap:10px;">
-      <div class="delivery-toggle">
-        <button id="khataModeCustBtn" class="del-opt active" onclick="switchKhataLedgerMode('CUSTOMER')">📕 Grahak (Lena Hai)</button>
-        <button id="khataModeSuppBtn" class="del-opt" onclick="switchKhataLedgerMode('WHOLESALER')">🚚 Wholesaler (Dena Hai)</button>
-      </div>
-
-      <!-- Customer Udhaar Pane -->
-      <div id="khataCustomerPane" style="display:flex; flex-direction:column; gap:9px;">
-        <div id="vaadaDueBanner" style="display:none; background:var(--gold-tint); border:1px solid #f59e0b; padding:9px 12px; border-radius:12px; font-size:12.5px; font-weight:800; color:#92400e;"></div>
-
-        <div style="display:flex; gap:8px;">
-          <div class="search-bar" style="flex:1;">
-            <span>🔍</span>
-            <input type="text" id="khataSearchInput" placeholder="Grahak khojein..." oninput="renderKhata()" />
-            <button class="mic-mini" onclick="voiceFilterInput('khataSearchInput', renderKhata)">🎤</button>
-          </div>
-          <button class="back-btn" style="background:var(--crimson); color:#fff; border:none;" onclick="openAddCustomerModal()">+ Grahak</button>
-        </div>
-
-        <div class="list-card" style="background:var(--crimson-tint); padding:10px 14px;">
-          <span class="section-tag" style="color:var(--crimson-deep);">KUL LENA HAI (MARKET UDHAAR)</span>
-          <strong id="khataTotalDue" style="color:var(--crimson-deep); font-size:20px;">₹ 0</strong>
-        </div>
-
-        <div id="khataList" style="display:flex; flex-direction:column; gap:8px;"></div>
-      </div>
-
-      <!-- Wholesaler / Supplier Ledger Pane -->
-      <div id="khataWholesalerPane" style="display:none; flex-direction:column; gap:9px;">
-        <div class="list-card" style="background:var(--royal-tint); padding:10px 14px;">
-          <div>
-            <span class="section-tag" style="color:var(--royal-deep);">WHOLESALER KO DENA HAI</span>
-            <strong id="supplierTotalDue" style="color:var(--royal-deep); font-size:20px; display:block;">₹ 0</strong>
-          </div>
-          <button class="mini-btn" style="background:var(--royal); color:#fff;" onclick="openAddSupplierModal()">+ Wholesaler</button>
-        </div>
-        <div id="supplierList" style="display:flex; flex-direction:column; gap:8px;"></div>
-      </div>
-    </div>
-
-    <!-- SUB-TAB C: AUTO CUSTOMER DATA BANK + .VCF BROADCAST EXPORT -->
+    <!-- SUB-TAB B: UNIFIED CUSTOMERS DIRECTORY (ALL | UDHAAR + VAADA | WHOLESALER + .VCF) -->
     <div id="salesPaneCustomers" style="display:none; flex-direction:column; gap:10px;">
-      <div class="list-card" style="background:var(--emerald-tint); padding:10px 12px;">
-        <div>
-          <h4 id="crmTotalCountTitle" style="color:var(--emerald-deep);">0 Regular Customers</h4>
-          <small>Auto-saved from Bills, Loyalty & WhatsApp</small>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+        <div style="display:flex; gap:5px;">
+          <button type="button" id="custFilterAllBtn" class="sample-chip active" onclick="setUnifiedCustomerFilter('ALL')">All</button>
+          <button type="button" id="custFilterUdhaarBtn" class="sample-chip" onclick="setUnifiedCustomerFilter('UDHAAR')">🔴 Udhaar</button>
+          <button type="button" id="custFilterSuppBtn" class="sample-chip" onclick="setUnifiedCustomerFilter('WHOLESALER')">🚚 Wholesaler</button>
         </div>
-        <button class="mini-btn" style="background:var(--emerald); color:#fff;" onclick="exportCustomersVcf()">📇 Save Contacts (.vcf)</button>
+        <button type="button" class="mini-btn" style="background:var(--emerald); color:#fff; padding:6px 9px; font-size:11px;" onclick="exportCustomersVcf()">📇 .vcf</button>
       </div>
 
-      <div class="search-bar">
-        <span>🔍</span>
-        <input type="text" id="crmSearchInput" placeholder="Naam ya mobile number khojein..." oninput="renderCustomerCrmList()" />
+      <div id="vaadaDueBanner" style="display:none; background:var(--gold-tint); border:1px solid #f59e0b; padding:9px 12px; border-radius:12px; font-size:12.5px; font-weight:800; color:#92400e;"></div>
+
+      <div style="display:flex; gap:8px;">
+        <div class="search-bar" style="flex:1;">
+          <span>🔍</span>
+          <input type="text" id="crmSearchInput" placeholder="Naam ya mobile khojein..." oninput="renderUnifiedCustomers()" />
+          <button type="button" class="mic-mini" onclick="voiceFilterInput('crmSearchInput', renderUnifiedCustomers)">🎤</button>
+        </div>
+        <button type="button" id="unifiedAddEntityBtn" class="back-btn" style="background:var(--crimson); color:#fff; border:none;" onclick="openAddCustomerModal()">+ Grahak</button>
       </div>
 
-      <div id="crmCustomerList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <div class="list-card" style="background:var(--crimson-tint); padding:10px 14px;">
+        <span id="unifiedSummaryLabel" class="section-tag" style="color:var(--crimson-deep);">KUL UDHAAR LENA HAI</span>
+        <strong id="unifiedSummaryTotal" style="color:var(--crimson-deep); font-size:20px;">₹ 0</strong>
+      </div>
+
+      <div id="unifiedCustomerList" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
 
-    <!-- SUB-TAB D: COMPACT ZERO-GAP GALLA MATCH -->
+    <!-- SUB-TAB C: SINGLE-SCREEN COMPACT GALLA MATCH (NOTES + CHILLAR/COINS) -->
     <div id="salesPaneGalla" style="display:none; flex-direction:column; gap:8px;">
       <div class="sub-header">
-        <button class="back-btn" onclick="switchSalesSubTab('SHEET')" title="Back">←</button>
+        <button type="button" class="back-btn" onclick="switchSalesSubTab('SHEET')" title="Back">←</button>
         <div class="screen-title">Galla Match</div>
-        <button class="wa-share-pill" onclick="sendGallaReportToBusinessNumber()">📲 Share</button>
+        <button type="button" class="wa-share-pill" onclick="sendGallaReportToBusinessNumber()">📲 Share</button>
       </div>
 
       <div class="list-card" style="background:var(--royal-tint); padding:8px 12px;">
@@ -317,9 +364,7 @@
         <div class="galla-row"><span class="denom-pill d-50">₹ 50</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note50" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub50">₹ 0</span></div>
         <div class="galla-row"><span class="denom-pill d-20">₹ 20</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note20" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub20">₹ 0</span></div>
         <div class="galla-row"><span class="denom-pill d-10">₹ 10</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note10" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub10">₹ 0</span></div>
-        <div class="galla-row"><span class="denom-pill d-coin">₹ 5</span><span>×</span><input type="number" min="0" class="galla-count-input" id="coin5" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub5">₹ 0</span></div>
-        <div class="galla-row"><span class="denom-pill d-coin">₹ 2</span><span>×</span><input type="number" min="0" class="galla-count-input" id="coin2" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub2">₹ 0</span></div>
-        <div class="galla-row"><span class="denom-pill d-coin">₹ 1</span><span>×</span><input type="number" min="0" class="galla-count-input" id="coin1" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub1">₹ 0</span></div>
+        <div class="galla-row"><span class="denom-pill d-coin">Chillar</span><span style="font-size:11px; color:var(--ink-soft);">Coins (₹)</span><input type="number" min="0" class="galla-count-input" id="chillarCoinsInput" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="subChillar">₹ 0</span></div>
       </div>
 
       <div class="form-grid-2">
@@ -335,15 +380,15 @@
 
       <div id="gallaVerdict" class="verdict-box match">✅ GALLA BILKUL MATCH HAI (₹ 0)</div>
 
-      <button class="full-btn teal" style="padding:11px; font-size:13.5px;" onclick="closeDayAndRollover()">🔒 Close Day & Save</button>
+      <button type="button" class="full-btn teal" style="padding:11px; font-size:13.5px;" onclick="closeDayAndRollover()">🔒 Close Day & Save</button>
     </div>
   </section>
 
   <!-- ==================== 4. CUSTOMER ONLINE STORE VIEW (?store=) ==================== -->
-  <section id="view-customer-store" class="view" style="padding:0 0 95px 0;">
+  <section id="view-customer-store" class="view motion-view" style="padding:0 0 95px 0;">
     <div id="previewExitBanner" style="display:none; background:#0f172a; color:#fde047; padding:10px 14px; font-size:13px; font-weight:800; justify-content:space-between; align-items:center;">
       <span>👁️ Customer Store Preview</span>
-      <button onclick="exitCustomerStorePreview()" style="background:#fde047; color:#0f172a; border:none; padding:5px 10px; border-radius:8px; font-weight:800; cursor:pointer;">← Dukaan Wapas</button>
+      <button type="button" onclick="exitCustomerStorePreview()" style="background:#fde047; color:#0f172a; border:none; padding:5px 10px; border-radius:8px; font-weight:800; cursor:pointer;">← Dukaan Wapas</button>
     </div>
     <div class="store-hero">
       <div style="font-size:11.5px; opacity:0.9; font-weight:700;">🟢 ONLINE WHATSAPP DUKAAN</div>
@@ -358,8 +403,8 @@
 
     <div id="storeOpenBody" style="padding:14px; display:flex; flex-direction:column; gap:12px;">
       <div id="storeDeliveryToggleWrap" class="delivery-toggle">
-        <button id="delHomeBtn" class="del-opt active" onclick="setDeliveryType('HOME')">🛵 Home Delivery</button>
-        <button id="delPickupBtn" class="del-opt" onclick="setDeliveryType('PICKUP')">🛍️ Self Pickup</button>
+        <button type="button" id="delHomeBtn" class="del-opt active" onclick="setDeliveryType('HOME')">🛵 Home Delivery</button>
+        <button type="button" id="delPickupBtn" class="del-opt" onclick="setDeliveryType('PICKUP')">🛍️ Self Pickup</button>
       </div>
 
       <input type="text" id="custOrderName" class="form-input" placeholder="Aapka Naam" />
@@ -373,23 +418,23 @@
         <small id="custOrderItemsCount">0 Items</small>
         <strong id="custOrderTotal">₹ 0</strong>
       </div>
-      <button class="pay-btn online" style="padding:12px 16px;" onclick="submitCustomerWhatsAppOrder()">📲 WhatsApp Order Bhejein</button>
+      <button type="button" class="pay-btn online" style="padding:12px 16px;" onclick="submitCustomerWhatsAppOrder()">📲 WhatsApp Order Bhejein</button>
     </div>
   </section>
 
   <!-- ==================== 3-TAB BOTTOM NAVIGATION ==================== -->
   <nav id="mainBottomNav" class="bottom-nav">
-    <button id="navTabShop" class="nav-tab active" onclick="switchBottomTab('shop')">
+    <button type="button" id="navTabShop" class="nav-tab active" onclick="switchBottomTab('shop')">
       <span class="nav-icon-box">🏪</span>
       <span>My Shop</span>
     </button>
 
-    <button id="navTabBill" class="nav-tab-center" onclick="switchBottomTab('billing')">
+    <button type="button" id="navTabBill" class="nav-tab-center" onclick="switchBottomTab('billing')">
       <div class="center-bill-pill">🧾</div>
       <span>Make Bill</span>
     </button>
 
-    <button id="navTabSales" class="nav-tab" onclick="switchBottomTab('sales')">
+    <button type="button" id="navTabSales" class="nav-tab" onclick="switchBottomTab('sales')">
       <span class="nav-icon-box">💰</span>
       <span>My Sales</span>
     </button>
@@ -398,13 +443,92 @@
 
 <!-- ==================== MODALS / DRAWERS ==================== -->
 
+<!-- A. ONBOARDING WIZARD (MOBILE + OTP + 4-DIGIT PIN + 8 BUSINESS CATEGORIES) -->
+<div id="onboardingModal" class="modal-backdrop">
+  <div class="modal-sheet motion-sheet">
+    <div class="drawer-handle"></div>
+    <div class="modal-head">
+      <h3>🏪 Naya Store Setup</h3>
+      <button type="button" class="close-x" onclick="closeModal('onboardingModal')">✕</button>
+    </div>
+
+    <input type="tel" id="onboardPhoneInput" class="form-input" placeholder="10-Digit Mobile Number" maxlength="10" />
+
+    <div style="display:flex; gap:8px;">
+      <input type="tel" id="onboardOtpInput" class="form-input" placeholder="OTP (4-Digit)" maxlength="4" />
+      <button type="button" class="mini-btn jama" style="white-space:nowrap; padding:0 12px;" onclick="sendDemoOtp()">Send OTP</button>
+    </div>
+
+    <input type="text" id="onboardShopNameInput" class="form-input" placeholder="Dukaan Ka Naam (jaise: Gupta Medical)" />
+
+    <div class="form-grid-2">
+      <input type="tel" id="onboardPinInput" class="form-input" placeholder="4-Digit App PIN (e.g. 1234)" maxlength="4" />
+      <input type="text" id="onboardCityInput" class="form-input" placeholder="Shehar / City" />
+    </div>
+
+    <div class="section-tag">Apna Business Chunein:</div>
+    <div class="category-grid-4" id="businessCategoryGrid">
+      <button type="button" class="cat-choice-btn active" data-cat="KIRANA" onclick="selectBusinessCategory('KIRANA')">🛒 Kirana</button>
+      <button type="button" class="cat-choice-btn" data-cat="MEDICAL" onclick="selectBusinessCategory('MEDICAL')">💊 Medical</button>
+      <button type="button" class="cat-choice-btn" data-cat="FOOTWEAR" onclick="selectBusinessCategory('FOOTWEAR')">👟 Footwear</button>
+      <button type="button" class="cat-choice-btn" data-cat="CLOTH" onclick="selectBusinessCategory('CLOTH')">👕 Kapda</button>
+      <button type="button" class="cat-choice-btn" data-cat="HARDWARE" onclick="selectBusinessCategory('HARDWARE')">🔧 Hardware</button>
+      <button type="button" class="cat-choice-btn" data-cat="SALON" onclick="selectBusinessCategory('SALON')">✂️ Salon</button>
+      <button type="button" class="cat-choice-btn" data-cat="RESTAURANT" onclick="selectBusinessCategory('RESTAURANT')">🍽️ Restaurant</button>
+      <button type="button" class="cat-choice-btn" data-cat="OTHER" onclick="selectBusinessCategory('OTHER')">🏪 Other</button>
+    </div>
+
+    <button type="button" class="full-btn green" onclick="completeStoreOnboarding()">🚀 Store Banayein & 14-Day Trial Shuru</button>
+  </div>
+</div>
+
+<!-- 0. EXPRESS UNKNOWN-BARCODE POPUP -->
+<div id="expressBarcodeModal" class="modal-backdrop">
+  <div class="modal-sheet motion-sheet">
+    <div class="drawer-handle"></div>
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:7px;">
+        <h3>🆕 Naya Barcode Item</h3>
+        <span id="expressBarcodeBadge" class="barcode-chip-badge">890...</span>
+      </div>
+      <button type="button" class="close-x" onclick="closeModal('expressBarcodeModal')">✕</button>
+    </div>
+
+    <input type="file" id="expressBarcodePhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="handleExpressBarcodePhoto(event)" />
+    <div id="expressLookupStatus" class="lookup-status-pill shimmer-pulse">🔍 Online product naam check ho raha hai...</div>
+
+    <div class="item-top-trio">
+      <label class="item-square-thumb" onclick="document.getElementById('expressBarcodePhotoInput').click()" title="Photo Khinchein">
+        <div id="expressPhotoThumb">📸</div>
+      </label>
+      <div class="name-box-wrap">
+        <small>Item Naam (Auto / Bol Kar / Optional)</small>
+        <div class="name-input-row">
+          <input type="text" id="expressProdNameInput" placeholder="Khali chhodein ya naam bolein..." />
+          <button type="button" class="inline-mic-btn" onclick="voiceFillField('expressProdNameInput')" title="Bol Kar Naam Likhein">🎤</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="spec-line-row" style="background:var(--emerald-tint); border:1.5px solid var(--emerald);">
+      <span style="color:var(--emerald-deep); font-weight:800;">Bikri Rate (Selling ₹)</span>
+      <input type="number" inputmode="numeric" id="expressSellPriceInput" class="spec-num-box" style="width:115px; height:42px; font-size:20px; border-color:var(--emerald);" placeholder="₹ 0" onkeydown="if(event.key==='Enter') confirmExpressBarcodeItem()" />
+    </div>
+
+    <div class="form-grid-2">
+      <button type="button" class="full-btn" style="background:var(--surface-soft); color:var(--ink);" onclick="document.getElementById('expressBarcodePhotoInput').click()">📸 Photo Khinchein</button>
+      <button type="button" class="full-btn green" onclick="confirmExpressBarcodeItem()">✔ OK (Bill Mein Jodein)</button>
+    </div>
+  </div>
+</div>
+
 <!-- 1. HELD BILLS DRAWER -->
 <div id="heldBillsModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>📋 Held Bills (Roke Hue Bills)</h3>
-      <button class="close-x" onclick="closeModal('heldBillsModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeModal('heldBillsModal')">✕</button>
     </div>
     <div id="heldBillsList" style="display:flex; flex-direction:column; gap:8px;"></div>
   </div>
@@ -412,11 +536,11 @@
 
 <!-- 2. SMART YAAD-DASHT CUSTOMER HISTORY MODAL -->
 <div id="customerMemoryModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3 id="memCustTitle">Grahak Yaad-Dasht</h3>
-      <button class="close-x" onclick="closeModal('customerMemoryModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeModal('customerMemoryModal')">✕</button>
     </div>
     <div id="memCustStats" class="list-card" style="background:var(--emerald-tint);"></div>
     <div class="section-tag">Pichhli Kharidari (Past Items)</div>
@@ -426,86 +550,68 @@
 
 <!-- 3. 1-TAP OFFER POSTER GENERATOR MODAL -->
 <div id="offerPosterModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>🎨 1-Tap Offer Status Poster</h3>
-      <button class="close-x" onclick="closeModal('offerPosterModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeModal('offerPosterModal')">✕</button>
     </div>
     <input type="text" id="posterTitleInput" class="form-input" value="🔥 DHAMAKA OFFER • NEW STOCK" oninput="renderOfferPosterCanvas()" />
     <canvas id="offerPosterCanvas" width="540" height="680" style="width:100%; border-radius:14px; border:1px solid var(--border);"></canvas>
-    <button class="full-btn green" onclick="downloadOfferPoster()">📲 Download Poster (WhatsApp Status Par Lagayein)</button>
+    <button type="button" class="full-btn green" onclick="downloadOfferPoster()">📲 Download Poster (WhatsApp Status Par Lagayein)</button>
   </div>
 </div>
 
-<!-- 4. RATE HIKE ALERT MODAL (MUNAFA PROTECTION) -->
+<!-- 4. RATE HIKE ALERT MODAL -->
 <div id="rateHikeModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>⚠️ Kharid Rate Badh Gaya Hai!</h3>
-      <button class="close-x" onclick="closeModal('rateHikeModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeModal('rateHikeModal')">✕</button>
     </div>
     <div id="rateHikeMsg" style="background:var(--gold-tint); border:1px solid #f59e0b; padding:12px; border-radius:14px; font-size:13.5px; font-weight:700; color:#92400e;"></div>
     <div class="form-grid-2">
-      <button class="full-btn" style="background:var(--surface-soft);" onclick="closeModal('rateHikeModal')">Purana Rate Rakhein</button>
-      <button class="full-btn green" id="applyRateHikeBtn">✅ Naya Rate Update Karein</button>
+      <button type="button" class="full-btn" style="background:var(--surface-soft);" onclick="closeModal('rateHikeModal')">Purana Rate Rakhein</button>
+      <button type="button" class="full-btn green" id="applyRateHikeBtn">✅ Naya Rate Update Karein</button>
     </div>
   </div>
 </div>
 
 <!-- 5. SHOP ITEM QUICK ACTION MODAL -->
 <div id="shopItemQuickModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3 id="quickItemTitle">Product Details</h3>
-      <button class="close-x" onclick="closeModal('shopItemQuickModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeModal('shopItemQuickModal')">✕</button>
     </div>
     <div id="quickItemSummaryCard" class="list-card" style="background:var(--emerald-tint);"></div>
     <div class="form-grid-2">
-      <button class="full-btn green" onclick="addQuickItemToBill()">➕ Bill Mein Jodein</button>
-      <button class="full-btn blue" onclick="editQuickItemFromShop()">✏️ Rate / Tag Edit</button>
+      <button type="button" class="full-btn green" onclick="addQuickItemToBill()">➕ Bill Mein Jodein</button>
+      <button type="button" class="full-btn blue" onclick="editQuickItemFromShop()">✏️ Rate / Tag Edit</button>
     </div>
   </div>
 </div>
 
-<!-- 6. COMPACT SMART CAMERA HUB -->
+<!-- 6. COMPACT SMART CAMERA HUB (PHOTO MATCH & LOOSE ITEM) -->
 <div id="smartCameraHubModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3>📷 Scan, Photo & Loose Item</h3>
-      <button class="close-x" onclick="closeSmartCameraHub()">✕</button>
+      <h3>📸 Photo Match & Loose Item</h3>
+      <button type="button" class="close-x" onclick="closeSmartCameraHub()">✕</button>
     </div>
 
-    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
-      <button id="hubTabScan" class="del-opt active" onclick="switchHubMode('SCAN')">📷 QR / Barcode</button>
-      <button id="hubTabPhoto" class="del-opt" onclick="switchHubMode('PHOTO')">📸 Photo Match</button>
-      <button id="hubTabLoose" class="del-opt" onclick="switchHubMode('LOOSE')">🌾 Loose Item</button>
+    <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
+      <button type="button" id="hubTabPhoto" class="del-opt active" onclick="switchHubMode('PHOTO')">📸 Photo Match</button>
+      <button type="button" id="hubTabLoose" class="del-opt" onclick="switchHubMode('LOOSE')">🌾 Loose Item</button>
     </div>
 
     <input type="file" id="directPhotoMatchInput" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoMatchCapture(event)" />
 
-    <div id="hubPaneScan" style="display:flex; flex-direction:column; gap:8px;">
-      <div class="scanner-viewport-card">
-        <div id="unifiedQrReader"></div>
-        <div class="scan-reticle-overlay">
-          <div class="scan-corner tl"></div>
-          <div class="scan-corner tr"></div>
-          <div class="scan-corner bl"></div>
-          <div class="scan-corner br"></div>
-          <div class="scan-laser"></div>
-        </div>
-        <div class="scanner-bottom-strip">
-          <span id="hubScanStatusText">Box mein QR ya Barcode rakhein</span>
-          <button id="hubTorchBtn" class="torch-btn" onclick="toggleHubTorch()">🔦 Torch</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="hubPanePhoto" style="display:none; flex-direction:column; gap:10px;">
-      <button class="full-btn teal" onclick="document.getElementById('directPhotoMatchInput').click()">📸 Dubara Photo Khinchein</button>
+    <div id="hubPanePhoto" style="display:flex; flex-direction:column; gap:10px;">
+      <button type="button" class="full-btn teal" onclick="document.getElementById('directPhotoMatchInput').click()">📸 Photo Khinchein</button>
       <div id="photoMatchResultArea" style="display:none; flex-direction:column; gap:9px;">
         <div style="display:flex; align-items:center; gap:10px; background:var(--surface-soft); padding:9px; border-radius:13px;">
           <img id="snappedProdImg" src="" style="width:58px; height:58px; border-radius:11px; object-fit:cover; border:2px solid var(--emerald);" />
@@ -515,7 +621,7 @@
           </div>
         </div>
         <div id="photoMatchCardsList" style="display:flex; flex-direction:column; gap:7px;"></div>
-        <button class="full-btn blue" onclick="createNewProductFromSnappedPhoto()">➕ Naya Item Banayein</button>
+        <button type="button" class="full-btn blue" onclick="createNewProductFromSnappedPhoto()">➕ Naya Item Banayein</button>
       </div>
     </div>
 
@@ -527,20 +633,20 @@
             <small>Product name</small>
             <div class="name-input-row">
               <input type="text" id="looseNameInput" placeholder="Write or speak..." />
-              <button class="inline-mic-btn" onclick="voiceFillField('looseNameInput')">🎤</button>
+              <button type="button" class="inline-mic-btn" onclick="voiceFillField('looseNameInput')">🎤</button>
             </div>
           </div>
           <div class="vertical-unit-switch">
-            <button id="looseUnitPieceBtn" class="v-unit-btn" onclick="setLooseUnit('Pcs')">Piece</button>
-            <button id="looseUnitKiloBtn" class="v-unit-btn active" onclick="setLooseUnit('Kg')">Kilo</button>
+            <button type="button" id="looseUnitPieceBtn" class="v-unit-btn" onclick="setLooseUnit('Pcs')">Piece</button>
+            <button type="button" id="looseUnitKiloBtn" class="v-unit-btn active" onclick="setLooseUnit('Kg')">Kilo</button>
           </div>
         </div>
 
         <div id="looseGramChips" class="chip-row" style="justify-content:center;">
-          <button class="sample-chip" onclick="setLooseQty(0.25)">250 gm</button>
-          <button class="sample-chip" onclick="setLooseQty(0.5)">500 gm</button>
-          <button class="sample-chip" onclick="setLooseQty(1)">1 Kg</button>
-          <button class="sample-chip" onclick="setLooseQty(2)">2 Kg</button>
+          <button type="button" class="sample-chip" onclick="setLooseQty(0.25)">250 gm</button>
+          <button type="button" class="sample-chip" onclick="setLooseQty(0.5)">500 gm</button>
+          <button type="button" class="sample-chip" onclick="setLooseQty(1)">1 Kg</button>
+          <button type="button" class="sample-chip" onclick="setLooseQty(2)">2 Kg</button>
         </div>
 
         <div class="spec-line-row">
@@ -553,7 +659,7 @@
           <input type="number" id="looseRateInput" class="spec-num-box" placeholder="00" oninput="updateLoosePreview()" />
         </div>
 
-        <button class="full-btn gold" id="looseConfirmBtn" onclick="confirmAddLooseItem()">OK (Add ₹ 0)</button>
+        <button type="button" class="full-btn gold" id="looseConfirmBtn" onclick="confirmAddLooseItem()">OK (Add ₹ 0)</button>
       </div>
     </div>
   </div>
@@ -561,55 +667,55 @@
 
 <!-- 7. SPOTLIGHT KACHCHA CALCULATOR (CLOSES ONLY VIA X) -->
 <div id="calcModal" class="modal-backdrop spotlight-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3 id="calcModalTitle">🧮 Kachcha Saman (+ ₹)</h3>
-      <button class="close-x" onclick="closeSpotlightCalc()">✕</button>
+      <button type="button" class="close-x" onclick="closeSpotlightCalc()">✕</button>
     </div>
     <div class="calc-name-bar">
       <input type="text" id="calcCustomNameInput" placeholder="Kachcha Saman (Tap to name or speak)" />
-      <button class="inline-mic-btn" onclick="voiceFillKachchaCalc()">🎤</button>
+      <button type="button" class="inline-mic-btn" onclick="voiceFillKachchaCalc()">🎤</button>
     </div>
     <div class="calc-display">
       <small id="calcExprLabel"></small>
       <span id="calcDisplay">₹ 0</span>
     </div>
     <div class="numpad-4" id="slipCalcPad">
-      <button class="num-key" onclick="pressCalc('7')">7</button>
-      <button class="num-key" onclick="pressCalc('8')">8</button>
-      <button class="num-key" onclick="pressCalc('9')">9</button>
-      <button class="num-key clr" onclick="clearCalc()">C</button>
+      <button type="button" class="num-key" onclick="pressCalc('7')">7</button>
+      <button type="button" class="num-key" onclick="pressCalc('8')">8</button>
+      <button type="button" class="num-key" onclick="pressCalc('9')">9</button>
+      <button type="button" class="num-key clr" onclick="clearCalc()">C</button>
 
-      <button class="num-key" onclick="pressCalc('4')">4</button>
-      <button class="num-key" onclick="pressCalc('5')">5</button>
-      <button class="num-key" onclick="pressCalc('6')">6</button>
-      <button class="num-key op" onclick="pressCalcMultiply()">×</button>
+      <button type="button" class="num-key" onclick="pressCalc('4')">4</button>
+      <button type="button" class="num-key" onclick="pressCalc('5')">5</button>
+      <button type="button" class="num-key" onclick="pressCalc('6')">6</button>
+      <button type="button" class="num-key op" onclick="pressCalcMultiply()">×</button>
 
-      <button class="num-key" onclick="pressCalc('1')">1</button>
-      <button class="num-key" onclick="pressCalc('2')">2</button>
-      <button class="num-key" onclick="pressCalc('3')">3</button>
-      <button class="num-key plus-add" onclick="confirmCalc('ADD_MORE')">+ Add</button>
+      <button type="button" class="num-key" onclick="pressCalc('1')">1</button>
+      <button type="button" class="num-key" onclick="pressCalc('2')">2</button>
+      <button type="button" class="num-key" onclick="pressCalc('3')">3</button>
+      <button type="button" class="num-key plus-add" onclick="confirmCalc('ADD_MORE')">+ Add</button>
 
-      <button class="num-key" onclick="pressCalc('0')">0</button>
-      <button class="num-key" onclick="pressCalc('00')">00</button>
-      <button class="num-key ok-done" style="grid-column: span 2;" onclick="confirmCalc('DONE')">✔ Add & Done</button>
+      <button type="button" class="num-key" onclick="pressCalc('0')">0</button>
+      <button type="button" class="num-key" onclick="pressCalc('00')">00</button>
+      <button type="button" class="num-key ok-done" style="grid-column: span 2;" onclick="confirmCalc('DONE')">✔ Add & Done</button>
     </div>
     <div id="directKachchaPayRow" style="display:none; grid-template-columns:repeat(3, 1fr); gap:8px;">
-      <button class="full-btn green" style="padding:11px; font-size:13px;" onclick="confirmCalc('ONLINE')">📱 Online</button>
-      <button class="full-btn gold" style="padding:11px; font-size:13px;" onclick="confirmCalc('CASH')">💵 Cash</button>
-      <button class="full-btn" style="background:var(--crimson); color:#fff; padding:11px; font-size:13px;" onclick="confirmCalc('UDHAAR')">📕 Udhaar</button>
+      <button type="button" class="full-btn green" style="padding:11px; font-size:13px;" onclick="confirmCalc('ONLINE')">📱 Online</button>
+      <button type="button" class="full-btn gold" style="padding:11px; font-size:13px;" onclick="confirmCalc('CASH')">💵 Cash</button>
+      <button type="button" class="full-btn" style="background:var(--crimson); color:#fff; padding:11px; font-size:13px;" onclick="confirmCalc('UDHAAR')">📕 Udhaar</button>
     </div>
   </div>
 </div>
 
-<!-- 8. ADD / EDIT PRODUCT MODAL (WITH SIZE, NEW ARRIVAL & CLEARANCE SALE TAGS) -->
+<!-- 8. SIMPLIFIED ADD / EDIT PRODUCT MODAL -->
 <div id="productModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3 id="prodModalHeading">+ Add Product</h3>
-      <button class="close-x" onclick="closeModal('productModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeModal('productModal')">✕</button>
     </div>
     <div class="minimal-form-card">
       <div class="item-top-trio">
@@ -618,63 +724,70 @@
           <div id="prodPhotoPreview">📸</div>
         </label>
         <div class="name-box-wrap">
-          <small>Product name & Size</small>
+          <small>Product name</small>
           <div class="name-input-row">
-            <input type="text" id="prodNameInput" placeholder="e.g. Nike Shoes (Size 8)" />
-            <button class="inline-mic-btn" onclick="voiceFillField('prodNameInput')">🎤</button>
+            <input type="text" id="prodNameInput" placeholder="Write or speak..." />
+            <button type="button" class="inline-mic-btn" onclick="voiceFillField('prodNameInput')">🎤</button>
           </div>
         </div>
         <div class="vertical-unit-switch">
-          <button id="prodUnitPieceBtn" class="v-unit-btn active" onclick="setProdModalUnit('Pcs')">Piece</button>
-          <button id="prodUnitKiloBtn" class="v-unit-btn" onclick="setProdModalUnit('Kg')">Kilo</button>
+          <button type="button" id="prodUnitPieceBtn" class="v-unit-btn active" onclick="setProdModalUnit('Pcs')">Pcs</button>
+          <button type="button" id="prodUnitKiloBtn" class="v-unit-btn" onclick="setProdModalUnit('Kg')">Kg</button>
         </div>
       </div>
 
-      <div id="prodBuyFieldWrap" class="spec-line-row">
-        <span id="prodBuyLabel">Buying price (₹)</span>
-        <input type="number" id="prodBuyInput" class="spec-num-box" placeholder="00" />
-      </div>
-      <div class="spec-line-row">
-        <span id="prodSellLabel">Selling price (₹)</span>
-        <input type="number" id="prodSellInput" class="spec-num-box" placeholder="00" />
-      </div>
-      <div class="spec-line-row">
-        <span id="prodStockLabel">Current stock</span>
-        <input type="number" step="0.1" id="prodStockInput" class="spec-num-box" placeholder="10" />
+      <div class="spec-line-row" style="background:var(--emerald-tint); border:1px solid rgba(5,150,105,0.25);">
+        <span style="color:var(--emerald-deep); font-weight:800;">Selling price (₹)</span>
+        <input type="number" id="prodSellInput" class="spec-num-box" style="width:96px; height:38px; font-size:17px;" placeholder="00" />
       </div>
 
-      <div class="form-grid-2">
-        <select id="prodTagInput" class="form-input" style="padding:8px 10px; font-size:13px;">
-          <option value="NONE">Tag: Normal</option>
-          <option value="NEW">🆕 New Arrival</option>
-          <option value="CLEARANCE">🏷️ Clearance Sale</option>
-        </select>
-        <div class="spec-line-row" style="padding:4px 8px;">
-          <span style="font-size:11.5px;">Alert &lt;</span>
-          <input type="number" id="prodAlertLimitInput" class="spec-num-box" style="width:52px; height:30px; font-size:13.5px;" value="5" />
+      <button type="button" class="outline-pill-btn" style="width:100%; text-align:center;" onclick="toggleProdExtraDetails()">⚙️ Extra Details (Buy Price, Stock, GST, Tag)</button>
+
+      <div id="prodExtraDetailsDrawer" style="display:none; flex-direction:column; gap:8px;">
+        <div id="prodBuyFieldWrap" class="spec-line-row">
+          <span>Buying price (₹)</span>
+          <input type="number" id="prodBuyInput" class="spec-num-box" placeholder="00" />
+        </div>
+        <div class="spec-line-row">
+          <span>Current stock</span>
+          <input type="number" step="0.1" id="prodStockInput" class="spec-num-box" value="20" />
+        </div>
+        <div class="form-grid-2">
+          <select id="prodTagInput" class="form-input" style="padding:8px 10px; font-size:13px;">
+            <option value="NONE">Tag: Normal</option>
+            <option value="NEW">🆕 New Arrival</option>
+            <option value="CLEARANCE">🏷️ Clearance</option>
+          </select>
+          <select id="prodGstSlabInput" class="form-input" style="padding:8px 10px; font-size:13px;">
+            <option value="">GST: Store Default</option>
+            <option value="0">0% Exempt</option>
+            <option value="5">5% GST</option>
+            <option value="12">12% GST</option>
+            <option value="18">18% GST</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="prodBarcodeInput" class="form-input" style="padding:8px 11px; font-size:13.5px;" placeholder="Barcode Number" />
+          <button type="button" class="mini-btn jama" style="white-space:nowrap;" onclick="generateCustomProductBarcode()">||||| Gen</button>
+        </div>
+        <div id="customBarcodePreviewBox" style="display:none; text-align:center; background:var(--surface-soft); padding:8px; border-radius:11px;">
+          <svg id="generatedBarcodeSvg"></svg>
+          <div><button type="button" class="mini-btn wa" style="margin-top:4px;" onclick="printGeneratedBarcode()">🖨️ Print</button></div>
         </div>
       </div>
 
-      <div style="display:flex; gap:6px;">
-        <input type="text" id="prodBarcodeInput" class="form-input" style="padding:8px 11px; font-size:13.5px;" placeholder="Barcode Number" />
-        <button class="mini-btn jama" style="white-space:nowrap;" onclick="generateCustomProductBarcode()">||||| Generate</button>
-      </div>
-      <div id="customBarcodePreviewBox" style="display:none; text-align:center; background:var(--surface-soft); padding:8px; border-radius:11px;">
-        <svg id="generatedBarcodeSvg"></svg>
-        <div><button class="mini-btn wa" style="margin-top:4px;" onclick="printGeneratedBarcode()">🖨️ Print Barcode</button></div>
-      </div>
-      <button class="full-btn gold" onclick="saveProductForm()">Add Stock / Save</button>
+      <button type="button" class="full-btn gold" onclick="saveProductForm()">✔ Save Item</button>
     </div>
   </div>
 </div>
 
-<!-- 9. IN-BILL ITEM EDIT MODAL (WITH EXCHANGE/RETURN TOGGLE) -->
+<!-- 9. IN-BILL ITEM EDIT MODAL -->
 <div id="editCartItemModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>✏️ Item Edit / Exchange</h3>
-      <button class="close-x" onclick="closeModal('editCartItemModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeModal('editCartItemModal')">✕</button>
     </div>
     <input type="text" id="editCartName" class="form-input" style="background:var(--surface-soft);" />
     <div class="form-grid-2">
@@ -689,17 +802,17 @@
       <input type="checkbox" id="updateMasterRateCheck" style="width:17px; height:17px;" />
       <span>Update this selling price as the new rate of the item</span>
     </label>
-    <button class="full-btn green" onclick="saveCartItemEdit()">OK</button>
+    <button type="button" class="full-btn green" onclick="saveCartItemEdit()">OK</button>
   </div>
 </div>
 
-<!-- 10. SINGLE-STORE MY PROFILE & LOYALTY SETTINGS DRAWER -->
+<!-- 10. SINGLE-STORE MY PROFILE, PLANS, STAFF LOCK & GST/LOYALTY SETTINGS -->
 <div id="profileModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3>My Profile</h3>
-      <button class="close-x" onclick="closeModal('profileModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeModal('profileModal')">✕</button>
     </div>
     <div class="profile-hero-card">
       <label class="profile-avatar-upload">
@@ -710,55 +823,90 @@
       <div style="flex:1; min-width:0;">
         <div style="display:flex; align-items:center; gap:6px;">
           <h4 id="profileStoreNameText" style="font-size:16px; font-weight:800;">Sharma Kirana</h4>
-          <button onclick="editStoreNameInline()" style="background:none; border:none; font-size:14px; cursor:pointer;">✏️</button>
+          <button type="button" onclick="editStoreNameInline()" style="background:none; border:none; font-size:14px; cursor:pointer;">✏️</button>
         </div>
-        <div id="profilePhoneText" style="font-size:12.5px; font-weight:700; color:var(--ink-soft);">9876543210</div>
+        <div id="profilePhoneText" style="font-size:12px; font-weight:700; color:var(--ink-soft);">9876543210 • <span id="profileCategoryBadge">KIRANA</span></div>
       </div>
-      <div style="display:flex; gap:6px;">
-        <button class="outline-pill-btn" onclick="logoutShopAccount()">Log Out</button>
-        <button class="danger-icon-btn" onclick="deleteShopAccount()">🗑️</button>
+      <div style="display:flex; gap:5px;">
+        <button type="button" class="outline-pill-btn" onclick="lockAppPinNow()">🔒 PIN</button>
+        <button type="button" class="outline-pill-btn" onclick="openOnboardingWizard()">+ Store</button>
+        <button type="button" class="danger-icon-btn" onclick="deleteShopAccount()">🗑️</button>
       </div>
     </div>
 
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
-      <button id="profTabPlan" class="del-opt active" onclick="switchProfileTab('PLAN')">My Plan</button>
-      <button id="profTabSettings" class="del-opt" onclick="switchProfileTab('SETTINGS')">Settings</button>
-      <button id="profTabStaff" class="del-opt" onclick="switchProfileTab('STAFF')">Staff Code</button>
+      <button type="button" id="profTabPlan" class="del-opt active" onclick="switchProfileTab('PLAN')">My Plan</button>
+      <button type="button" id="profTabSettings" class="del-opt" onclick="switchProfileTab('SETTINGS')">Settings</button>
+      <button type="button" id="profTabStaff" class="del-opt" onclick="switchProfileTab('STAFF')">Staff Lock</button>
     </div>
 
-    <div id="profPanePlan" style="display:flex; flex-direction:column; gap:10px;">
+    <!-- Subscription Plans -->
+    <div id="profPanePlan" style="display:flex; flex-direction:column; gap:9px;">
       <div class="trial-status-card">
         <div>
-          <div id="activePlanLabel" style="font-size:14.5px; font-weight:800; color:var(--emerald-deep);">Free trial active</div>
-          <div style="font-size:11.5px; color:var(--ink-soft);">Sabhi features chalu hain</div>
+          <div id="activePlanLabel" style="font-size:14px; font-weight:800; color:var(--emerald-deep);">Free trial active</div>
+          <div id="planStaffQuotaHint" style="font-size:11px; color:var(--ink-soft);">Staff limit: 1 active device</div>
         </div>
         <div style="text-align:right;">
-          <div id="trialDaysLeftVal" style="font-size:22px; font-weight:900; color:var(--emerald-deep);">29</div>
-          <div style="font-size:11px; font-weight:700; color:var(--ink-soft);">days left</div>
+          <div id="trialDaysLeftVal" style="font-size:21px; font-weight:900; color:var(--emerald-deep);">14</div>
+          <div style="font-size:10.5px; font-weight:700; color:var(--ink-soft);">days left</div>
         </div>
       </div>
-      <div class="plans-grid-2">
+
+      <div class="plans-grid-3">
         <div class="plan-card">
-          <div class="plan-top-band green">Monthly Plan</div>
+          <div class="plan-top-band green">Starter</div>
           <div class="plan-body">
-            <div class="plan-price-row"><strong>₹99</strong><s>₹129</s></div>
-            <button class="full-btn green" style="padding:9px; font-size:13px;" onclick="activateSubscriptionPlan('Monthly Plan', 30)">Choose Plan</button>
+            <div class="plan-price-row"><strong>₹99</strong><small>/mo</small></div>
+            <div style="font-size:10.5px; font-weight:700; color:var(--ink-soft);">1 Staff • ₹990/yr</div>
+            <button type="button" class="full-btn green" style="padding:8px; font-size:12px; margin-top:auto;" onclick="activateSubscriptionPlan('Starter', 30, 1)">Select</button>
           </div>
         </div>
+
         <div class="plan-card featured">
-          <div class="plan-top-band gold">⭐ Best Value</div>
+          <div class="plan-top-band gold">⭐ Business</div>
           <div class="plan-body">
-            <div class="plan-price-row"><strong>₹990</strong><s>₹1290</s></div>
-            <button class="full-btn gold" style="padding:9px; font-size:13px;" onclick="activateSubscriptionPlan('Yearly Plan', 365)">Choose Plan</button>
+            <div class="plan-price-row"><strong>₹199</strong><small>/mo</small></div>
+            <div style="font-size:10.5px; font-weight:700; color:#b45309;">5 Staff + GST</div>
+            <button type="button" class="full-btn gold" style="padding:8px; font-size:12px; margin-top:auto;" onclick="activateSubscriptionPlan('Business', 30, 5)">Select</button>
+          </div>
+        </div>
+
+        <div class="plan-card">
+          <div class="plan-top-band" style="background:var(--royal-tint); color:var(--royal-deep);">Pro</div>
+          <div class="plan-body">
+            <div class="plan-price-row"><strong>₹399</strong><small>/mo</small></div>
+            <div style="font-size:10.5px; font-weight:700; color:var(--royal-deep);">15 Staff</div>
+            <button type="button" class="full-btn blue" style="padding:8px; font-size:12px; margin-top:auto;" onclick="activateSubscriptionPlan('Pro', 30, 15)">Select</button>
           </div>
         </div>
       </div>
     </div>
 
-    <div id="profPaneSettings" style="display:none; flex-direction:column; gap:10px;">
-      <div style="background:var(--gold-tint); border:1px solid #fde68a; padding:10px 12px; border-radius:13px; display:flex; flex-direction:column; gap:8px;">
+    <!-- Settings Tab -->
+    <div id="profPaneSettings" style="display:none; flex-direction:column; gap:9px;">
+      <div style="background:var(--royal-tint); border:1px solid rgba(37,99,235,0.2); padding:9px 11px; border-radius:13px; display:flex; flex-direction:column; gap:7px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:13px; font-weight:800; color:#92400e;">🎁 Customer Loyalty Points</span>
+          <span style="font-size:12.5px; font-weight:800; color:var(--royal-deep);">🏛️ GST Billing Mode</span>
+          <select id="gstEnabledSelect" style="padding:4px 8px; border-radius:8px; font-weight:800;" onchange="saveGstSettings()">
+            <option value="OFF">🔴 Kachcha Only</option>
+            <option value="ON">🟢 Kachcha + GST</option>
+          </select>
+        </div>
+        <div class="form-grid-2">
+          <input type="text" id="shopGstinInput" class="form-input" style="padding:7px 9px; font-size:12.5px;" placeholder="15-Digit GSTIN" maxlength="15" onchange="saveGstSettings()" />
+          <select id="shopDefaultGstRate" class="form-input" style="padding:7px 9px; font-size:12.5px;" onchange="saveGstSettings()">
+            <option value="5">Default 5% GST</option>
+            <option value="12">Default 12% GST</option>
+            <option value="18">Default 18% GST</option>
+            <option value="0">0% Exempt</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="background:var(--gold-tint); border:1px solid #fde68a; padding:9px 11px; border-radius:13px; display:flex; flex-direction:column; gap:7px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:12.5px; font-weight:800; color:#92400e;">🎁 Customer Loyalty Points</span>
           <select id="loyaltyEnabledSelect" style="padding:4px 8px; border-radius:8px; font-weight:800;" onchange="saveLoyaltySettings()">
             <option value="ON">🟢 ON</option>
             <option value="OFF">🔴 OFF</option>
@@ -771,189 +919,215 @@
       </div>
 
       <div>
-        <div class="section-tag" style="margin-bottom:4px;">📱 Enter UPI ID to make QR code</div>
-        <div style="display:flex; gap:8px;"><input type="text" id="profileUpiInput" class="form-input" placeholder="dukaansathi@upi" /><button class="mini-btn jama" style="padding:0 14px;" onclick="saveShopUpi()">✔</button></div>
+        <div class="section-tag" style="margin-bottom:4px;">📱 UPI ID & 4-Digit PIN</div>
+        <div class="form-grid-2">
+          <input type="text" id="profileUpiInput" class="form-input" style="padding:8px 10px; font-size:13px;" placeholder="dukaansathi@upi" />
+          <div style="display:flex; gap:5px;">
+            <input type="tel" id="profilePinInput" class="form-input" style="padding:8px 8px; font-size:13px;" placeholder="4-PIN" maxlength="4" />
+            <button type="button" class="mini-btn jama" style="padding:0 11px;" onclick="saveShopUpiAndPin()">✔</button>
+          </div>
+        </div>
       </div>
+
       <div>
-        <div class="section-tag" style="margin-bottom:4px;">☁️ Business Mobile Number</div>
-        <div style="display:flex; gap:8px;"><input type="tel" id="ownerPhoneInput" class="form-input" maxlength="10" /><button class="mini-btn wa" style="padding:0 14px;" onclick="linkAndRestorePhone()">Sync</button></div>
+        <div class="section-tag" style="margin-bottom:4px;">☁️ Cloud Sync & JSON Backup</div>
+        <div style="display:flex; gap:6px;">
+          <input type="tel" id="ownerPhoneInput" class="form-input" style="padding:8px 10px; font-size:13px;" maxlength="10" />
+          <button type="button" class="mini-btn wa" style="padding:0 12px;" onclick="linkAndRestorePhone()">Sync</button>
+          <button type="button" class="mini-btn jama" style="padding:0 10px;" onclick="exportStoreJsonBackup()">📥 JSON</button>
+        </div>
       </div>
     </div>
 
-    <div id="profPaneStaff" style="display:none; flex-direction:column; gap:10px;">
-      <div style="background:var(--emerald-tint); padding:12px; border-radius:14px;">
-        <div class="section-tag" style="color:var(--emerald-deep); margin-bottom:4px;">👥 Staff Joining Code (Profit Locked)</div>
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:6px;">
-          <div id="generatedStaffCodeBox" style="font-size:20px; font-weight:900; letter-spacing:3px; background:#fff; padding:6px 14px; border-radius:10px; border:1.5px dashed var(--emerald);">------</div>
-          <button class="mini-btn wa" style="padding:9px 14px;" onclick="generateStaffJoiningCode()">Make Code</button>
+    <!-- Staff Code & Active Device Limit Control -->
+    <div id="profPaneStaff" style="display:none; flex-direction:column; gap:9px;">
+      <div style="background:var(--emerald-tint); padding:10px 12px; border-radius:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="section-tag" style="color:var(--emerald-deep);">👥 Staff Code (Profit Locked)</span>
+          <span id="staffQuotaCounterBadge" style="font-size:11px; font-weight:800; color:var(--emerald-deep);">0 / 1 Active</span>
         </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:6px;">
+          <div id="generatedStaffCodeBox" style="font-size:19px; font-weight:900; letter-spacing:3px; background:#fff; padding:5px 12px; border-radius:10px; border:1.5px dashed var(--emerald);">------</div>
+          <button type="button" class="mini-btn wa" style="padding:8px 12px;" onclick="generateStaffJoiningCode()">Make Code</button>
+        </div>
+        <div id="activeStaffDevicesList" style="display:flex; flex-direction:column; gap:5px; margin-top:8px;"></div>
       </div>
-      <div style="background:var(--surface-soft); padding:12px; border-radius:14px;">
-        <div class="section-tag" style="margin-bottom:6px;">👷 Join a Shop (6-Digit Code)</div>
-        <div style="display:flex; gap:8px;"><input type="tel" id="joinStaffCodeInput" class="form-input" placeholder="553585" maxlength="6" /><button class="mini-btn jama" style="padding:0 14px;" onclick="joinShopWithStaffCode()">→</button></div>
+
+      <div style="background:var(--surface-soft); padding:10px 12px; border-radius:14px;">
+        <div class="section-tag" style="margin-bottom:5px;">👷 Staff Login (Enter 6-Digit Code)</div>
+        <div style="display:flex; gap:8px;">
+          <input type="tel" id="joinStaffCodeInput" class="form-input" style="padding:8px 10px; font-size:13.5px;" placeholder="553585" maxlength="6" />
+          <button type="button" class="mini-btn jama" style="padding:0 14px;" onclick="joinShopWithStaffCode()">Join →</button>
+        </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- 11. UDHAAR CHECKOUT WITH VAADA TARIKH CHIPS -->
+<!-- 11. QUICK 1-LINE UDHAAR CHECKOUT WITH VAADA TARIKH CHIPS -->
 <div id="udhaarPickModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>🔴 Udhaar Grahak & Vaada Tarikh</h3><button class="close-x" onclick="closeModal('udhaarPickModal')">✕</button></div>
-    <div class="section-tag">Paise Kab Denge (Vaada Tarikh):</div>
-    <div class="chip-row" id="vaadaChipsRow">
-      <button class="sample-chip active" onclick="selectVaadaChip(this, 1)">Kal</button>
-      <button class="sample-chip" onclick="selectVaadaChip(this, 7)">Agle Hafte</button>
-      <button class="sample-chip" onclick="selectVaadaChip(this, 15)">15 Din Baad</button>
-      <button class="sample-chip" onclick="selectVaadaChip(this, 30)">Agle Mahine</button>
+    <div class="modal-head"><h3>🔴 Udhaar Grahak & Vaada Tarikh</h3><button type="button" class="close-x" onclick="closeModal('udhaarPickModal')">✕</button></div>
+
+    <div style="background:var(--crimson-tint); border:1px solid rgba(225,29,72,0.2); padding:8px; border-radius:12px; display:flex; gap:6px; align-items:center;">
+      <input type="text" id="quickUdhaarName" class="form-input" style="padding:7px 9px; font-size:13px;" placeholder="Naya Grahak Naam" />
+      <input type="tel" id="quickUdhaarPhone" class="form-input" style="padding:7px 9px; font-size:13px; width:115px;" placeholder="Mobile" maxlength="10" />
+      <button type="button" class="mini-btn" style="background:var(--crimson); color:#fff; padding:8px 10px; white-space:nowrap;" onclick="quickCreateAndUdhaar()">+ Add</button>
     </div>
-    <div id="udhaarPickList" style="display:flex; flex-direction:column; gap:8px;"></div>
-    <button class="full-btn blue" onclick="closeModal('udhaarPickModal'); openAddCustomerModal()">+ Naya Grahak Jodein</button>
+
+    <div class="section-tag">Vaada Tarikh:</div>
+    <div class="chip-row" id="vaadaChipsRow">
+      <button type="button" class="sample-chip active" onclick="selectVaadaChip(this, 1)">Kal</button>
+      <button type="button" class="sample-chip" onclick="selectVaadaChip(this, 7)">Agle Hafte</button>
+      <button type="button" class="sample-chip" onclick="selectVaadaChip(this, 15)">15 Din</button>
+      <button type="button" class="sample-chip" onclick="selectVaadaChip(this, 30)">1 Mahina</button>
+    </div>
+    <div id="udhaarPickList" style="display:flex; flex-direction:column; gap:7px;"></div>
   </div>
 </div>
 
 <!-- 12. WHOLESALER MODALS -->
 <div id="addSupplierModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>🚚 Naya Wholesaler Jodein</h3><button class="close-x" onclick="closeModal('addSupplierModal')">✕</button></div>
+    <div class="modal-head"><h3>🚚 Naya Wholesaler Jodein</h3><button type="button" class="close-x" onclick="closeModal('addSupplierModal')">✕</button></div>
     <input type="text" id="suppNameInput" class="form-input" placeholder="Agency / Vyapari ka naam" />
     <input type="tel" id="suppPhoneInput" class="form-input" placeholder="Mobile Number" maxlength="10" />
     <input type="number" id="suppOpeningDueInput" class="form-input" placeholder="Abhi Kitna Baki Hai (₹)" />
-    <button class="full-btn blue" onclick="saveNewSupplier()">Save Wholesaler</button>
+    <button type="button" class="full-btn blue" onclick="saveNewSupplier()">Save Wholesaler</button>
   </div>
 </div>
 
 <div id="supplierTxnModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3 id="suppTxnTitle">Wholesaler Hisaab</h3><button class="close-x" onclick="closeModal('supplierTxnModal')">✕</button></div>
+    <div class="modal-head"><h3 id="suppTxnTitle">Wholesaler Hisaab</h3><button type="button" class="close-x" onclick="closeModal('supplierTxnModal')">✕</button></div>
     <input type="number" id="suppTxnAmountInput" class="form-input" style="font-size:22px; text-align:center;" placeholder="₹ Rakam Daalein" />
     <div class="form-grid-2">
-      <button class="full-btn" style="background:var(--crimson); color:#fff;" onclick="updateSupplierBalance('ADD_BILL')">+ Naya Maal Aaya</button>
-      <button class="full-btn green" onclick="updateSupplierBalance('PAY')">✔ Payment Diya</button>
+      <button type="button" class="full-btn" style="background:var(--crimson); color:#fff;" onclick="updateSupplierBalance('ADD_BILL')">+ Naya Maal Aaya</button>
+      <button type="button" class="full-btn green" onclick="updateSupplierBalance('PAY')">✔ Payment Diya</button>
     </div>
   </div>
 </div>
 
 <!-- 13. RECEIPT, BARGAIN, QR, SHARE, ORDERS, TOP 50, JAMA, ADD CUSTOMER, PARCHA -->
 <div id="billReceiptModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>🧾 Retail Invoice</h3><button class="close-x" onclick="closeModal('billReceiptModal')">✕</button></div>
+    <div class="modal-head">
+      <h3 id="receiptModalHeading">🧾 Retail Invoice</h3>
+      <button type="button" class="close-x" onclick="closeModal('billReceiptModal')">✕</button>
+    </div>
     <div id="printableArea"><div class="thermal-slot"></div><div class="thermal-paper" id="thermalPaperContent"></div></div>
     <div style="display:flex; gap:6px; align-items:center;">
       <input type="tel" id="walkinSharePhone" class="form-input" style="padding:9px 11px; font-size:13.5px;" placeholder="Grahak WhatsApp number" maxlength="10" />
-      <button class="mini-btn wa" style="padding:10px 12px;" onclick="shareLastBillOnWhatsApp()">💬 Share</button>
-      <button class="mini-btn" style="background:var(--surface-soft); padding:10px 12px;" onclick="window.print()">🖨️ Print</button>
+      <button type="button" class="mini-btn wa" style="padding:10px 12px;" onclick="shareLastBillOnWhatsApp()">💬 Share</button>
+      <button type="button" class="mini-btn" style="background:var(--surface-soft); padding:10px 12px;" onclick="window.print()">🖨️ Print</button>
     </div>
   </div>
 </div>
 
 <div id="bargainModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>💰 Final Bill Amount (Chhoot)</h3><button class="close-x" onclick="closeModal('bargainModal')">✕</button></div>
+    <div class="modal-head"><h3>💰 Final Bill Amount (Chhoot)</h3><button type="button" class="close-x" onclick="closeModal('bargainModal')">✕</button></div>
     <div style="font-size:12.5px; font-weight:700; color:var(--ink-soft);">Subtotal: <strong id="bargainOrigLabel">₹ 0</strong></div>
     <div class="chip-row">
-      <button class="sample-chip" onclick="applyQuickBargain('ROUND')">Round Off</button>
-      <button class="sample-chip" onclick="applyQuickBargain(5)">- ₹5</button>
-      <button class="sample-chip" onclick="applyQuickBargain(10)">- ₹10</button>
-      <button class="sample-chip" onclick="applyQuickBargain(20)">- ₹20</button>
-      <button class="sample-chip" style="background:var(--crimson-tint); color:var(--crimson);" onclick="applyQuickBargain('RESET')">Reset</button>
+      <button type="button" class="sample-chip" onclick="applyQuickBargain('ROUND')">Round Off</button>
+      <button type="button" class="sample-chip" onclick="applyQuickBargain(5)">- ₹5</button>
+      <button type="button" class="sample-chip" onclick="applyQuickBargain(10)">- ₹10</button>
+      <button type="button" class="sample-chip" onclick="applyQuickBargain(20)">- ₹20</button>
+      <button type="button" class="sample-chip" style="background:var(--crimson-tint); color:var(--crimson);" onclick="applyQuickBargain('RESET')">Reset</button>
     </div>
     <input type="number" id="bargainFinalInput" class="form-input" style="font-size:24px; text-align:center; font-weight:800;" />
-    <button class="full-btn green" onclick="confirmBargainTotal()">Save</button>
+    <button type="button" class="full-btn green" onclick="confirmBargainTotal()">Save</button>
   </div>
 </div>
 
 <div id="onlineQrModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>📱 Scan QR to Pay</h3><button class="close-x" onclick="closeModal('onlineQrModal')">✕</button></div>
+    <div class="modal-head"><h3>📱 Scan QR to Pay</h3><button type="button" class="close-x" onclick="closeModal('onlineQrModal')">✕</button></div>
     <div style="text-align:center; background:var(--surface-soft); padding:14px; border-radius:16px; border:1.5px solid var(--emerald);">
       <div id="qrPayAmountBig" style="font-size:32px; font-weight:900;">₹ 0</div>
       <img id="checkoutQrImg" src="" style="width:185px; height:185px; border-radius:12px; margin:8px 0; border:3px solid #fff;" />
       <div id="checkoutUpiLabel" style="font-size:12px; font-weight:800; color:var(--emerald-deep);"></div>
     </div>
-    <button class="full-btn green" onclick="confirmOnlinePaymentReceived()">✅ Payment Received</button>
+    <button type="button" class="full-btn green" onclick="confirmOnlinePaymentReceived()">✅ Payment Received</button>
   </div>
 </div>
 
 <div id="shareStoreModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>📲 WhatsApp Par Store Share Karein</h3><button class="close-x" onclick="closeModal('shareStoreModal')">✕</button></div>
+    <div class="modal-head"><h3>📲 WhatsApp Par Store Share Karein</h3><button type="button" class="close-x" onclick="closeModal('shareStoreModal')">✕</button></div>
     <div style="background:var(--emerald-tint); border:1px solid var(--emerald); padding:12px; border-radius:14px;">
       <div class="section-tag" style="color:var(--emerald-deep); margin-bottom:5px;">Number Daal Kar Direct Bhejein (Auto-Saves Customer)</div>
-      <div style="display:flex; gap:8px;"><input type="tel" id="shareDirectPhoneInput" class="form-input" placeholder="10-digit Mobile Number" maxlength="10" /><button class="mini-btn" style="background:var(--emerald); color:#fff; padding:0 14px;" onclick="shareStoreToDirectNumber()">Send →</button></div>
+      <div style="display:flex; gap:8px;"><input type="tel" id="shareDirectPhoneInput" class="form-input" placeholder="10-digit Mobile Number" maxlength="10" /><button type="button" class="mini-btn" style="background:var(--emerald); color:#fff; padding:0 14px;" onclick="shareStoreToDirectNumber()">Send →</button></div>
     </div>
-    <button class="full-btn green" onclick="shareStoreToWhatsAppGroup()">💬 Direct WhatsApp Group / Status</button>
+    <button type="button" class="full-btn green" onclick="shareStoreToWhatsAppGroup()">💬 Direct WhatsApp Group / Status</button>
   </div>
 </div>
 
 <div id="ordersModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>🛍️ Online Orders & Store Control</h3><button class="close-x" onclick="closeModal('ordersModal')">✕</button></div>
+    <div class="modal-head"><h3>🛍️ Online Orders & Store Control</h3><button type="button" class="close-x" onclick="closeModal('ordersModal')">✕</button></div>
     <div class="form-grid-2">
       <div class="spec-line-row" style="padding:6px 10px;"><span style="font-size:12.5px;">Orders</span><select id="storeOnlineToggle" style="border:none; font-weight:800; background:transparent;" onchange="updateStoreSettings()"><option value="ON">🟢 ON</option><option value="OFF">🔴 OFF</option></select></div>
       <div class="spec-line-row" style="padding:6px 10px;"><span style="font-size:12.5px;">Mode</span><select id="storeDeliveryModeSelect" style="border:none; font-weight:800; background:transparent;" onchange="updateStoreSettings()"><option value="BOTH">🛵 Both</option><option value="PICKUP">🛍️ Pickup</option></select></div>
     </div>
     <div id="onlineOrdersList" style="display:flex; flex-direction:column; gap:7px;"></div>
-    <button class="full-btn blue" onclick="closeModal('ordersModal'); openCustomerStorePreview();">👁️ Customer Store Preview</button>
+    <button type="button" class="full-btn blue" onclick="closeModal('ordersModal'); openCustomerStorePreview();">👁️ Customer Store Preview</button>
   </div>
 </div>
 
 <div id="top50Modal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>🏅 Top 50 Selling Items</h3><button class="close-x" onclick="closeModal('top50Modal')">✕</button></div>
+    <div class="modal-head"><h3>🏅 Top 50 Selling Items</h3><button type="button" class="close-x" onclick="closeModal('top50Modal')">✕</button></div>
     <div id="topSellingList" style="display:flex; flex-direction:column; gap:8px;"></div>
   </div>
 </div>
 
 <div id="jamaModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3 id="jamaCustomerTitle">Paise Jama Karein</h3><button class="close-x" onclick="closeModal('jamaModal')">✕</button></div>
+    <div class="modal-head"><h3 id="jamaCustomerTitle">Paise Jama Karein</h3><button type="button" class="close-x" onclick="closeModal('jamaModal')">✕</button></div>
     <input type="number" id="jamaAmountInput" class="form-input" style="font-size:24px; text-align:center;" placeholder="₹ Kitne paise mile?" />
     <div class="form-grid-2">
-      <button class="full-btn gold" onclick="confirmJamaPayment('CASH')">💵 Cash Jama</button>
-      <button class="full-btn green" onclick="confirmJamaPayment('ONLINE')">📱 Online Jama</button>
+      <button type="button" class="full-btn gold" onclick="confirmJamaPayment('CASH')">💵 Cash Jama</button>
+      <button type="button" class="full-btn green" onclick="confirmJamaPayment('ONLINE')">📱 Online Jama</button>
     </div>
   </div>
 </div>
 
 <div id="addCustomerModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>+ Naya Grahak Jodein</h3><button class="close-x" onclick="closeModal('addCustomerModal')">✕</button></div>
+    <div class="modal-head"><h3>+ Naya Grahak Jodein</h3><button type="button" class="close-x" onclick="closeModal('addCustomerModal')">✕</button></div>
     <div class="item-top-trio">
       <label class="item-square-thumb" style="border-radius:50%;"><input type="file" accept="image/*" capture="user" style="display:none;" onchange="handleCustomerPhotoUpload(event)" /><div id="custPhotoPreview">🤳</div></label>
-      <div class="name-box-wrap"><small>Customer Name</small><div class="name-input-row"><input type="text" id="custNameInput" placeholder="Grahak ka naam..." /><button class="inline-mic-btn" onclick="voiceFillField('custNameInput')">🎤</button></div></div>
+      <div class="name-box-wrap"><small>Customer Name</small><div class="name-input-row"><input type="text" id="custNameInput" placeholder="Grahak ka naam..." /><button type="button" class="inline-mic-btn" onclick="voiceFillField('custNameInput')">🎤</button></div></div>
     </div>
     <input type="tel" id="custPhoneInput" class="form-input" placeholder="WhatsApp Mobile Number (10 digit)" maxlength="10" />
     <input type="text" id="custAddressInput" class="form-input" placeholder="Gali / Mohalla (Optional)" />
-    <button class="full-btn green" onclick="saveNewCustomer()">Save Customer</button>
+    <button type="button" class="full-btn green" onclick="saveNewCustomer()">Save Customer</button>
   </div>
 </div>
 
 <div id="parchaScanModal" class="modal-backdrop">
-  <div class="modal-sheet">
+  <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>🧾 Wholesaler Parcha Restock</h3><button class="close-x" onclick="closeModal('parchaScanModal')">✕</button></div>
+    <div class="modal-head"><h3>🧾 Wholesaler Parcha Restock</h3><button type="button" class="close-x" onclick="closeModal('parchaScanModal')">✕</button></div>
     <label class="full-btn teal" style="cursor:pointer;"><input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleParchaPhoto(event)" /><span>📸 Thok Bill Ki Photo Khinchein</span></label>
     <img id="parchaImgPreview" style="display:none; width:100%; max-height:140px; object-fit:contain; border-radius:11px; background:#000;" />
     <div id="parchaQuickRestockList" style="display:flex; flex-direction:column; gap:7px; max-height:220px; overflow-y:auto;"></div>
   </div>
 </div>
 
-<!-- External Libraries & Main App Logic -->
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<!-- Core Firebase SDK + Lazy-Loaded Heavy Scanner/Barcode/OCR Engine + Main App Logic -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="app.js"></script>
