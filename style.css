@@ -260,13 +260,105 @@ html, body {
   color: var(--emerald-deep);
 }
 
-/* Info Circle Button & Locked Settings Row */
+/* ==================== MINIMAL SETTINGS & STAFF CODE CONTROLS ==================== */
+.minimal-toggle-strip {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background-color 0.18s var(--ease-smooth), opacity 0.18s var(--ease-smooth);
+}
+.minimal-toggle-strip.is-off {
+  background: #f8fafc;
+}
+.minimal-toggle-strip.is-off .minimal-toggle-label {
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+.minimal-toggle-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  transition: color 0.18s var(--ease-smooth);
+}
+
+.dark-icon-toggle {
+  width: 34px;
+  height: 30px;
+  border-radius: 9px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.18s var(--ease-smooth), opacity 0.18s var(--ease-smooth);
+}
+.dark-icon-toggle:active {
+  transform: scale(0.92);
+}
+.dark-icon-toggle.muted {
+  background: #cbd5e1;
+  color: #475569;
+}
+
+.state-pill-toggle {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--ink-muted);
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  min-width: 52px;
+  text-align: center;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.18s var(--ease-smooth), color 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth);
+}
+.state-pill-toggle:active {
+  transform: scale(0.94);
+}
+.state-pill-toggle.is-on {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #ffffff;
+}
+
+.clean-mini-select {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--ink);
+  padding: 5px 9px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 800;
+  outline: none;
+  cursor: pointer;
+}
+
+.tap-edit-chip {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: var(--royal-deep);
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
 .info-circle-btn {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 1.5px solid currentColor;
-  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid var(--royal);
+  background: #ffffff;
   color: var(--royal-deep);
   font-size: 11px;
   font-weight: 900;
@@ -280,10 +372,24 @@ html, body {
 .info-circle-btn:active {
   transform: scale(0.9);
 }
-.locked-setting-row {
-  opacity: 0.55;
-  pointer-events: none;
-  user-select: none;
+
+.code-eye-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--emerald);
+  background: var(--emerald-tint);
+  color: var(--emerald-deep);
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-smooth);
+}
+.code-eye-btn:active {
+  transform: scale(0.9);
 }
 
 /* ==================== DARK SPOTLIGHT LAYER (CLOSES ONLY VIA X) ==================== */
@@ -802,15 +908,15 @@ body.calc-spotlight-open .spotlight-dark-layer {
   text-align: center;
 }
 
-/* ==================== SEARCH, CHIPS & PRODUCT PHOTO GRID ==================== */
+/* ==================== SEARCH BAR (WITH CLEAR X + MIC + BARCODE + PHOTO) ==================== */
 .search-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 4px 8px;
+  padding: 4px 7px;
   box-shadow: var(--shadow-sm);
   min-width: 0;
   transition: border-color 0.16s var(--ease-smooth);
@@ -828,14 +934,34 @@ body.calc-spotlight-open .spotlight-dark-layer {
   color: var(--ink);
   min-width: 0;
 }
-.mic-mini {
-  background: var(--gold-tint);
-  color: #92400e;
-  border: 1px solid rgba(217, 119, 6, 0.25);
-  width: 30px;
-  height: 30px;
+
+.search-clear-x {
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  border: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.12s var(--ease-smooth);
+}
+.search-clear-x:active {
+  transform: scale(0.9);
+  background: #e2e8f0;
+}
+
+.mic-mini,
+.scan-action-mini,
+.photo-action-mini {
+  width: 29px;
+  height: 29px;
   border-radius: 8px;
-  font-size: 14px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -843,8 +969,30 @@ body.calc-spotlight-open .spotlight-dark-layer {
   flex-shrink: 0;
   transition: transform 0.12s var(--ease-smooth);
 }
-.mic-mini:active {
-  transform: scale(0.93);
+.mic-mini:active,
+.scan-action-mini:active,
+.photo-action-mini:active {
+  transform: scale(0.92);
+}
+.mic-mini {
+  background: var(--gold-tint);
+  color: #92400e;
+  border: 1px solid rgba(217, 119, 6, 0.25);
+  font-size: 14px;
+}
+.scan-action-mini {
+  background: var(--emerald-tint);
+  color: var(--emerald-deep);
+  border: 1px solid rgba(5, 150, 105, 0.25);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+.photo-action-mini {
+  background: var(--royal-tint);
+  color: var(--royal-deep);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  font-size: 13.5px;
 }
 
 .billing-inline-bar {
@@ -1337,11 +1485,6 @@ body.calc-spotlight-open .spotlight-dark-layer {
   font-size: 11px;
   color: #94a3b8;
   margin-left: 3px;
-}
-.checkout-btns {
-  display: flex;
-  gap: 5px;
-  flex-shrink: 0;
 }
 .pay-btn {
   border: none;
