@@ -828,23 +828,97 @@
   </div>
 </div>
 
-<!-- 5. SHOP ITEM QUICK ACTION MODAL (PRO DETAIL CARD + 3-STAT STRIP + ACTIONS) -->
+<!-- 5. MODERN MINIMAL PRODUCT DETAIL SHEET + PIN-PROTECTED DELETE -->
 <div id="shopItemQuickModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet quick-sheet-modern">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <div style="display:flex; align-items:center; gap:7px; min-width:0;">
-        <h3 id="quickItemTitle" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Product Details</h3>
+        <h3 id="quickItemTitle" class="profile-sheet-title">Product Details</h3>
         <span id="quickItemTagBadge" class="quick-tag-chip" style="display:none;">NEW</span>
       </div>
-      <button type="button" class="close-x" onclick="closeModal('shopItemQuickModal')">✕</button>
+      <button type="button" class="close-x" onclick="closeModal('shopItemQuickModal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
     </div>
+
     <div id="quickItemSummaryCard" class="quick-item-hero"></div>
     <div id="quickItemStatsGrid" class="quick-stats-grid"></div>
-    <div class="quick-actions-bar">
-      <button type="button" class="full-btn green" onclick="addQuickItemToBill()">➕ Bill Mein Jodein</button>
-      <button type="button" class="full-btn blue" onclick="editQuickItemFromShop()">✏️ Edit</button>
-      <button type="button" id="quickItemDeleteBtn" class="quick-del-btn" onclick="deleteQuickItemFromShop()" title="Item Delete Karein" aria-label="Delete Item">🗑️</button>
+
+    <div class="quick-actions-modern">
+      <button type="button" class="quick-primary-bill-btn" onclick="addQuickItemToBill()">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="16"></line>
+          <line x1="8" y1="12" x2="16" y2="12"></line>
+        </svg>
+        <span>Bill Mein Jodein</span>
+      </button>
+
+      <div id="quickSecondaryActionsRow" class="quick-secondary-row">
+        <button type="button" class="quick-sec-btn edit" onclick="editQuickItemFromShop()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+          <span>Edit</span>
+        </button>
+
+        <button type="button" id="quickItemDeleteBtn" class="quick-sec-btn delete" onclick="requestDeleteQuickItem()" title="Item Delete Karein">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+          </svg>
+          <span>Delete</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 5B. 4-DIGIT OWNER PIN CONFIRM MODAL (FOR PRODUCT DELETE PROTECTION) -->
+<div id="deletePinModal" class="modal-backdrop">
+  <div class="modal-sheet motion-sheet delete-pin-sheet">
+    <div class="drawer-handle"></div>
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:7px;">
+        <span class="pin-shield-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </span>
+        <h3 class="profile-sheet-title">Delete Confirm Karein</h3>
+      </div>
+      <button type="button" class="close-x" onclick="closeModal('deletePinModal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <p id="deletePinSubtitle" class="delete-pin-sub">Item delete karne ke liye 4-Digit Malik PIN daalein</p>
+    <div class="pin-dots-row" id="deletePinDotsDisplay" style="margin:8px 0 10px 0;">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div class="pin-keypad-3">
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('1')">1</button>
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('2')">2</button>
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('3')">3</button>
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('4')">4</button>
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('5')">5</button>
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('6')">6</button>
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('7')">7</button>
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('8')">8</button>
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('9')">9</button>
+      <button type="button" class="pin-key clr" onclick="clearDeletePinInput()">C</button>
+      <button type="button" class="pin-key" onclick="pressDeletePinKey('0')">0</button>
+      <button type="button" class="pin-key" style="font-size:12.5px; color:var(--ink-soft);" onclick="closeModal('deletePinModal')">Cancel</button>
     </div>
   </div>
 </div>
@@ -964,36 +1038,58 @@
   </div>
 </div>
 
-<!-- 8. ALWAYS-EXPANDED COMPACT ADD / EDIT PRODUCT MODAL (ZERO EXTRA TAPS) -->
+<!-- 8. MODERN MINIMAL ADD / EDIT PRODUCT MODAL (INSTANT-OPEN, CLEAN SVG MIC, OPTIONAL BUY PRICE) -->
 <div id="productModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3 id="prodModalHeading">+ Add Product</h3>
-      <button type="button" class="close-x" onclick="closeModal('productModal')">✕</button>
+      <h3 id="prodModalHeading" class="profile-sheet-title">Add Product</h3>
+      <button type="button" class="close-x" onclick="closeModal('productModal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
     </div>
-    <div class="minimal-form-card">
+
+    <div class="prod-form-modern">
       <div id="prodScanContextBanner" class="prod-scan-banner"></div>
 
-      <div class="item-top-trio">
-        <label class="item-square-thumb" title="Photo Chunein">
-          <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleProductPhotoUpload(event)" />
-          <div id="prodPhotoPreview">📸</div>
+      <!-- Top Row: Crisp Photo Picker | Minimal Name + SVG Mic | Clean Pcs/Kg Switch -->
+      <div class="prod-top-row">
+        <label id="prodPhotoThumbLabel" class="prod-photo-picker" title="Product Photo Click Karein">
+          <input type="file" id="prodPhotoFileInput" accept="image/*" capture="environment" style="display:none;" onchange="handleProductPhotoUpload(event)" />
+          <div id="prodPhotoPreview" class="prod-photo-inner">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span>Photo</span>
+          </div>
         </label>
-        <div class="name-box-wrap">
-          <small>Product name (bol kar naam + rate)</small>
-          <div class="name-input-row">
-            <input type="text" id="prodNameInput" placeholder="Naam ya 'Chini 45' bolein..." />
-            <button type="button" class="inline-mic-btn" onclick="voiceFillProductNameAndRate()" title="Bol Kar Naam Aur Rate Bharein">🎤</button>
+
+        <div class="prod-name-field">
+          <label for="prodNameInput">Product Name</label>
+          <div class="prod-name-capsule">
+            <input type="text" id="prodNameInput" placeholder="Naam ya 'Extra Strong 45'..." />
+            <button type="button" id="prodNameMicBtn" class="mic-mini prod-mic-btn" onclick="voiceFillProductNameAndRate()" title="Bol Kar Naam Aur Rate Bharein" aria-label="Voice Input">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+            </button>
           </div>
         </div>
-        <div class="vertical-unit-switch">
-          <button type="button" id="prodUnitPieceBtn" class="v-unit-btn active" onclick="setProdModalUnit('Pcs')">Pcs</button>
-          <button type="button" id="prodUnitKiloBtn" class="v-unit-btn" onclick="setProdModalUnit('Kg')">Kg</button>
+
+        <div class="prod-unit-seg" role="group" aria-label="Unit">
+          <button type="button" id="prodUnitPieceBtn" class="prod-unit-opt active" onclick="setProdModalUnit('Pcs')">Pcs</button>
+          <button type="button" id="prodUnitKiloBtn" class="prod-unit-opt" onclick="setProdModalUnit('Kg')">Kg</button>
         </div>
       </div>
 
-      <!-- Compact 2-Column Price Row (Selling Price + Buying Price Side-by-Side) -->
+      <!-- 2-Column Price Row (Selling Price + Optional Buying Price) -->
       <div id="prodPriceGrid" class="form-grid-2">
         <div class="compact-field-card highlight-sell">
           <label for="prodSellInput">Selling Price (₹)</label>
@@ -1005,7 +1101,7 @@
         </div>
       </div>
 
-      <!-- Always-Open Compact Details (Stock, Tag, Conditional GST, Barcode) -->
+      <!-- Always-Open Compact Details (Stock, Offer Tag, Conditional GST, Barcode) -->
       <div id="prodExtraDetailsDrawer" class="prod-all-details-open">
         <div id="prodStockTagGrid" class="form-grid-2">
           <div class="compact-field-card">
@@ -1016,13 +1112,13 @@
             <label for="prodTagInput">Offer Tag</label>
             <select id="prodTagInput" class="compact-select-input">
               <option value="NONE">Normal</option>
-              <option value="NEW">🆕 New Arrival</option>
-              <option value="CLEARANCE">🏷️ Clearance</option>
+              <option value="NEW">New Arrival</option>
+              <option value="CLEARANCE">Clearance Sale</option>
             </select>
           </div>
         </div>
 
-        <div id="prodGstSlabWrap" class="spec-line-row" style="display:none; padding:6px 10px;">
+        <div id="prodGstSlabWrap" class="spec-line-row" style="display:none; padding:7px 10px;">
           <span style="font-size:12px;">GST Rate (%)</span>
           <select id="prodGstSlabInput" class="clean-mini-select">
             <option value="">Store Default</option>
@@ -1034,19 +1130,42 @@
         </div>
 
         <div class="prod-barcode-row">
-          <input type="text" id="prodBarcodeInput" class="form-input" style="padding:8px 11px; font-size:13px;" placeholder="Barcode Number (Auto / Optional)" />
-          <button type="button" class="mini-btn jama" style="white-space:nowrap; padding:8px 10px;" onclick="generateCustomProductBarcode()">||||| Gen</button>
+          <div class="prod-barcode-input-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 5v14"></path>
+              <path d="M8 5v14"></path>
+              <path d="M12 5v14"></path>
+              <path d="M17 5v14"></path>
+              <path d="M21 5v14"></path>
+            </svg>
+            <input type="text" id="prodBarcodeInput" placeholder="Barcode Number (Auto / Optional)" />
+          </div>
+          <button type="button" class="barcode-gen-btn" onclick="generateCustomProductBarcode()" title="Barcode Generate Karein">
+            <span>Gen</span>
+          </button>
         </div>
 
         <div id="customBarcodePreviewBox" style="display:none; text-align:center; background:var(--surface-soft); padding:8px; border-radius:11px;">
           <svg id="generatedBarcodeSvg"></svg>
-          <div><button type="button" class="mini-btn wa" style="margin-top:4px;" onclick="printGeneratedBarcode()">🖨️ Print</button></div>
+          <div><button type="button" class="mini-btn wa" style="margin-top:4px;" onclick="printGeneratedBarcode()">Print</button></div>
         </div>
       </div>
 
+      <!-- Modern Balanced Save Buttons: Left Secondary (+ Save & Next) | Right Primary (Save Item) -->
       <div id="prodSaveActionsRow" class="prod-save-actions">
-        <button type="button" id="prodSaveNextBtn" class="full-btn green" onclick="saveProductForm(true)">+ Save &amp; Next</button>
-        <button type="button" id="prodSaveDoneBtn" class="full-btn gold" onclick="saveProductForm(false)">✔ Save Item</button>
+        <button type="button" id="prodSaveNextBtn" class="prod-btn-secondary" onclick="saveProductForm(true)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span id="prodSaveNextLabel">Save &amp; Next</span>
+        </button>
+        <button type="button" id="prodSaveDoneBtn" class="prod-btn-primary" onclick="saveProductForm(false)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span id="prodSaveDoneLabel">Save Item</span>
+        </button>
       </div>
     </div>
   </div>
