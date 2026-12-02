@@ -28,6 +28,10 @@ let isStaffCodeRevealed = false;
 let isUpiPinEditorOpen = false;
 let isCloudBackupEditorOpen = false;
 let expressBarcodeContext = "BILL";
+let pinLockMode = "OWNER"; // "OWNER" (4-digit PIN) | "STAFF" (6-digit Daily Code)
+let hybridScannerContext = "SHOP"; // "SHOP" | "BILL"
+let hybridScannerMode = "BARCODE"; // "BARCODE" | "VISUAL"
+let productAddOrigin = "MANUAL"; // "MANUAL" | "BARCODE" | "VISUAL"
 
 let DEVICE_ID = localStorage.getItem("dukaanDeviceId");
 if (!DEVICE_ID) {
@@ -35,98 +39,20 @@ if (!DEVICE_ID) {
   localStorage.setItem("dukaanDeviceId", DEVICE_ID);
 }
 
-const getTodayKey = () => new Date().toISOString().slice(0, 10);
+const getTodayKey = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
 
-// Inject lightweight pulse animation & voice listening strip styles (keeps style.css untouched)
-(function injectDynamicRuntimeStyles() {
-  if (document.getElementById("dsRuntimeStyles")) return;
-  const st = document.createElement("style");
-  st.id = "dsRuntimeStyles";
-  st.textContent = `
-    .mic-mini.voice-active, .inline-mic-btn.voice-active {
-      background: #dc2626 !important;
-      color: #ffffff !important;
-      border-color: #dc2626 !important;
-      animation: dsVoicePulse 1s infinite ease-in-out;
-    }
-    .search-bar.voice-listening-bar {
-      border-color: #dc2626 !important;
-      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
-    }
-    .voice-search-indicator {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: #0f172a;
-      color: #ffffff;
-      padding: 7px 11px;
-      border-radius: 11px;
-      font-size: 12px;
-      font-weight: 800;
-      border-left: 4px solid #ef4444;
-    }
-    .voice-search-indicator.show {
-      display: flex;
-    }
-    .voice-dot-live {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #ef4444;
-      display: inline-block;
-      animation: dsVoicePulse 0.9s infinite ease-in-out;
-    }
-    @keyframes dsVoicePulse {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.12); opacity: 0.72; }
-    }
-    /* Top-positioned QR / Barcode Scanner Window (near rear camera) */
-    #shopQrScannerModal {
-      align-items: flex-start !important;
-    }
-    #shopQrScannerModal .modal-sheet {
-      border-radius: 0 0 24px 24px !important;
-      padding: calc(10px + env(safe-area-inset-top)) 14px 12px 14px !important;
-      animation: dsTopSheetSlide 0.24s var(--ease-smooth) both !important;
-      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.35);
-    }
-    #shopQrScannerModal .scan-reticle-overlay {
-      width: 82% !important;
-      max-width: 280px !important;
-      height: 105px !important;
-      top: 43% !important;
-    }
-    @keyframes dsTopSheetSlide {
-      from { opacity: 0.7; transform: translate3d(0, -100%, 0); }
-      to { opacity: 1; transform: translate3d(0, 0, 0); }
-    }
-    .prod-scan-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 10px;
-      border-radius: 11px;
-      font-size: 11.5px;
-      font-weight: 800;
-    }
-    .prod-scan-banner.show {
-      display: flex;
-    }
-    .prod-scan-banner.found {
-      background: var(--emerald-tint);
-      color: var(--emerald-deep);
-      border: 1px solid rgba(5, 150, 105, 0.28);
-    }
-    .prod-scan-banner.manual {
-      background: var(--gold-tint);
-      color: #92400e;
-      border: 1px solid rgba(217, 119, 6, 0.35);
-    }
-  `;
-  document.head.appendChild(st);
-})();
+function formatDateDDMMYYYY(isoStr) {
+  if (!isoStr || typeof isoStr !== "string") return "";
+  const parts = isoStr.slice(0, 10).split("-");
+  if (parts.length !== 3) return isoStr;
+  return `${parts[2]}-${parts[1]}-${parts[0]}`;
+}
 
 const loadedExternalScripts = {};
 function loadExternalLibrary(key, src) {
@@ -161,6 +87,27 @@ const ensureBarcodeGeneratorLoaded = () =>
   loadExternalLibrary("jsBarcode", "https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js");
 const ensureOcrLoaded = () =>
   loadExternalLibrary("tesseract", "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+
+let aiVisionModel = null;
+let aiVisionModelPromise = null;
+async function ensureAiVisionModelLoaded() {
+  if (aiVisionModel) return aiVisionModel;
+  if (aiVisionModelPromise) return aiVisionModelPromise;
+  aiVisionModelPromise = (async () => {
+    if (!navigator.onLine) return null;
+    const tfOk = await loadExternalLibrary("tfjs", "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js");
+    if (!tfOk || typeof tf === "undefined") return null;
+    const mnOk = await loadExternalLibrary("mobilenet", "https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js");
+    if (!mnOk || typeof mobilenet === "undefined") return null;
+    try {
+      aiVisionModel = await mobilenet.load({ version: 2, alpha: 0.5 });
+      return aiVisionModel;
+    } catch (e) {
+      return null;
+    }
+  })();
+  return aiVisionModelPromise;
+}
 
 function setSyncDot(status) {
   const dot = document.getElementById("syncDot");
@@ -218,7 +165,7 @@ const playUndoTone = () => {
   playTone(390, 0.16, 0.065, 0.08, "sine");
 };
 
-/* ==================== 2. PHONETIC HINGLISH ENGINE & VISUAL THUMBNAIL ENGINE ==================== */
+/* ==================== 2. PHONETIC HINGLISH ENGINE & VISUAL AI FINGERPRINT ENGINE ==================== */
 const DEVANAGARI_TO_HINGLISH = {
   "आलू": "Aalu", "प्याज": "Pyaz", "टमाटर": "Tamatar", "चीनी": "Chini", "तेल": "Tel",
   "नमक": "Namak", "पारले": "Parle", "आटा": "Aata", "दूध": "Doodh", "साबुन": "Sabun",
@@ -226,7 +173,8 @@ const DEVANAGARI_TO_HINGLISH = {
   "मसाला": "Masala", "बिस्कुट": "Biscuit", "हल्दी": "Haldi", "मिर्च": "Mirch",
   "धनिया": "Dhaniya", "जीरा": "Jeera", "अदरक": "Adrak", "लहसुन": "Lahsun",
   "केला": "Kela", "सेब": "Seb", "संतरा": "Santra", "आम": "Aam", "पनीर": "Paneer",
-  "दही": "Dahi", "मक्खन": "Makhan", "अंडा": "Anda", "ब्रेड": "Bread", "पानी": "Pani"
+  "दही": "Dahi", "मक्खन": "Makhan", "अंडा": "Anda", "ब्रेड": "Bread", "पानी": "Pani",
+  "हींग": "Hing", "बोतल": "Bottle"
 };
 
 const CHAR_MAP = {
@@ -292,19 +240,27 @@ function isFuzzyProductMatch(productName, rawQuery) {
   return qTokens.every(qt => pTokens.some(pt => pt.startsWith(qt) || pt.includes(qt)));
 }
 
-function computeVisualSignatureFromImage(img) {
+// Color + spatial grid visual signature (instant offline fallback)
+function computeVisualSignatureFromSource(sourceEl) {
   const canvas = document.createElement("canvas");
-  canvas.width = 4;
-  canvas.height = 4;
+  canvas.width = 6;
+  canvas.height = 6;
   const ctx = canvas.getContext("2d");
-  ctx.drawImage(img, 0, 0, 4, 4);
-  const data = ctx.getImageData(0, 0, 4, 4).data;
+  ctx.drawImage(sourceEl, 0, 0, 6, 6);
+  const data = ctx.getImageData(0, 0, 6, 6).data;
   const sig = [];
+  // Normalize brightness slightly by centering around mean luminance
+  let lumSum = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    lumSum += (data[i] + data[i + 1] + data[i + 2]) / 3;
+  }
+  const avgLum = Math.max(1, lumSum / (data.length / 4));
+  const scale = 128 / avgLum;
   for (let i = 0; i < data.length; i += 4) {
     sig.push(
-      Math.round((data[i] / 255) * 100),
-      Math.round((data[i + 1] / 255) * 100),
-      Math.round((data[i + 2] / 255) * 100)
+      Math.min(100, Math.round((Math.min(255, data[i] * scale) / 255) * 100)),
+      Math.min(100, Math.round((Math.min(255, data[i + 1] * scale) / 255) * 100)),
+      Math.min(100, Math.round((Math.min(255, data[i + 2] * scale) / 255) * 100))
     );
   }
   return sig;
@@ -315,6 +271,89 @@ function compareVisualSignatures(a, b) {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff += Math.abs(a[i] - b[i]);
   return Math.max(0, Math.round((1 - diff / (a.length * 100)) * 100));
+}
+
+// Compact 160-dim quantized MobileNet v2 AI embedding (~450 bytes in localStorage)
+function extractAiEmbeddingFromElement(sourceEl) {
+  if (!aiVisionModel || typeof tf === "undefined") return null;
+  try {
+    return tf.tidy(() => {
+      const emb = aiVisionModel.infer(sourceEl, true);
+      const raw = emb.dataSync();
+      const targetDim = 160;
+      const bucketSize = Math.max(1, Math.floor(raw.length / targetDim));
+      const pooled = new Array(targetDim);
+      let normSq = 0;
+      for (let i = 0; i < targetDim; i++) {
+        let sum = 0;
+        const start = i * bucketSize;
+        const end = Math.min(raw.length, start + bucketSize);
+        for (let j = start; j < end; j++) sum += raw[j];
+        const v = sum / Math.max(1, end - start);
+        pooled[i] = v;
+        normSq += v * v;
+      }
+      const norm = Math.sqrt(normSq) || 1;
+      return pooled.map(v => Math.round((v / norm) * 1000));
+    });
+  } catch (e) {
+    return null;
+  }
+}
+
+function cosineSimilarityIntVec(a, b) {
+  if (!a || !b || a.length !== b.length) return 0;
+  let dot = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  const denom = Math.sqrt(na) * Math.sqrt(nb);
+  if (!denom) return 0;
+  return Math.max(0, Math.min(100, Math.round((dot / denom) * 100)));
+}
+
+function loadImageElementFromUrl(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+async function computeAiEmbeddingFromDataUrl(dataUrl) {
+  if (!dataUrl || !aiVisionModel) return null;
+  const img = await loadImageElementFromUrl(dataUrl);
+  if (!img) return null;
+  return extractAiEmbeddingFromElement(img);
+}
+
+async function backfillProductVisualEmbeddings() {
+  const shop = getShop();
+  let changed = false;
+  for (const p of shop.products) {
+    if (!p.photo) continue;
+    const needsVis = !p.visSig || p.visSig.length !== 108;
+    const needsAi = aiVisionModel && (!p.aiEmb || p.aiEmb.length !== 160);
+    if (!needsVis && !needsAi) continue;
+    const img = await loadImageElementFromUrl(p.photo);
+    if (!img) continue;
+    if (needsVis) {
+      p.visSig = computeVisualSignatureFromSource(img);
+      changed = true;
+    }
+    if (needsAi) {
+      const emb = extractAiEmbeddingFromElement(img);
+      if (emb) {
+        p.aiEmb = emb;
+        changed = true;
+      }
+    }
+  }
+  if (changed) saveState();
 }
 
 function compressImageFile(file, maxSize, cb) {
@@ -329,100 +368,112 @@ function compressImageFile(file, maxSize, cb) {
       canvas.width = w;
       canvas.height = h;
       canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-      cb(canvas.toDataURL("image/jpeg", 0.56), computeVisualSignatureFromImage(img));
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.62);
+      const visSig = computeVisualSignatureFromSource(img);
+      const aiEmb = extractAiEmbeddingFromElement(img);
+      cb(dataUrl, visSig, aiEmb);
     };
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);
 }
 
-/* ==================== 3. 8 MULTI-BUSINESS PRESETS & SINGLE-STORE DATA MODEL ==================== */
+/* ==================== 3. 8 MULTI-BUSINESS PRESETS (WITH isDemo FLAG) & SINGLE-STORE MODEL ==================== */
 const BUSINESS_CATEGORY_PRESETS = {
   KIRANA: {
     label: "🛒 Kirana",
     defaultGst: 5,
     items: [
-      { id: "p1", name: "Chini (1 Kg)", emoji: "🍚", buy: 40, sell: 45, stock: 25, unit: "Kg", tag: "NONE", gstRate: 5, barcode: "890101" },
-      { id: "p2", name: "Tel (1 Ltr)", emoji: "🛢️", buy: 118, sell: 130, stock: 3, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890102" },
-      { id: "p3", name: "Tata Namak", emoji: "🧂", buy: 22, sell: 28, stock: 0, unit: "Pcs", tag: "NONE", gstRate: 0, barcode: "890103" },
-      { id: "p4", name: "Parle-G", emoji: "🍪", buy: 8, sell: 10, stock: 40, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890104" },
-      { id: "p5", name: "Aata (5 Kg)", emoji: "🌾", buy: 195, sell: 220, stock: 4, unit: "Pcs", tag: "NEW", gstRate: 0, barcode: "890105" },
-      { id: "p6", name: "Doodh", emoji: "🥛", buy: 28, sell: 32, stock: 12, unit: "Pcs", tag: "NONE", gstRate: 0, barcode: "890106" },
-      { id: "p7", name: "Sabun", emoji: "🧼", buy: 30, sell: 36, stock: 18, unit: "Pcs", tag: "CLEARANCE", gstRate: 18, barcode: "890107" },
-      { id: "p8", name: "Chai Patti", emoji: "🍵", buy: 105, sell: 125, stock: 2, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890108" }
+      { id: "p1", name: "Chini (1 Kg)", emoji: "🍚", buy: 40, sell: 45, stock: 25, unit: "Kg", tag: "NONE", gstRate: 5, barcode: "890101", isDemo: true },
+      { id: "p2", name: "Tel (1 Ltr)", emoji: "🛢️", buy: 118, sell: 130, stock: 3, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890102", isDemo: true },
+      { id: "p3", name: "Tata Namak", emoji: "🧂", buy: 22, sell: 28, stock: 0, unit: "Pcs", tag: "NONE", gstRate: 0, barcode: "890103", isDemo: true },
+      { id: "p4", name: "Parle-G", emoji: "🍪", buy: 8, sell: 10, stock: 40, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890104", isDemo: true },
+      { id: "p5", name: "Aata (5 Kg)", emoji: "🌾", buy: 195, sell: 220, stock: 4, unit: "Pcs", tag: "NEW", gstRate: 0, barcode: "890105", isDemo: true },
+      { id: "p6", name: "Doodh", emoji: "🥛", buy: 28, sell: 32, stock: 12, unit: "Pcs", tag: "NONE", gstRate: 0, barcode: "890106", isDemo: true },
+      { id: "p7", name: "Sabun", emoji: "🧼", buy: 30, sell: 36, stock: 18, unit: "Pcs", tag: "CLEARANCE", gstRate: 18, barcode: "890107", isDemo: true },
+      { id: "p8", name: "Chai Patti", emoji: "🍵", buy: 105, sell: 125, stock: 2, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890108", isDemo: true }
     ]
   },
   MEDICAL: {
     label: "💊 Medical",
     defaultGst: 12,
     items: [
-      { id: "m1", name: "Dolo 650 Strip", emoji: "💊", buy: 24, sell: 32, stock: 30, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890201" },
-      { id: "m2", name: "Cough Syrup", emoji: "🧴", buy: 78, sell: 105, stock: 12, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890202" },
-      { id: "m3", name: "Band-Aid Box", emoji: "🩹", buy: 45, sell: 60, stock: 3, unit: "Pcs", tag: "NEW", gstRate: 12, barcode: "890203" },
-      { id: "m4", name: "ORS Powder", emoji: "🧪", buy: 16, sell: 22, stock: 25, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890204" }
+      { id: "m1", name: "Dolo 650 Strip", emoji: "💊", buy: 24, sell: 32, stock: 30, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890201", isDemo: true },
+      { id: "m2", name: "Cough Syrup", emoji: "🧴", buy: 78, sell: 105, stock: 12, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890202", isDemo: true },
+      { id: "m3", name: "Band-Aid Box", emoji: "🩹", buy: 45, sell: 60, stock: 3, unit: "Pcs", tag: "NEW", gstRate: 12, barcode: "890203", isDemo: true },
+      { id: "m4", name: "ORS Powder", emoji: "🧪", buy: 16, sell: 22, stock: 25, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890204", isDemo: true }
     ]
   },
   FOOTWEAR: {
     label: "👟 Footwear",
     defaultGst: 12,
     items: [
-      { id: "f1", name: "Sports Shoe (Size 8)", emoji: "👟", buy: 650, sell: 899, stock: 8, unit: "Pcs", tag: "NEW", gstRate: 12, barcode: "890301" },
-      { id: "f2", name: "Daily Chappal (Size 7)", emoji: "🩴", buy: 120, sell: 180, stock: 15, unit: "Pcs", tag: "CLEARANCE", gstRate: 5, barcode: "890302" },
-      { id: "f3", name: "Cotton Socks Pair", emoji: "🧦", buy: 35, sell: 60, stock: 3, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890303" },
-      { id: "f4", name: "Formal Loafer (Size 9)", emoji: "👞", buy: 850, sell: 1199, stock: 5, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890304" }
+      { id: "f1", name: "Sports Shoe (Size 8)", emoji: "👟", buy: 650, sell: 899, stock: 8, unit: "Pcs", tag: "NEW", gstRate: 12, barcode: "890301", isDemo: true },
+      { id: "f2", name: "Daily Chappal (Size 7)", emoji: "🩴", buy: 120, sell: 180, stock: 15, unit: "Pcs", tag: "CLEARANCE", gstRate: 5, barcode: "890302", isDemo: true },
+      { id: "f3", name: "Cotton Socks Pair", emoji: "🧦", buy: 35, sell: 60, stock: 3, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890303", isDemo: true },
+      { id: "f4", name: "Formal Loafer (Size 9)", emoji: "👞", buy: 850, sell: 1199, stock: 5, unit: "Pcs", tag: "NONE", gstRate: 12, barcode: "890304", isDemo: true }
     ]
   },
   CLOTH: {
     label: "👕 Kapda",
     defaultGst: 5,
     items: [
-      { id: "cl1", name: "Cotton Shirt (L)", emoji: "👔", buy: 380, sell: 599, stock: 14, unit: "Pcs", tag: "NEW", gstRate: 5, barcode: "890401" },
-      { id: "cl2", name: "Kurti Set (M)", emoji: "👗", buy: 450, sell: 699, stock: 9, unit: "Pcs", tag: "NEW", gstRate: 5, barcode: "890402" },
-      { id: "cl3", name: "Denim Jeans (32)", emoji: "👖", buy: 620, sell: 950, stock: 3, unit: "Pcs", tag: "CLEARANCE", gstRate: 12, barcode: "890403" },
-      { id: "cl4", name: "Stole / Dupatta", emoji: "🧣", buy: 110, sell: 199, stock: 20, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890404" }
+      { id: "cl1", name: "Cotton Shirt (L)", emoji: "👔", buy: 380, sell: 599, stock: 14, unit: "Pcs", tag: "NEW", gstRate: 5, barcode: "890401", isDemo: true },
+      { id: "cl2", name: "Kurti Set (M)", emoji: "👗", buy: 450, sell: 699, stock: 9, unit: "Pcs", tag: "NEW", gstRate: 5, barcode: "890402", isDemo: true },
+      { id: "cl3", name: "Denim Jeans (32)", emoji: "👖", buy: 620, sell: 950, stock: 3, unit: "Pcs", tag: "CLEARANCE", gstRate: 12, barcode: "890403", isDemo: true },
+      { id: "cl4", name: "Stole / Dupatta", emoji: "🧣", buy: 110, sell: 199, stock: 20, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890404", isDemo: true }
     ]
   },
   HARDWARE: {
     label: "🔧 Hardware",
     defaultGst: 18,
     items: [
-      { id: "h1", name: "PVC Pipe (10ft)", emoji: "🔩", buy: 140, sell: 190, stock: 18, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890501" },
-      { id: "h2", name: "Brass Tap / Nal", emoji: "🚿", buy: 190, sell: 260, stock: 4, unit: "Pcs", tag: "NEW", gstRate: 18, barcode: "890502" },
-      { id: "h3", name: "Wire Roll (90m)", emoji: "🔌", buy: 980, sell: 1250, stock: 6, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890503" },
-      { id: "h4", name: "Paint Bucket (1L)", emoji: "🪣", buy: 210, sell: 285, stock: 2, unit: "Pcs", tag: "CLEARANCE", gstRate: 18, barcode: "890504" }
+      { id: "h1", name: "PVC Pipe (10ft)", emoji: "🔩", buy: 140, sell: 190, stock: 18, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890501", isDemo: true },
+      { id: "h2", name: "Brass Tap / Nal", emoji: "🚿", buy: 190, sell: 260, stock: 4, unit: "Pcs", tag: "NEW", gstRate: 18, barcode: "890502", isDemo: true },
+      { id: "h3", name: "Wire Roll (90m)", emoji: "🔌", buy: 980, sell: 1250, stock: 6, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890503", isDemo: true },
+      { id: "h4", name: "Paint Bucket (1L)", emoji: "🪣", buy: 210, sell: 285, stock: 2, unit: "Pcs", tag: "CLEARANCE", gstRate: 18, barcode: "890504", isDemo: true }
     ]
   },
   SALON: {
     label: "✂️ Salon",
     defaultGst: 18,
     items: [
-      { id: "sa1", name: "Haircut Service", emoji: "✂️", buy: 20, sell: 120, stock: 99, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890601" },
-      { id: "sa2", name: "Beard Trim & Styling", emoji: "🧔", buy: 15, sell: 80, stock: 99, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890602" },
-      { id: "sa3", name: "Facial / Glow Pack", emoji: "✨", buy: 180, sell: 650, stock: 25, unit: "Pcs", tag: "NEW", gstRate: 18, barcode: "890603" },
-      { id: "sa4", name: "Hair Spa", emoji: "💆", buy: 150, sell: 550, stock: 20, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890604" }
+      { id: "sa1", name: "Haircut Service", emoji: "✂️", buy: 20, sell: 120, stock: 99, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890601", isDemo: true },
+      { id: "sa2", name: "Beard Trim & Styling", emoji: "🧔", buy: 15, sell: 80, stock: 99, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890602", isDemo: true },
+      { id: "sa3", name: "Facial / Glow Pack", emoji: "✨", buy: 180, sell: 650, stock: 25, unit: "Pcs", tag: "NEW", gstRate: 18, barcode: "890603", isDemo: true },
+      { id: "sa4", name: "Hair Spa", emoji: "💆", buy: 150, sell: 550, stock: 20, unit: "Pcs", tag: "NONE", gstRate: 18, barcode: "890604", isDemo: true }
     ]
   },
   RESTAURANT: {
     label: "🍽️ Restaurant",
     defaultGst: 5,
     items: [
-      { id: "r1", name: "Veg Thali", emoji: "🍱", buy: 65, sell: 120, stock: 50, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890701" },
-      { id: "r2", name: "Paneer Butter Masala", emoji: "🍛", buy: 95, sell: 180, stock: 40, unit: "Pcs", tag: "NEW", gstRate: 5, barcode: "890702" },
-      { id: "r3", name: "Masala Chai", emoji: "☕", buy: 6, sell: 15, stock: 99, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890703" },
-      { id: "r4", name: "Tandoori Roti", emoji: "🫓", buy: 4, sell: 12, stock: 99, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890704" }
+      { id: "r1", name: "Veg Thali", emoji: "🍱", buy: 65, sell: 120, stock: 50, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890701", isDemo: true },
+      { id: "r2", name: "Paneer Butter Masala", emoji: "🍛", buy: 95, sell: 180, stock: 40, unit: "Pcs", tag: "NEW", gstRate: 5, barcode: "890702", isDemo: true },
+      { id: "r3", name: "Masala Chai", emoji: "☕", buy: 6, sell: 15, stock: 99, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890703", isDemo: true },
+      { id: "r4", name: "Tandoori Roti", emoji: "🫓", buy: 4, sell: 12, stock: 99, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890704", isDemo: true }
     ]
   },
   OTHER: {
     label: "🏪 Other",
     defaultGst: 5,
     items: [
-      { id: "o1", name: "Popular Item 1", emoji: "📦", buy: 50, sell: 75, stock: 20, unit: "Pcs", tag: "NEW", gstRate: 5, barcode: "890801" },
-      { id: "o2", name: "Popular Item 2", emoji: "🛍️", buy: 100, sell: 140, stock: 15, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890802" },
-      { id: "o3", name: "Clearance Deal", emoji: "🏷️", buy: 80, sell: 99, stock: 4, unit: "Pcs", tag: "CLEARANCE", gstRate: 5, barcode: "890803" },
-      { id: "o4", name: "Daily Pack", emoji: "⭐", buy: 30, sell: 45, stock: 25, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890804" }
+      { id: "o1", name: "Popular Item 1", emoji: "📦", buy: 50, sell: 75, stock: 20, unit: "Pcs", tag: "NEW", gstRate: 5, barcode: "890801", isDemo: true },
+      { id: "o2", name: "Popular Item 2", emoji: "🛍️", buy: 100, sell: 140, stock: 15, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890802", isDemo: true },
+      { id: "o3", name: "Clearance Deal", emoji: "🏷️", buy: 80, sell: 99, stock: 4, unit: "Pcs", tag: "CLEARANCE", gstRate: 5, barcode: "890803", isDemo: true },
+      { id: "o4", name: "Daily Pack", emoji: "⭐", buy: 30, sell: 45, stock: 25, unit: "Pcs", tag: "NONE", gstRate: 5, barcode: "890804", isDemo: true }
     ]
   }
 };
+
+const ALL_PRESET_DEMO_IDS = new Set(
+  Object.values(BUSINESS_CATEGORY_PRESETS).flatMap(cat => cat.items.map(it => it.id))
+);
+
+function isDemoSampleProduct(prod) {
+  if (!prod) return false;
+  return prod.isDemo === true || ALL_PRESET_DEMO_IDS.has(prod.id);
+}
 
 const DEFAULT_SINGLE_STATE = {
   hideProfit: false,
@@ -440,6 +491,7 @@ const DEFAULT_SINGLE_STATE = {
     planTier: "TRIAL",
     planName: "Free trial active",
     daysLeft: 14,
+    demoCleared: false,
     billSerial: 2,
     gstSerial: 1,
     billingTypeMode: "KACHCHA",
@@ -473,7 +525,7 @@ const DEFAULT_SINGLE_STATE = {
     heldBills: [],
     products: JSON.parse(JSON.stringify(BUSINESS_CATEGORY_PRESETS.KIRANA.items)),
     customers: [
-      { id: "c1", name: "Ramesh Kumar", phone: "9876543210", address: "MG Road Gali 2", emoji: "👨", photo: "", balance: 650, vaadaDate: new Date().toISOString().slice(0, 10), points: 24, totalSpend: 1450, visits: 4, pastItems: ["Chini (1 Kg)", "Tel (1 Ltr)"] },
+      { id: "c1", name: "Ramesh Kumar", phone: "9876543210", address: "MG Road Gali 2", emoji: "👨", photo: "", balance: 650, vaadaDate: getTodayKey(), points: 24, totalSpend: 1450, visits: 4, pastItems: ["Chini (1 Kg)", "Tel (1 Ltr)"] },
       { id: "c2", name: "Sunita Devi", phone: "9876543211", address: "Shanti Nagar", emoji: "👩", photo: "", balance: 320, vaadaDate: "", points: 12, totalSpend: 820, visits: 2, pastItems: ["Aata (5 Kg)", "Doodh"] }
     ],
     suppliers: [
@@ -508,6 +560,15 @@ function loadAndMigrateState() {
   if (merged.staffCodeDate && merged.staffCodeDate !== today) {
     merged.staffCode = "";
     merged.activeStaffDevices = [];
+  }
+
+  // Mark legacy preset demo items cleanly & honor demoCleared flag
+  if (merged.demoCleared) {
+    merged.products = (merged.products || []).filter(p => !isDemoSampleProduct(p));
+  } else {
+    (merged.products || []).forEach(p => {
+      if (ALL_PRESET_DEMO_IDS.has(p.id) && p.isDemo === undefined) p.isDemo = true;
+    });
   }
 
   merged.customers.forEach(c => {
@@ -552,7 +613,15 @@ function applyCategoryThemeAttribute() {
 
 function saveState() {
   applyCategoryThemeAttribute();
-  localStorage.setItem("dukaanSathiState", JSON.stringify(appState));
+  try {
+    localStorage.setItem("dukaanSathiState", JSON.stringify(appState));
+  } catch (e) {
+    // If localStorage quota tight, trim oldest non-essential fields and retry
+    try {
+      getShop().products.forEach(p => { if (p.aiEmb && p.aiEmb.length > 160) p.aiEmb = p.aiEmb.slice(0, 160); });
+      localStorage.setItem("dukaanSathiState", JSON.stringify(appState));
+    } catch (e2) {}
+  }
   if (!db) { setSyncDot(""); return; }
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => { syncToCloud(); }, 1000);
@@ -619,28 +688,61 @@ async function linkAndRestorePhone() {
   } catch (e) { setSyncDot("off"); }
 }
 
-/* ==================== 4. 4-DIGIT PIN LOCK & ONBOARDING + 8 CATEGORIES ==================== */
+/* ==================== 4. UNIFIED MALIK (4-PIN) & STAFF (6-CODE) LOCK SCREEN ==================== */
 function checkPinLockOnBoot() {
   const shop = getShop();
-  if (shop.appPin && shop.appPin.length === 4) {
-    showPinOverlay("4-Digit PIN daal kar dukaan kholein");
+  const today = getTodayKey();
+  const staffSessionDate = localStorage.getItem("dukaanStaffSessionDate") || "";
+
+  if (isStaffMode && staffSessionDate !== today) {
+    isStaffMode = false;
+    localStorage.setItem("dukaanIsStaffMode", "false");
+    showPinOverlay("Kal ka staff session khatam — Aaj ka 6-digit code daalein", "STAFF");
+    return;
+  }
+
+  if (!isStaffMode && shop.appPin && shop.appPin.length === 4) {
+    showPinOverlay("4-Digit PIN daal kar dukaan kholein", "OWNER");
   }
 }
 
-function showPinOverlay(subtitle = "4-Digit PIN daal kar dukaan kholein") {
-  const shop = getShop();
+function setPinLockMode(mode) {
+  playUiTick();
+  pinLockMode = mode === "STAFF" ? "STAFF" : "OWNER";
   pinBuffer = "";
-  updatePinDots();
+  const ownerBtn = document.getElementById("lockModeOwnerBtn");
+  const staffBtn = document.getElementById("lockModeStaffBtn");
+  if (ownerBtn) ownerBtn.classList.toggle("active", pinLockMode === "OWNER");
+  if (staffBtn) staffBtn.classList.toggle("active", pinLockMode === "STAFF");
+
+  const dotsWrap = document.getElementById("pinDotsDisplay");
+  if (dotsWrap) {
+    const count = pinLockMode === "STAFF" ? 6 : 4;
+    dotsWrap.className = "pin-dots-row" + (count === 6 ? " six-dots" : "");
+    dotsWrap.innerHTML = "<span></span>".repeat(count);
+  }
+
+  const sub = document.getElementById("pinLockSubtitle");
+  if (sub) {
+    sub.innerText = pinLockMode === "STAFF"
+      ? `Aaj (${formatDateDDMMYYYY(getTodayKey())}) ka 6-digit staff code daalein`
+      : "Malik ka 4-Digit PIN daalein";
+  }
+}
+
+function showPinOverlay(subtitle = "4-Digit PIN daal kar dukaan kholein", mode = "OWNER") {
+  const shop = getShop();
   document.getElementById("pinLockLogo").innerHTML = renderStoreLogoHtml(shop);
   document.getElementById("pinLockShopName").innerText = shop.name;
-  document.getElementById("pinLockSubtitle").innerText = subtitle;
+  setPinLockMode(mode);
+  if (subtitle) document.getElementById("pinLockSubtitle").innerText = subtitle;
   document.getElementById("pinLockOverlay").style.display = "flex";
 }
 
 function lockAppPinNow() {
   const shop = getShop();
   if (!shop.appPin || shop.appPin.length !== 4) {
-    const setPin = prompt("Pehle 4-digit PIN banayein (e.g. 1234):");
+    const setPin = prompt("Pehle Malik ka 4-digit PIN banayein (e.g. 1234):");
     if (setPin && /^\d{4}$/.test(setPin)) {
       shop.appPin = setPin;
       saveState();
@@ -648,26 +750,123 @@ function lockAppPinNow() {
   }
   parentModalStack = [];
   closeModal("profileModal");
-  showPinOverlay("PIN Locked • Kholein");
+  showPinOverlay("Counter Locked • Malik (4-PIN) ya Staff (6-Code)", "OWNER");
 }
 
 function pressPinKey(d) {
   playUiTick();
-  if (pinBuffer.length >= 4) return;
+  const maxLen = pinLockMode === "STAFF" ? 6 : 4;
+  if (pinBuffer.length >= maxLen) return;
   pinBuffer += d;
   updatePinDots();
-  if (pinBuffer.length === 4) {
-    const expected = getShop().appPin;
-    if (pinBuffer === expected) {
-      document.getElementById("pinLockOverlay").style.display = "none";
-      pinBuffer = "";
-      playAddChime();
+
+  if (pinBuffer.length === maxLen) {
+    const entered = pinBuffer;
+    if (pinLockMode === "OWNER") {
+      const expected = getShop().appPin;
+      if (!expected || entered === expected) {
+        isStaffMode = false;
+        localStorage.setItem("dukaanIsStaffMode", "false");
+        document.getElementById("pinLockOverlay").style.display = "none";
+        pinBuffer = "";
+        renderAll();
+        playAddChime();
+      } else {
+        playUndoTone();
+        pinBuffer = "";
+        updatePinDots();
+        document.getElementById("pinLockSubtitle").innerText = "❌ Galat Malik PIN! Dobara try karein";
+      }
     } else {
+      verifyAndLoginStaffCode(entered);
+    }
+  }
+}
+
+async function verifyAndLoginStaffCode(code, fromDirectLink = false) {
+  const cleanCode = String(code || "").replace(/\D/g, "");
+  if (cleanCode.length !== 6) return;
+  const today = getTodayKey();
+  const shop = getShop();
+  const subEl = document.getElementById("pinLockSubtitle");
+
+  // 1. Check same-device / local store code for today
+  if (shop.staffCode === cleanCode && shop.staffCodeDate === today) {
+    const maxS = shop.maxStaffAllowed || 1;
+    if (!shop.activeStaffDevices) shop.activeStaffDevices = [];
+    shop.activeStaffDevices = shop.activeStaffDevices.filter(d => d.date === today);
+    const exists = shop.activeStaffDevices.some(d => d.deviceId === DEVICE_ID);
+    if (!exists && shop.activeStaffDevices.length >= maxS) {
       playUndoTone();
       pinBuffer = "";
       updatePinDots();
-      document.getElementById("pinLockSubtitle").innerText = "❌ Galat PIN! Dobara try karein";
+      const msg = `⚠️ Is plan mein ${maxS} active staff limit poori ho gayi hai.`;
+      if (subEl) subEl.innerText = msg;
+      speak(msg);
+      return;
     }
+    if (!exists) shop.activeStaffDevices.push({ deviceId: DEVICE_ID, date: today });
+    isStaffMode = true;
+    localStorage.setItem("dukaanIsStaffMode", "true");
+    localStorage.setItem("dukaanStaffSessionDate", today);
+    saveState();
+    document.getElementById("pinLockOverlay").style.display = "none";
+    pinBuffer = "";
+    renderAll();
+    playSuccessChord();
+    speak(`${shop.name} Staff Mode mein khul gaya.`);
+    return;
+  }
+
+  // 2. Check cloud Firestore staff_codes/{code} (for separate staff mobile device)
+  if (db) {
+    if (subEl) subEl.innerText = "🔍 Staff code verify ho raha hai...";
+    try {
+      const s = await db.collection("staff_codes").doc(cleanCode).get();
+      if (s.exists && s.data().date === today) {
+        const o = await db.collection("dukaan_backups").doc(s.data().ownerPhone).get();
+        if (o.exists && o.data().state) {
+          OWNER_PHONE = s.data().ownerPhone;
+          localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
+          localStorage.setItem("dukaanSathiState", JSON.stringify(o.data().state));
+          appState = loadAndMigrateState();
+          const loadedShop = getShop();
+          const maxS = loadedShop.maxStaffAllowed || 1;
+          loadedShop.activeStaffDevices = (loadedShop.activeStaffDevices || []).filter(d => d.date === today);
+          const exists = loadedShop.activeStaffDevices.some(d => d.deviceId === DEVICE_ID);
+          if (!exists && loadedShop.activeStaffDevices.length >= maxS) {
+            playUndoTone();
+            pinBuffer = "";
+            updatePinDots();
+            const msg = `⚠️ Is plan mein ${maxS} active staff limit poori ho gayi hai.`;
+            if (subEl) subEl.innerText = msg;
+            speak(msg);
+            return;
+          }
+          if (!exists) loadedShop.activeStaffDevices.push({ deviceId: DEVICE_ID, date: today });
+          isStaffMode = true;
+          localStorage.setItem("dukaanIsStaffMode", "true");
+          localStorage.setItem("dukaanStaffSessionDate", today);
+          saveState();
+          document.getElementById("pinLockOverlay").style.display = "none";
+          pinBuffer = "";
+          renderAll();
+          playSuccessChord();
+          speak(`${loadedShop.name} Staff Mode mein khul gaya.`);
+          return;
+        }
+      }
+    } catch (e) {}
+  }
+
+  playUndoTone();
+  pinBuffer = "";
+  updatePinDots();
+  const failMsg = "❌ Galat ya expired Staff Code! Malik se aaj ka code lein";
+  if (fromDirectLink) {
+    showPinOverlay(failMsg, "STAFF");
+  } else if (subEl) {
+    subEl.innerText = failMsg;
   }
 }
 
@@ -704,7 +903,7 @@ function closeOnboardingWizard() {
   }
   const shop = getShop();
   if (shop.appPin && shop.appPin.length === 4) {
-    showPinOverlay("4-Digit PIN daal kar dukaan kholein");
+    showPinOverlay("4-Digit PIN daal kar dukaan kholein", "OWNER");
   }
 }
 
@@ -753,6 +952,7 @@ function completeStoreOnboarding() {
   fresh.shop.planTier = "TRIAL";
   fresh.shop.planName = "Free trial active";
   fresh.shop.daysLeft = 14;
+  fresh.shop.demoCleared = false;
   fresh.shop.maxStaffAllowed = 1;
   fresh.shop.activeStaffDevices = [];
   fresh.shop.products = JSON.parse(JSON.stringify(preset.items));
@@ -867,7 +1067,7 @@ function renderTopHeader() {
   const subStatus = document.getElementById("topSubStatus");
 
   if (activeViewName === "billing") {
-    subStatus.innerText = "Make Bill";
+    subStatus.innerText = isStaffMode ? "Staff • Make Bill" : "Make Bill";
     rightPills.style.display = "none";
     holdPills.style.display = "flex";
     const heldCount = (shop.heldBills || []).length;
@@ -875,7 +1075,7 @@ function renderTopHeader() {
     document.getElementById("heldBillsBadgeBtn").style.display = heldCount > 0 ? "flex" : "none";
     document.getElementById("heldBillsCount").innerText = heldCount;
   } else {
-    subStatus.innerText = isStaffMode ? "Staff Mode" : "My Profile";
+    subStatus.innerText = isStaffMode ? "Staff Mode (Owner PIN)" : "My Profile";
     rightPills.style.display = "flex";
     holdPills.style.display = "none";
   }
@@ -940,7 +1140,7 @@ function switchBottomTab(tabName) {
   tapHaptic();
   playUiTick();
   stopActiveVoiceSearch();
-  closeShopQrScanner();
+  closeHybridScanner();
   if (tabName !== "billing") {
     stopDirectVoiceBilling();
     closeTopSplitScanner();
@@ -958,7 +1158,7 @@ function switchBottomTab(tabName) {
   renderAll();
 }
 
-/* ==================== 7. MY SHOP CATALOG, FUZZY SEARCH, CLEAR X & LIVE QR CAMERA SCANNER ==================== */
+/* ==================== 7. HYBRID TOP SCANNER (BARCODE + LIVE AI VISUAL PRODUCT SCAN) ==================== */
 function openShopSmartAddMenu() {
   openModal("shopSmartAddModal");
 }
@@ -1008,7 +1208,6 @@ function isValidGtinChecksum(digitsStr) {
 function isReliableScannedCode(raw) {
   const c = normalizeBarcodeStr(raw);
   if (!c || c.length < 4) return false;
-  // Validate standard retail GTIN checksums (EAN-8, UPC-A, EAN-13, GTIN-14) to reject curved-bottle partial misreads
   if (/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(c)) {
     return isValidGtinChecksum(c);
   }
@@ -1032,7 +1231,6 @@ function findProductByBarcode(rawCode) {
   }) || null;
 }
 
-// High-Accuracy Dual 1D/2D Barcode Scanner Helpers (Removed ITF/CODE_39 to stop curved-bottle false partial reads)
 function getHighAccuracyScannerConfig() {
   const cfg = {
     verbose: false,
@@ -1064,7 +1262,7 @@ async function createAndStartBestScanner(containerId, onDecode) {
   const el = document.getElementById(containerId);
   if (el) el.innerHTML = "";
 
-  // Attempt 1: High-accuracy config + 720p HD videoConstraints (keeping cameraIdOrConfig strictly 1-key!)
+  // Attempt 1: 720p HD + continuous autofocus (strictly 1-key first arg)
   try {
     const inst = new Html5Qrcode(containerId, getHighAccuracyScannerConfig());
     await inst.start(
@@ -1091,7 +1289,7 @@ async function createAndStartBestScanner(containerId, onDecode) {
     if (/NotAllowedError|PermissionDenied/i.test(msg1)) throw err1;
   }
 
-  // Attempt 2: Standard reliable fallback (works on all Android/iOS browsers)
+  // Attempt 2: Standard fallback
   if (el) el.innerHTML = "";
   try {
     const inst = new Html5Qrcode(containerId, getHighAccuracyScannerConfig());
@@ -1107,7 +1305,7 @@ async function createAndStartBestScanner(containerId, onDecode) {
     if (/NotAllowedError|PermissionDenied/i.test(msg2)) throw err2;
   }
 
-  // Attempt 3: Explicit cameraId fallback via getCameras()
+  // Attempt 3: Explicit cameraId fallback
   if (el) el.innerHTML = "";
   const cameras = await Html5Qrcode.getCameras();
   if (!cameras || !cameras.length) throw new Error("No camera found");
@@ -1148,12 +1346,11 @@ function startNativeVideoBarcodeWatcher(containerId, onCode) {
   }, 200);
 }
 
-// Universal Product Lookup for Scanned QR / Barcode (OpenFoodFacts + OpenBeautyFacts + OpenProductsFacts)
+// Universal Product Lookup for Scanned QR / Barcode
 async function fetchUniversalBarcodeData(code) {
   const cleanCode = (code || "").trim();
   if (!cleanCode) return null;
 
-  // 1. Check if QR payload itself is JSON with product name
   if (cleanCode.startsWith("{") && cleanCode.endsWith("}")) {
     try {
       const obj = JSON.parse(cleanCode);
@@ -1193,12 +1390,11 @@ async function fetchUniversalBarcodeData(code) {
           ? (brand && !rawName.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${rawName}` : rawName)
           : "";
         if (!combined) return null;
-        const qtyStr = (p.quantity || "").toLowerCase();
         const imgUrl = p.image_front_small_url || p.image_small_url || p.image_url || "";
         return {
           name: toHinglishText(combined),
           price: 0,
-          unit: (qtyStr.includes("kg") && !qtyStr.includes("pkt")) ? "Pcs" : "Pcs",
+          unit: "Pcs",
           imageUrl: imgUrl
         };
       }
@@ -1220,68 +1416,89 @@ async function fetchUniversalBarcodeData(code) {
   return null;
 }
 
-// Top-Positioned Live Camera QR/Barcode Scanner Modal for My Shop (||||| icon & + Add -> 1. QR / Barcode Scan)
+// Hybrid Scanner State (Top Modal: Barcode Tab + Live AI Visual Scan Tab)
 let shopQrScannerInstance = null;
 let shopQrScannerRunning = false;
 let shopQrNativeWatcher = null;
 let shopQrTorchOn = false;
 let shopQrScanCooldown = 0;
 
-function ensureShopQrScannerModalExists() {
-  if (document.getElementById("shopQrScannerModal")) return;
-  const modal = document.createElement("div");
-  modal.id = "shopQrScannerModal";
-  modal.className = "modal-backdrop";
-  modal.innerHTML = `
-    <div class="modal-sheet motion-sheet">
-      <div class="modal-head">
-        <h3>📷 QR / Barcode Scan</h3>
-        <button type="button" class="close-x" onclick="closeShopQrScanner()">✕</button>
-      </div>
-      <div class="top-split-scanner" style="height:235px;">
-        <div id="shopInlineQrReader" style="width:100%; height:200px; overflow:hidden; background:#000;"></div>
-        <div class="scan-reticle-overlay">
-          <div class="scan-corner tl"></div>
-          <div class="scan-corner tr"></div>
-          <div class="scan-corner bl"></div>
-          <div class="scan-corner br"></div>
-          <div class="scan-laser"></div>
-        </div>
-        <div class="scanner-bottom-strip">
-          <span id="shopScanStatusText">⏳ Camera chalu ho raha hai...</span>
-          <div style="display:flex; gap:5px; align-items:center;">
-            <button type="button" id="shopTorchBtn" class="torch-btn" onclick="toggleShopScannerTorch()">🔦</button>
-          </div>
-        </div>
-      </div>
-      <button type="button" class="full-btn" style="background:var(--surface-soft); color:var(--ink); padding:10px; font-size:13px;" onclick="manualShopBarcodeFallback()">⌨️ Barcode Number Haath Se Likhein</button>
-      <div class="drawer-handle" style="margin:2px auto 0 auto;"></div>
-    </div>
-  `;
-  document.body.appendChild(modal);
-}
+let liveVisualStream = null;
+let liveVisualLoopTimer = null;
+let liveVisualTorchOn = false;
+let liveVisualBusy = false;
+let lastVisualBestId = null;
 
-async function scanShopBarcodeLookup() {
+function openHybridScanner(mode = "BARCODE", ctx = "SHOP") {
   tapHaptic();
   playUiTick();
-  stopShopQrScannerEngineOnly();
   closeTopSplitScanner();
-  ensureShopQrScannerModalExists();
+  hybridScannerContext = ctx === "BILL" ? "BILL" : "SHOP";
+  hybridScannerMode = mode === "VISUAL" ? "VISUAL" : "BARCODE";
+  openModal("shopQrScannerModal");
+  switchHybridScannerMode(hybridScannerMode);
+}
+
+// Backwards-compatible alias
+function scanShopBarcodeLookup() {
+  openHybridScanner("BARCODE", "SHOP");
+}
+
+async function switchHybridScannerMode(mode) {
+  playUiTick();
+  hybridScannerMode = mode === "VISUAL" ? "VISUAL" : "BARCODE";
+
+  const tabBar = document.getElementById("scannerTabBarcode");
+  const tabVis = document.getElementById("scannerTabVisual");
+  const paneBar = document.getElementById("scannerPaneBarcode");
+  const paneVis = document.getElementById("scannerPaneVisual");
+
+  if (tabBar) tabBar.className = "hybrid-mode-opt" + (hybridScannerMode === "BARCODE" ? " active" : "");
+  if (tabVis) tabVis.className = "hybrid-mode-opt" + (hybridScannerMode === "VISUAL" ? " active" : "");
+  if (paneBar) paneBar.style.display = hybridScannerMode === "BARCODE" ? "flex" : "none";
+  if (paneVis) paneVis.style.display = hybridScannerMode === "VISUAL" ? "flex" : "none";
+
+  // Release opposite camera stream cleanly before starting the selected one
+  if (hybridScannerMode === "BARCODE") {
+    stopLiveVisualScannerEngineOnly();
+    await new Promise(r => setTimeout(r, 120));
+    startHybridBarcodeEngine();
+  } else {
+    stopShopQrScannerEngineOnly();
+    await new Promise(r => setTimeout(r, 120));
+    startLiveVisualScannerEngine();
+  }
+}
+
+function stopHybridScannerEnginesOnly() {
+  stopShopQrScannerEngineOnly();
+  stopLiveVisualScannerEngineOnly();
+}
+
+function closeHybridScanner() {
+  stopHybridScannerEnginesOnly();
+  closeModal("shopQrScannerModal");
+}
+
+function closeShopQrScanner() {
+  closeHybridScanner();
+}
+
+async function startHybridBarcodeEngine() {
+  stopShopQrScannerEngineOnly();
   const statusEl = document.getElementById("shopScanStatusText");
   if (statusEl) statusEl.innerText = "⏳ Camera chalu ho raha hai...";
-  openModal("shopQrScannerModal");
   shopQrScannerRunning = true;
 
   const ok = await ensureQrScannerLoaded();
-  if (!shopQrScannerRunning) return;
+  if (!shopQrScannerRunning || hybridScannerMode !== "BARCODE") return;
   if (!ok || typeof Html5Qrcode === "undefined") {
     if (statusEl) statusEl.innerText = "⚠️ Scanner load nahi hua — Manual Code use karein";
     return;
   }
 
-  // Wait briefly for top-sheet layout to measure cleanly
   await new Promise(r => setTimeout(r, 140));
-  if (!shopQrScannerRunning) return;
+  if (!shopQrScannerRunning || hybridScannerMode !== "BARCODE") return;
 
   const onDecoded = (decodedText) => {
     const now = Date.now();
@@ -1293,7 +1510,7 @@ async function scanShopBarcodeLookup() {
 
   try {
     shopQrScannerInstance = await createAndStartBestScanner("shopInlineQrReader", onDecoded);
-    if (!shopQrScannerRunning) {
+    if (!shopQrScannerRunning || hybridScannerMode !== "BARCODE") {
       stopShopQrScannerEngineOnly();
       return;
     }
@@ -1327,11 +1544,6 @@ function stopShopQrScannerEngineOnly() {
   }
 }
 
-function closeShopQrScanner() {
-  stopShopQrScannerEngineOnly();
-  closeModal("shopQrScannerModal");
-}
-
 async function toggleShopScannerTorch() {
   if (!shopQrScannerInstance) return;
   try {
@@ -1343,7 +1555,7 @@ async function toggleShopScannerTorch() {
 }
 
 function manualShopBarcodeFallback() {
-  closeShopQrScanner();
+  closeHybridScanner();
   const manualCode = prompt("Barcode / QR number daalein (ya khali chhod kar manual item add karein):");
   if (manualCode === null) return;
   const code = manualCode.trim();
@@ -1357,25 +1569,29 @@ function manualShopBarcodeFallback() {
 async function handleShopBarcodeDetected(rawCode) {
   const code = normalizeBarcodeStr(rawCode);
   if (!code) return;
-  closeShopQrScanner();
+  const ctx = hybridScannerContext;
+  closeHybridScanner();
 
-  // 1. Check if item already exists in local store database (exact or normalized match)
   const found = findProductByBarcode(code);
   if (found) {
     playMarimbaScanMatch();
-    speak(`${found.name} mila, rate ${found.sell} rupaye.`);
-    openShopItemQuickModal(found.id);
+    if (ctx === "BILL") {
+      if (activeViewName !== "billing") switchBottomTab("billing");
+      addProductToCart(found.id, 1);
+      speak(`${found.name} bill mein jud gaya.`);
+    } else {
+      speak(`${found.name} mila, rate ${found.sell} rupaye.`);
+      openShopItemQuickModal(found.id);
+    }
     return;
   }
 
-  // 2. New barcode: show brief lookup toast and fetch universal product data
   playAttentionBell();
   speak(`Barcode ${code} check ho raha hai...`);
 
   const universalInfo = await fetchUniversalBarcodeData(code);
 
   if (universalInfo && universalInfo.name) {
-    // Universal data found -> Open standard + Add Product form with Name & Barcode auto-filled
     playAddChime();
     openProductModal(null, code, {
       scannedCode: code,
@@ -1383,10 +1599,10 @@ async function handleShopBarcodeDetected(rawCode) {
       autoSell: universalInfo.price || "",
       autoUnit: universalInfo.unit || "Pcs",
       autoImageUrl: universalInfo.imageUrl || "",
-      dataFound: true
+      dataFound: true,
+      origin: "BARCODE"
     });
   } else {
-    // No universal data found -> Open standard + Add Product form with Barcode auto-filled & auto-open camera for photo
     openProductModal(null, code, {
       scannedCode: code,
       autoName: "",
@@ -1394,11 +1610,242 @@ async function handleShopBarcodeDetected(rawCode) {
       autoUnit: "Pcs",
       autoImageUrl: "",
       dataFound: false,
-      autoTriggerCamera: true
+      autoTriggerCamera: true,
+      origin: "BARCODE"
     });
   }
 }
 
+/* ==================== LIVE AI VISUAL PRODUCT RECOGNITION ENGINE ==================== */
+async function startLiveVisualScannerEngine() {
+  stopLiveVisualScannerEngineOnly();
+  const statusEl = document.getElementById("visualScanStatusText");
+  const matchesBox = document.getElementById("liveVisualMatchesBox");
+  const videoEl = document.getElementById("liveVisualVideo");
+  lastVisualBestId = null;
+
+  if (statusEl) statusEl.innerText = "⏳ Camera aur AI Vision chalu ho raha hai...";
+  if (matchesBox) {
+    const photoCount = getShop().products.filter(p => !!p.photo).length;
+    matchesBox.innerHTML = photoCount === 0
+      ? `<div class="visual-empty-hint">Abhi kisi item mein photo save nahi hai. Neeche <b>Is Photo Se Naya Product Banayein</b> dabayein.</div>`
+      : `<div class="visual-empty-hint">📦 Product ko upar blue box mein rakhein — AI apne aap pehchaanega...</div>`;
+  }
+
+  // Start rear camera stream
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (statusEl) statusEl.innerText = "⚠️ Camera support nahi mila";
+      return;
+    }
+    try {
+      liveVisualStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+    } catch (e1) {
+      liveVisualStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    if (hybridScannerMode !== "VISUAL") {
+      stopLiveVisualScannerEngineOnly();
+      return;
+    }
+    if (videoEl) {
+      videoEl.srcObject = liveVisualStream;
+      await videoEl.play().catch(() => {});
+    }
+  } catch (e) {
+    const errText = String(e && (e.name || e.message || e) || "");
+    if (statusEl) {
+      statusEl.innerText = /NotAllowedError|PermissionDenied/i.test(errText)
+        ? "⚠️ Browser address bar se Camera Allow karein"
+        : "⚠️ Camera start nahi hua";
+    }
+    return;
+  }
+
+  // Load on-device MobileNet AI in background (offline color/spatial scan already starts immediately)
+  if (statusEl) {
+    statusEl.innerText = aiVisionModel
+      ? "👁️ AI Vision Ready • Product camera ke saamne rakhein"
+      : "⚡ Live Scan chalu • AI model load ho raha hai...";
+  }
+
+  ensureAiVisionModelLoaded().then(async (model) => {
+    if (model) {
+      await backfillProductVisualEmbeddings();
+      if (liveVisualStream && hybridScannerMode === "VISUAL") {
+        const st = document.getElementById("visualScanStatusText");
+        if (st) st.innerText = "👁️ AI Vision Active • Product camera ke saamne rakhein";
+      }
+    }
+  });
+
+  // Auto-backfill fast offline visual signatures right away
+  backfillProductVisualEmbeddings();
+
+  // Start continuous live recognition loop (every 900ms)
+  clearInterval(liveVisualLoopTimer);
+  liveVisualLoopTimer = setInterval(() => {
+    scanLiveVisualFrameNow(true);
+  }, 900);
+}
+
+function stopLiveVisualScannerEngineOnly() {
+  liveVisualTorchOn = false;
+  liveVisualBusy = false;
+  if (liveVisualLoopTimer) {
+    clearInterval(liveVisualLoopTimer);
+    liveVisualLoopTimer = null;
+  }
+  const tBtn = document.getElementById("visualTorchBtn");
+  if (tBtn) tBtn.classList.remove("active");
+  const videoEl = document.getElementById("liveVisualVideo");
+  if (videoEl) {
+    try { videoEl.pause(); } catch (e) {}
+    videoEl.srcObject = null;
+  }
+  if (liveVisualStream) {
+    liveVisualStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+    liveVisualStream = null;
+  }
+}
+
+async function toggleVisualScannerTorch() {
+  if (!liveVisualStream) return;
+  const track = liveVisualStream.getVideoTracks()[0];
+  if (!track || !track.applyConstraints) return;
+  try {
+    liveVisualTorchOn = !liveVisualTorchOn;
+    await track.applyConstraints({ advanced: [{ torch: liveVisualTorchOn }] });
+    const tBtn = document.getElementById("visualTorchBtn");
+    if (tBtn) tBtn.className = "torch-btn" + (liveVisualTorchOn ? " active" : "");
+  } catch (e) {}
+}
+
+function captureCenterCropFromLiveVideo(outSize = 224) {
+  const videoEl = document.getElementById("liveVisualVideo");
+  const canvas = document.getElementById("liveVisualCanvas");
+  if (!videoEl || !canvas || videoEl.readyState < 2 || !videoEl.videoWidth) return null;
+
+  const vw = videoEl.videoWidth;
+  const vh = videoEl.videoHeight;
+  const cropSide = Math.min(vw, vh) * 0.72;
+  const sx = (vw - cropSide) / 2;
+  const sy = (vh - cropSide) / 2;
+
+  canvas.width = outSize;
+  canvas.height = outSize;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(videoEl, sx, sy, cropSide, cropSide, 0, 0, outSize, outSize);
+  return canvas;
+}
+
+async function scanLiveVisualFrameNow(isAutoLoop = false) {
+  if (liveVisualBusy || !liveVisualStream || hybridScannerMode !== "VISUAL") return;
+  const photoProducts = getShop().products.filter(p => !!p.photo);
+  const matchesBox = document.getElementById("liveVisualMatchesBox");
+  const statusEl = document.getElementById("visualScanStatusText");
+  if (!photoProducts.length) return;
+
+  const canvas = captureCenterCropFromLiveVideo(224);
+  if (!canvas) return;
+
+  liveVisualBusy = true;
+  try {
+    const frameVisSig = computeVisualSignatureFromSource(canvas);
+    const frameAiEmb = aiVisionModel ? extractAiEmbeddingFromElement(canvas) : null;
+
+    const scored = [];
+    for (const p of photoProducts) {
+      let score = 0;
+      const colorScore = (p.visSig && p.visSig.length === frameVisSig.length)
+        ? compareVisualSignatures(p.visSig, frameVisSig)
+        : 0;
+      if (frameAiEmb && p.aiEmb && p.aiEmb.length === frameAiEmb.length) {
+        const aiScore = cosineSimilarityIntVec(p.aiEmb, frameAiEmb);
+        score = Math.round(aiScore * 0.78 + colorScore * 0.22);
+      } else {
+        score = colorScore;
+      }
+      if (score >= 58) scored.push({ p, score: Math.min(99, score) });
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    const topMatches = scored.slice(0, 3);
+
+    if (!matchesBox) return;
+    if (!topMatches.length) {
+      lastVisualBestId = null;
+      matchesBox.innerHTML = `<div class="visual-empty-hint">🔍 Koi match nahi mila — Product ko paas/roshni mein rakhein ya naya banayein</div>`;
+      return;
+    }
+
+    const best = topMatches[0];
+    if (best.score >= 80 && best.p.id !== lastVisualBestId) {
+      lastVisualBestId = best.p.id;
+      playMarimbaScanMatch();
+      if (statusEl) statusEl.innerText = `✅ Pehchaan liya: ${best.p.name} (₹${best.p.sell})`;
+    }
+
+    const actionText = hybridScannerContext === "BILL" ? "+ Bill" : "Dekhein →";
+    matchesBox.innerHTML = topMatches.map((m, idx) => {
+      const isStrong = idx === 0 && m.score >= 78;
+      return `
+        <div class="visual-match-card ${isStrong ? 'best-match' : ''}" onclick="onLiveVisualMatchSelected('${m.p.id}')">
+          <div class="avatar-circle" style="border-radius:10px; width:40px; height:40px;">${renderProductVisual(m.p, false)}</div>
+          <div class="card-info">
+            <h4>${m.p.name}</h4>
+            <p style="color:var(--emerald-deep);">₹${m.p.sell} / ${m.p.unit} • Stock: ${m.p.stock}</p>
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">
+            <span class="visual-match-score ${isStrong ? 'high' : ''}">${m.score}%</span>
+            <span style="font-size:11px; font-weight:800; color:var(--royal-deep);">${actionText}</span>
+          </div>
+        </div>
+      `;
+    }).join("");
+  } finally {
+    liveVisualBusy = false;
+  }
+}
+
+function onLiveVisualMatchSelected(prodId) {
+  const ctx = hybridScannerContext;
+  const prod = getShop().products.find(p => p.id === prodId);
+  if (!prod) return;
+  closeHybridScanner();
+  if (ctx === "BILL") {
+    if (activeViewName !== "billing") switchBottomTab("billing");
+    addProductToCart(prod.id, 1);
+    speak(`${prod.name} bill mein jud gaya.`);
+  } else {
+    speak(`${prod.name} ka rate ${prod.sell} rupaye hai.`);
+    openShopItemQuickModal(prod.id);
+  }
+}
+
+function addNewProductFromLiveVisualFrame() {
+  const canvas = captureCenterCropFromLiveVideo(160);
+  let capturedUrl = "";
+  let capturedVis = null;
+  let capturedEmb = null;
+  if (canvas) {
+    capturedUrl = canvas.toDataURL("image/jpeg", 0.65);
+    capturedVis = computeVisualSignatureFromSource(canvas);
+    capturedEmb = aiVisionModel ? extractAiEmbeddingFromElement(canvas) : null;
+  }
+  closeHybridScanner();
+  openProductModal(null, "", {
+    scannedCode: "",
+    autoImageUrl: capturedUrl,
+    autoVisSig: capturedVis,
+    autoAiEmb: capturedEmb,
+    origin: "VISUAL"
+  });
+}
+
+/* ==================== 7B. MY SHOP CATALOG, SAFE DEMO CLEAR & PRO PRODUCT DETAIL CARD ==================== */
 function setShopTagFilter(tag) {
   playUiTick();
   shopTagFilter = tag;
@@ -1415,12 +1862,23 @@ function toggleLowStockFilter() {
   renderMyShopCatalog();
 }
 
+// SAFE Saaf Demo: removes ONLY pre-seeded demo items, preserves all user-added real products, hides button permanently
 function clearSampleDemoItems() {
-  if (!confirm("Saare demo sample items hata kar khali catalog shuru karein?")) return;
-  getShop().products = [];
+  const shop = getShop();
+  const demoCount = (shop.products || []).filter(isDemoSampleProduct).length;
+  if (demoCount === 0) {
+    shop.demoCleared = true;
+    saveState();
+    renderMyShopCatalog();
+    return;
+  }
+  if (!confirm(`Sirf ${demoCount} demo sample items hatayein? Aapke khud ke add kiye hue items bilkul safe rahenge.`)) return;
+  shop.products = (shop.products || []).filter(p => !isDemoSampleProduct(p));
+  shop.demoCleared = true;
   saveState();
   renderAll();
   playUndoTone();
+  speak("Demo items saaf ho gaye. Aapke apne items safe hain.");
 }
 
 function renderMyShopCatalog() {
@@ -1428,6 +1886,13 @@ function renderMyShopCatalog() {
   const rawQuery = document.getElementById("shopSearchInput").value || "";
   const clearBtn = document.getElementById("shopSearchClearBtn");
   if (clearBtn) clearBtn.style.display = rawQuery.trim().length > 0 ? "flex" : "none";
+
+  // Show Saaf Demo button ONLY if demo items still exist and user hasn't cleared them
+  const demoBtn = document.getElementById("clearDemoItemsBtn");
+  if (demoBtn) {
+    const hasDemoItems = !shop.demoCleared && (shop.products || []).some(isDemoSampleProduct);
+    demoBtn.style.display = hasDemoItems ? "inline-flex" : "none";
+  }
 
   const lowItems = shop.products.filter(p => p.stock <= (p.alertLimit || 5));
 
@@ -1460,16 +1925,90 @@ function openShopItemQuickModal(prodId) {
   activeQuickItemId = prodId;
   const p = getShop().products.find(item => item.id === prodId);
   if (!p) return;
-  const bcLine = p.barcode ? `<small style="font-family:monospace; font-weight:700; color:var(--ink-soft);">||||| ${p.barcode}</small>` : "";
+
   document.getElementById("quickItemTitle").innerText = p.name;
+
+  const tagEl = document.getElementById("quickItemTagBadge");
+  if (tagEl) {
+    if (p.tag === "NEW") {
+      tagEl.style.display = "inline-block";
+      tagEl.className = "quick-tag-chip new";
+      tagEl.innerText = "🆕 NEW";
+    } else if (p.tag === "CLEARANCE") {
+      tagEl.style.display = "inline-block";
+      tagEl.className = "quick-tag-chip sale";
+      tagEl.innerText = "🏷️ SALE";
+    } else {
+      tagEl.style.display = "none";
+    }
+  }
+
+  const bcHtml = p.barcode
+    ? `<span class="quick-barcode-chip">||||| ${p.barcode}</span>`
+    : `<span class="quick-barcode-chip" style="color:var(--ink-muted);">No Barcode</span>`;
+  const aiChip = p.photo ? `<span style="font-size:10.5px; font-weight:800; color:var(--emerald-deep);">👁️ AI Photo Ready</span>` : "";
+
   document.getElementById("quickItemSummaryCard").innerHTML = `
-    <div class="avatar-circle" style="border-radius:12px;">${renderProductVisual(p, false)}</div>
-    <div class="card-info"><h4>Rate: ₹${p.sell} / ${p.unit}</h4><p style="color:${p.stock === 0 ? 'var(--crimson)' : 'var(--emerald-deep)'};">Stock: ${p.stock} ${p.unit}</p>${bcLine}</div>
+    <div class="quick-hero-thumb">${renderProductVisual(p, false)}</div>
+    <div class="quick-hero-meta">
+      <h4>${p.name}</h4>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        ${bcHtml}
+        ${aiChip}
+      </div>
+    </div>
   `;
+
+  const isLow = p.stock <= (p.alertLimit || 5);
+  const statsGrid = document.getElementById("quickItemStatsGrid");
+  if (statsGrid) {
+    if (isStaffMode) {
+      statsGrid.className = "quick-stats-grid two-col";
+      statsGrid.innerHTML = `
+        <div class="quick-stat-box rate-box"><small>Selling Rate</small><strong>₹${p.sell} / ${p.unit}</strong></div>
+        <div class="quick-stat-box ${isLow ? 'low-box' : ''}"><small>Stock</small><strong>${p.stock} ${p.unit}</strong></div>
+      `;
+    } else {
+      statsGrid.className = "quick-stats-grid";
+      statsGrid.innerHTML = `
+        <div class="quick-stat-box rate-box"><small>Rate</small><strong>₹${p.sell}/${p.unit}</strong></div>
+        <div class="quick-stat-box ${isLow ? 'low-box' : ''}"><small>Stock</small><strong>${p.stock} ${p.unit}</strong></div>
+        <div class="quick-stat-box"><small>Buy Price</small><strong>₹${p.buy || 0}</strong></div>
+      `;
+    }
+  }
+
+  const delBtn = document.getElementById("quickItemDeleteBtn");
+  if (delBtn) delBtn.style.display = isStaffMode ? "none" : "flex";
+
   openModal("shopItemQuickModal");
 }
-function addQuickItemToBill() { closeModal("shopItemQuickModal"); switchBottomTab("billing"); addProductToCart(activeQuickItemId, 1); }
-function editQuickItemFromShop() { closeModal("shopItemQuickModal"); openProductModal(activeQuickItemId); }
+
+function addQuickItemToBill() {
+  closeModal("shopItemQuickModal");
+  switchBottomTab("billing");
+  addProductToCart(activeQuickItemId, 1);
+}
+
+function editQuickItemFromShop() {
+  closeModal("shopItemQuickModal");
+  openProductModal(activeQuickItemId);
+}
+
+function deleteQuickItemFromShop() {
+  if (isStaffMode || !activeQuickItemId) return;
+  const shop = getShop();
+  const idx = shop.products.findIndex(p => p.id === activeQuickItemId);
+  if (idx === -1) return;
+  const item = shop.products[idx];
+  if (!confirm(`"${item.name}" ko store se hamesha ke liye delete karein?`)) return;
+  shop.products.splice(idx, 1);
+  saveState();
+  closeModal("shopItemQuickModal");
+  renderAll();
+  playUndoTone();
+  speak(`${item.name} delete ho gaya.`);
+}
 
 /* ==================== VISUAL VOICE SEARCH INDICATOR ENGINE ==================== */
 let activeVoiceSearchRec = null;
@@ -1659,7 +2198,7 @@ function toggleTopSplitScanner() {
 }
 
 async function openTopSplitScanner() {
-  closeShopQrScanner();
+  closeHybridScanner();
   const box = document.getElementById("topSplitScannerBox");
   const btn = document.getElementById("toggleTopScannerBtn");
   const statusEl = document.getElementById("topScanStatusText");
@@ -1671,7 +2210,7 @@ async function openTopSplitScanner() {
   const ok = await ensureQrScannerLoaded();
   if (!topScannerRunning) return;
   if (!ok || typeof Html5Qrcode === "undefined") {
-    if (statusEl) statusEl.innerText = "⚠️ Scanner unavailable — Photo use karein";
+    if (statusEl) statusEl.innerText = "⚠️ Scanner unavailable — AI Scan use karein";
     return;
   }
 
@@ -1774,6 +2313,7 @@ const INDIAN_BARCODE_PREFIXES = {
 let activeExpressBarcode = "";
 let expressPhotoDataUrl = "";
 let expressPhotoVisSig = null;
+let expressPhotoAiEmb = null;
 
 async function lookupBarcodeProductName(code) {
   const statusEl = document.getElementById("expressLookupStatus");
@@ -1787,28 +2327,13 @@ async function lookupBarcodeProductName(code) {
     return;
   }
 
-  if (!navigator.onLine) {
+  const info = await fetchUniversalBarcodeData(code);
+  if (info && info.name) {
+    if (!nameInput.value.trim()) nameInput.value = info.name;
     statusEl.classList.remove("shimmer-pulse");
-    statusEl.innerText = "📷 Photo khinchein ya bikri rate daalein";
+    statusEl.innerText = `✅ Auto-detected: ${info.name}`;
     return;
   }
-
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2200);
-    const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`, { signal: controller.signal });
-    clearTimeout(timer);
-    const data = await res.json();
-    if (data && data.status === 1 && data.product) {
-      const pName = (data.product.product_name || data.product.brands || "").trim();
-      if (pName) {
-        if (!nameInput.value.trim()) nameInput.value = toHinglishText(pName);
-        statusEl.classList.remove("shimmer-pulse");
-        statusEl.innerText = `✅ Auto-detected: ${pName}`;
-        return;
-      }
-    }
-  } catch (e) {}
 
   statusEl.classList.remove("shimmer-pulse");
   statusEl.innerText = "📷 Photo khinchein ya neeche Bikri Rate daalein";
@@ -1819,6 +2344,7 @@ function openExpressBarcodeModal(code, sourceCtx = "BILL") {
   activeExpressBarcode = code;
   expressPhotoDataUrl = "";
   expressPhotoVisSig = null;
+  expressPhotoAiEmb = null;
 
   document.getElementById("expressBarcodeBadge").innerText = code;
   document.getElementById("expressProdNameInput").value = "";
@@ -1844,9 +2370,10 @@ function openExpressBarcodeModal(code, sourceCtx = "BILL") {
 function handleExpressBarcodePhoto(ev) {
   const f = ev.target.files[0];
   if (!f) return;
-  compressImageFile(f, 96, (url, sig) => {
+  compressImageFile(f, 128, (url, sig, emb) => {
     expressPhotoDataUrl = url;
     expressPhotoVisSig = sig;
+    expressPhotoAiEmb = emb;
     document.getElementById("expressPhotoThumb").innerHTML = `<img src="${url}" />`;
     playAddChime();
     setTimeout(() => {
@@ -1872,6 +2399,7 @@ function confirmExpressBarcodeItem() {
     emoji: "📦",
     photo: expressPhotoDataUrl,
     visSig: expressPhotoVisSig,
+    aiEmb: expressPhotoAiEmb,
     buy: Math.round(sell * 0.85),
     sell,
     stock: 20,
@@ -1879,7 +2407,8 @@ function confirmExpressBarcodeItem() {
     tag: "NONE",
     gstRate: shop.gstEnabled ? (shop.defaultGstRate || 5) : 0,
     alertLimit: 5,
-    barcode: activeExpressBarcode
+    barcode: activeExpressBarcode,
+    isDemo: false
   };
 
   shop.products.unshift(newProd);
@@ -1898,7 +2427,7 @@ function confirmExpressBarcodeItem() {
   renderAll();
 }
 
-/* ==================== 9. DIRECT VOICE BILLING & CAMERA HUB (PHOTO BUTTON + LOOSE PHOTO PICKER) ==================== */
+/* ==================== 9. DIRECT VOICE BILLING & CAMERA HUB ==================== */
 let directVoiceRec = null, voiceKeepAliveActive = false, voiceMaxDurationTimer = null;
 function triggerDirectVoiceBilling() {
   tapHaptic();
@@ -1999,8 +2528,57 @@ function voiceFillField(id) {
   }
 }
 
-let hubContext = "BILL", lastSnappedPhotoDataUrl = "", lastSnappedVisSig = null;
-let tempLoosePhoto = "", tempLooseVisSig = null;
+// Single-Voice Product Name + Rate + Unit Parser (e.g. "Chini 45 rupaye kilo" -> Name: Chini, Rate: 45, Unit: Kg)
+function voiceFillProductNameAndRate() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  const nameInp = document.getElementById("prodNameInput");
+  const sellInp = document.getElementById("prodSellInput");
+  const origPh = nameInp ? nameInp.placeholder : "";
+  const row = nameInp ? nameInp.closest(".name-input-row") : null;
+  const micBtn = row ? row.querySelector(".inline-mic-btn") : null;
+
+  if (nameInp) nameInp.placeholder = "🎙️ Bolein: jaise 'Chini 45 rupaye'...";
+  if (micBtn) micBtn.classList.add("voice-active");
+
+  const cleanup = () => {
+    if (nameInp) nameInp.placeholder = origPh;
+    if (micBtn) micBtn.classList.remove("voice-active");
+  };
+
+  try {
+    const rec = new SR();
+    rec.lang = "hi-IN";
+    rec.onresult = (e) => {
+      const raw = (e.results[0][0].transcript || "").trim();
+      cleanup();
+      const norm = normalizeHindiVoice(raw);
+      const numMatch = norm.match(/(\d+(?:\.\d+)?)/);
+      if (numMatch && sellInp) {
+        sellInp.value = numMatch[1];
+      }
+      if (/\b(kilo|kg|kilogram)\b/i.test(norm)) {
+        setProdModalUnit("Kg");
+      }
+      const cleanedNameRaw = raw
+        .replace(/\d+(?:\.\d+)?/g, "")
+        .replace(/(रुपये|रुपए|रुपया|किलो|का|की|के|rupaye|rupees|rs|kilo|kg|ka|ki|ke)/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const finalHinglishName = toHinglishText(cleanedNameRaw || raw);
+      if (nameInp && finalHinglishName) nameInp.value = finalHinglishName;
+      playAddChime();
+    };
+    rec.onerror = cleanup;
+    rec.onend = cleanup;
+    rec.start();
+  } catch (e) {
+    cleanup();
+  }
+}
+
+let hubContext = "BILL", lastSnappedPhotoDataUrl = "", lastSnappedVisSig = null, lastSnappedAiEmb = null;
+let tempLoosePhoto = "", tempLooseVisSig = null, tempLooseAiEmb = null;
 
 function ensureLoosePhotoPickerWired() {
   const iconBox = document.getElementById("looseVisualIcon");
@@ -2020,9 +2598,10 @@ function ensureLoosePhotoPickerWired() {
     fileInp.onchange = (ev) => {
       const f = ev.target.files[0];
       if (!f) return;
-      compressImageFile(f, 96, (url, sig) => {
+      compressImageFile(f, 128, (url, sig, emb) => {
         tempLoosePhoto = url;
         tempLooseVisSig = sig;
+        tempLooseAiEmb = emb;
         iconBox.innerHTML = `<img src="${url}" />`;
         playAddChime();
       });
@@ -2033,7 +2612,6 @@ function ensureLoosePhotoPickerWired() {
 }
 
 function openSmartCameraHub(mode = "PHOTO", ctx = "BILL") {
-  // Barcode ke bagal wala 📸 button in My Shop opens clean Add Product form (Name + Optional Photo + Pcs/Kg + Rate)
   if (ctx === "SHOP" && mode === "PHOTO") {
     openProductModal(null, "");
     return;
@@ -2042,6 +2620,7 @@ function openSmartCameraHub(mode = "PHOTO", ctx = "BILL") {
   hubContext = ctx;
   tempLoosePhoto = "";
   tempLooseVisSig = null;
+  tempLooseAiEmb = null;
   ensureLoosePhotoPickerWired();
   const iconBox = document.getElementById("looseVisualIcon");
   if (iconBox) iconBox.innerHTML = "📸";
@@ -2074,9 +2653,10 @@ async function handlePhotoMatchCapture(ev) {
   if (!f) return;
   document.getElementById("photoMatchResultArea").style.display = "flex";
   document.getElementById("photoMatchStatusBadge").innerText = "🔍 Checking existing items...";
-  compressImageFile(f, 96, async (url, sig) => {
+  compressImageFile(f, 128, async (url, sig, emb) => {
     lastSnappedPhotoDataUrl = url;
     lastSnappedVisSig = sig;
+    lastSnappedAiEmb = emb;
     document.getElementById("snappedProdImg").src = url;
     let ocr = "";
     await ensureOcrLoaded();
@@ -2084,8 +2664,8 @@ async function handlePhotoMatchCapture(ev) {
       try { const r = await Tesseract.recognize(url, "eng"); ocr = (r?.data?.text || "").toLowerCase(); } catch (e) {}
     }
     const scored = getShop().products.map(p => {
-      let sc = p.visSig ? compareVisualSignatures(p.visSig, sig) : 0;
-      if (sc < 65) sc = 0;
+      let sc = (emb && p.aiEmb) ? cosineSimilarityIntVec(p.aiEmb, emb) : (p.visSig ? compareVisualSignatures(p.visSig, sig) : 0);
+      if (sc < 62) sc = 0;
       if (ocr && ocr.includes(p.name.split(" ")[0].toLowerCase())) sc += 45;
       return { p, sc: Math.min(99, sc) };
     }).filter(x => x.sc >= 45).sort((a, b) => b.sc - a.sc).slice(0, 3);
@@ -2114,10 +2694,9 @@ async function handlePhotoMatchCapture(ev) {
 }
 
 function createNewProductFromSnappedPhoto() {
-  const u = lastSnappedPhotoDataUrl, s = lastSnappedVisSig;
+  const u = lastSnappedPhotoDataUrl, s = lastSnappedVisSig, e = lastSnappedAiEmb;
   closeSmartCameraHub();
-  openProductModal(null, "");
-  if (u) { tempProdPhoto = u; tempProdVisSig = s; document.getElementById("prodPhotoPreview").innerHTML = `<img src="${u}" />`; }
+  openProductModal(null, "", { autoImageUrl: u, autoVisSig: s, autoAiEmb: e, origin: "VISUAL" });
 }
 
 let looseUnitMode = "Kg";
@@ -2141,18 +2720,52 @@ function confirmAddLooseItem() {
   if (!qty || qty <= 0 || !rate || rate <= 0) return;
   const chosenPhoto = tempLoosePhoto || "";
   const chosenSig = tempLooseVisSig || null;
+  const chosenEmb = tempLooseAiEmb || null;
+
+  // Silent catalog save for named loose items so dukandar builds catalog automatically during billing
+  const shop = getShop();
+  let linkedProd = shop.products.find(p => p.name.toLowerCase() === name.toLowerCase() && p.unit === looseUnitMode);
+  if (!linkedProd && name !== "Khula Samaan") {
+    linkedProd = {
+      id: "prod_" + Date.now(),
+      name,
+      emoji: looseUnitMode === "Kg" ? "🌾" : "🛍️",
+      photo: chosenPhoto,
+      visSig: chosenSig,
+      aiEmb: chosenEmb,
+      buy: Math.round(rate * 0.85),
+      sell: rate,
+      stock: Math.max(10, qty),
+      unit: looseUnitMode,
+      tag: "NONE",
+      gstRate: shop.gstEnabled ? (shop.defaultGstRate || 5) : 0,
+      alertLimit: 2,
+      barcode: "",
+      isDemo: false
+    };
+    shop.products.unshift(linkedProd);
+    saveState();
+  }
 
   if (hubContext === "SHOP") {
-    const newLoose = { id: "prod_" + Date.now(), name, emoji: "🌾", photo: chosenPhoto, visSig: chosenSig, buy: Math.round(rate * 0.85), sell: rate, stock: qty, unit: looseUnitMode, tag: "NONE", gstRate: getShop().gstEnabled ? (getShop().defaultGstRate || 5) : 0, alertLimit: 2, barcode: "" };
-    getShop().products.unshift(newLoose);
-    saveState();
     closeSmartCameraHub();
     renderAll();
     playAddChime();
     return;
   }
   if (activeViewName !== "billing") switchBottomTab("billing");
-  insertItemAtTopOfCart({ uid: "u_" + Date.now(), id: "loose_" + Date.now(), name, emoji: looseUnitMode === "Kg" ? "🌾" : "🛍️", photo: chosenPhoto, unit: looseUnitMode, buy: Math.round(rate * 0.85), sell: rate, qty, gstRate: getShop().defaultGstRate || 5 });
+  insertItemAtTopOfCart({
+    uid: "u_" + Date.now(),
+    id: linkedProd ? linkedProd.id : ("loose_" + Date.now()),
+    name,
+    emoji: looseUnitMode === "Kg" ? "🌾" : "🛍️",
+    photo: chosenPhoto || (linkedProd ? linkedProd.photo : ""),
+    unit: looseUnitMode,
+    buy: Math.round(rate * 0.85),
+    sell: rate,
+    qty,
+    gstRate: shop.defaultGstRate || 5
+  });
   closeSmartCameraHub();
 }
 
@@ -2508,41 +3121,33 @@ function confirmBargainTotal() {
   renderBilling();
 }
 
-/* ==================== 12. PRODUCT SAVE (EXTRA BUTTON HIDES WHEN EXPANDED; GST HIDES IN KACHCHA MODE) ==================== */
-let editingProdId = null, tempProdPhoto = "", tempProdVisSig = null, tempProdBarcode = "", prodModalUnit = "Pcs";
+/* ==================== 12. PRODUCT SAVE (AUTO-EXPAND ON EDIT + SAVE & NEXT + AI EMBEDDING) ==================== */
+let editingProdId = null, tempProdPhoto = "", tempProdVisSig = null, tempProdAiEmb = null, tempProdBarcode = "", prodModalUnit = "Pcs";
+
 function setProdModalUnit(u) {
   prodModalUnit = u;
   document.getElementById("prodUnitPieceBtn").className = "v-unit-btn" + (u === "Pcs" ? " active" : "");
   document.getElementById("prodUnitKiloBtn").className = "v-unit-btn" + (u === "Kg" ? " active" : "");
 }
 
-function expandProdExtraDetails() {
-  playUiTick();
+function expandProdExtraDetails(silent = false) {
+  if (!silent) playUiTick();
   const shop = getShop();
-  document.getElementById("prodExtraToggleBtn").style.display = "none";
-  document.getElementById("prodExtraDetailsDrawer").style.display = "flex";
+  const toggleBtn = document.getElementById("prodExtraToggleBtn");
+  const drawer = document.getElementById("prodExtraDetailsDrawer");
+  if (toggleBtn) toggleBtn.style.display = "none";
+  if (drawer) drawer.style.display = "flex";
   const gstSel = document.getElementById("prodGstSlabInput");
   const gridBox = document.getElementById("prodTagGstGrid");
-  if (shop.gstEnabled) {
-    gstSel.style.display = "block";
-    gridBox.style.gridTemplateColumns = "1fr 1fr";
-  } else {
-    gstSel.style.display = "none";
-    gridBox.style.gridTemplateColumns = "1fr";
+  if (gstSel && gridBox) {
+    if (shop.gstEnabled) {
+      gstSel.style.display = "block";
+      gridBox.style.gridTemplateColumns = "1fr 1fr";
+    } else {
+      gstSel.style.display = "none";
+      gridBox.style.gridTemplateColumns = "1fr";
+    }
   }
-}
-
-function ensureProdScanBanner() {
-  let b = document.getElementById("prodScanContextBanner");
-  if (!b) {
-    const card = document.querySelector("#productModal .minimal-form-card");
-    if (!card) return null;
-    b = document.createElement("div");
-    b.id = "prodScanContextBanner";
-    b.className = "prod-scan-banner";
-    card.insertBefore(b, card.firstChild);
-  }
-  return b;
 }
 
 function triggerProductModalCamera() {
@@ -2558,6 +3163,9 @@ function openProductModal(id = null, code = "", scanMeta = null) {
   editingProdId = id;
   tempProdPhoto = "";
   tempProdVisSig = null;
+  tempProdAiEmb = null;
+  productAddOrigin = (scanMeta && scanMeta.origin) ? scanMeta.origin : "MANUAL";
+
   const cleanCode = normalizeBarcodeStr(code || (scanMeta && scanMeta.scannedCode) || "");
   tempProdBarcode = cleanCode;
   if (cleanCode) {
@@ -2565,19 +3173,24 @@ function openProductModal(id = null, code = "", scanMeta = null) {
   } else {
     try { sessionStorage.removeItem("dsPendingScanBarcode"); } catch (e) {}
   }
-  document.getElementById("prodExtraToggleBtn").style.display = "block";
-  document.getElementById("prodExtraDetailsDrawer").style.display = "none";
+
   document.getElementById("customBarcodePreviewBox").style.display = "none";
   document.getElementById("prodBuyFieldWrap").style.display = isStaffMode ? "none" : "flex";
 
-  const scanBanner = ensureProdScanBanner();
+  const scanBanner = document.getElementById("prodScanContextBanner");
   if (scanBanner) {
     scanBanner.className = "prod-scan-banner";
     scanBanner.innerHTML = "";
   }
 
+  const actionsRow = document.getElementById("prodSaveActionsRow");
+  const saveNextBtn = document.getElementById("prodSaveNextBtn");
+  const saveDoneBtn = document.getElementById("prodSaveDoneBtn");
+
   if (id) {
+    // EDIT MODE: Always auto-expand ALL Extra Details immediately
     const p = getShop().products.find(x => x.id === id);
+    if (!p) return;
     document.getElementById("prodModalHeading").innerText = "✏️ Edit Product";
     document.getElementById("prodNameInput").value = p.name;
     document.getElementById("prodSellInput").value = p.sell;
@@ -2590,8 +3203,17 @@ function openProductModal(id = null, code = "", scanMeta = null) {
     tempProdBarcode = normalizeBarcodeStr(p.barcode || "");
     tempProdPhoto = p.photo || "";
     tempProdVisSig = p.visSig || null;
+    tempProdAiEmb = p.aiEmb || null;
     document.getElementById("prodPhotoPreview").innerHTML = p.photo ? `<img src="${p.photo}" />` : (p.emoji || "📦");
+
+    expandProdExtraDetails(true);
+    if (actionsRow) actionsRow.className = "prod-save-actions single-col";
+    if (saveNextBtn) saveNextBtn.style.display = "none";
+    if (saveDoneBtn) saveDoneBtn.innerText = "✔ Update Item";
   } else {
+    // ADD MODE: Keep Extra Details collapsed for speed, show continuous + Save & Next
+    document.getElementById("prodExtraToggleBtn").style.display = "block";
+    document.getElementById("prodExtraDetailsDrawer").style.display = "none";
     document.getElementById("prodModalHeading").innerText = "+ Add Product";
     document.getElementById("prodNameInput").value = (scanMeta && scanMeta.autoName) ? scanMeta.autoName : "";
     document.getElementById("prodSellInput").value = (scanMeta && scanMeta.autoSell) ? scanMeta.autoSell : "";
@@ -2604,6 +3226,8 @@ function openProductModal(id = null, code = "", scanMeta = null) {
 
     if (scanMeta && scanMeta.autoImageUrl) {
       tempProdPhoto = scanMeta.autoImageUrl;
+      tempProdVisSig = scanMeta.autoVisSig || null;
+      tempProdAiEmb = scanMeta.autoAiEmb || null;
       document.getElementById("prodPhotoPreview").innerHTML = `<img src="${scanMeta.autoImageUrl}" />`;
     } else {
       document.getElementById("prodPhotoPreview").innerHTML = "📸";
@@ -2620,7 +3244,17 @@ function openProductModal(id = null, code = "", scanMeta = null) {
           <button type="button" class="mini-btn wa" style="padding:5px 8px; font-size:11px; white-space:nowrap;" onclick="triggerProductModalCamera()">📸 Camera</button>
         `;
       }
+    } else if (scanMeta && scanMeta.origin === "VISUAL" && scanMeta.autoImageUrl && scanBanner) {
+      scanBanner.className = "prod-scan-banner show found";
+      scanBanner.innerHTML = `<span>👁️ Live AI Photo attach ho gaya • Naam aur Rate daalein</span>`;
     }
+
+    if (actionsRow) actionsRow.className = "prod-save-actions";
+    if (saveNextBtn) {
+      saveNextBtn.style.display = "flex";
+      saveNextBtn.innerText = productAddOrigin === "BARCODE" ? "+ Save & Next Scan" : "+ Save & Next";
+    }
+    if (saveDoneBtn) saveDoneBtn.innerText = "✔ Save Item";
   }
 
   openModal("productModal");
@@ -2639,9 +3273,10 @@ function openProductModal(id = null, code = "", scanMeta = null) {
 function handleProductPhotoUpload(ev) {
   const f = ev.target.files[0];
   if (!f) return;
-  compressImageFile(f, 96, (url, sig) => {
+  compressImageFile(f, 128, (url, sig, emb) => {
     tempProdPhoto = url;
     tempProdVisSig = sig;
+    tempProdAiEmb = emb;
     document.getElementById("prodPhotoPreview").innerHTML = `<img src="${url}" />`;
     playAddChime();
     const scanBanner = document.getElementById("prodScanContextBanner");
@@ -2680,7 +3315,7 @@ function printGeneratedBarcode() {
   window.print();
 }
 
-function saveProductForm() {
+function saveProductForm(continueNext = false) {
   const shop = getShop();
   const rawName = document.getElementById("prodNameInput").value.trim();
   const name = toHinglishText(rawName);
@@ -2703,6 +3338,8 @@ function saveProductForm() {
   const barcode = normalizeBarcodeStr(document.getElementById("prodBarcodeInput").value || tempProdBarcode || (!editingProdId ? pendingBc : ""));
 
   let rateHikeProd = null, oldBuy = 0;
+  let savedProdRef = null;
+  const prevOrigin = productAddOrigin;
 
   if (editingProdId) {
     const p = shop.products.find(x => x.id === editingProdId);
@@ -2710,21 +3347,66 @@ function saveProductForm() {
       if (rawBuy > p.buy && p.buy > 0) { rateHikeProd = p; oldBuy = p.buy; }
       p.name = finalName; p.buy = buy; p.sell = sell; p.stock = finalStock;
       p.unit = prodModalUnit; p.tag = tag; p.gstRate = gstRate; p.barcode = barcode;
-      if (tempProdPhoto) { p.photo = tempProdPhoto; p.visSig = tempProdVisSig; }
+      p.isDemo = false;
+      if (tempProdPhoto) {
+        p.photo = tempProdPhoto;
+        p.visSig = tempProdVisSig;
+        if (tempProdAiEmb) p.aiEmb = tempProdAiEmb;
+      }
+      savedProdRef = p;
       cart.forEach(c => { if (c.id === p.id) { c.photo = p.photo || ""; c.name = p.name; c.gstRate = gstRate; } });
     }
   } else {
-    const np = { id: "prod_" + Date.now(), name: finalName, emoji: prodModalUnit === "Kg" ? "🌾" : "📦", photo: tempProdPhoto, visSig: tempProdVisSig, buy, sell, stock: finalStock, unit: prodModalUnit, tag, gstRate, alertLimit: 5, barcode };
+    const np = {
+      id: "prod_" + Date.now(),
+      name: finalName,
+      emoji: prodModalUnit === "Kg" ? "🌾" : "📦",
+      photo: tempProdPhoto,
+      visSig: tempProdVisSig,
+      aiEmb: tempProdAiEmb,
+      buy,
+      sell,
+      stock: finalStock,
+      unit: prodModalUnit,
+      tag,
+      gstRate,
+      alertLimit: 5,
+      barcode,
+      isDemo: false
+    };
     shop.products.unshift(np);
+    savedProdRef = np;
     if (activeViewName === "billing") addProductToCart(np.id, 1);
+  }
+
+  // If AI model is already loaded and item has photo without aiEmb, compute asynchronously
+  if (savedProdRef && savedProdRef.photo && !savedProdRef.aiEmb && aiVisionModel) {
+    computeAiEmbeddingFromDataUrl(savedProdRef.photo).then((emb) => {
+      if (emb) { savedProdRef.aiEmb = emb; saveState(); }
+    });
   }
 
   tempProdBarcode = "";
   try { sessionStorage.removeItem("dsPendingScanBarcode"); } catch (e) {}
   saveState();
-  closeModal("productModal");
   renderAll();
   playAddChime();
+
+  if (continueNext && !editingProdId) {
+    speak(`${finalName} save ho gaya • Agla item jodein.`);
+    if (prevOrigin === "BARCODE") {
+      closeModal("productModal");
+      setTimeout(() => openHybridScanner("BARCODE", activeViewName === "billing" ? "BILL" : "SHOP"), 160);
+    } else if (prevOrigin === "VISUAL") {
+      closeModal("productModal");
+      setTimeout(() => openHybridScanner("VISUAL", activeViewName === "billing" ? "BILL" : "SHOP"), 160);
+    } else {
+      openProductModal(null, "");
+    }
+    return;
+  }
+
+  closeModal("productModal");
   if (barcode && !editingProdId) {
     speak(`${finalName} barcode ke saath save ho gaya.`);
   }
@@ -3117,7 +3799,7 @@ function renderUnifiedCustomers() {
       <div class="card-info" onclick="openCustomerMemoryModal('${c.id}')">
         <h4>${c.name}</h4>
         <p style="color:${c.balance > 0 ? 'var(--crimson)' : 'var(--emerald)'};">${c.balance > 0 ? 'Baki: ₹ ' + c.balance : '✅ Clear'} • 🎁 ${c.points || 0} Pts</p>
-        ${c.vaadaDate && c.balance > 0 ? `<small style="color:var(--gold); font-weight:700;">📅 Vaada: ${c.vaadaDate}</small>` : `<small>📱 ${c.phone}</small>`}
+        ${c.vaadaDate && c.balance > 0 ? `<small style="color:var(--gold); font-weight:700;">📅 Vaada: ${formatDateDDMMYYYY(c.vaadaDate)}</small>` : `<small>📱 ${c.phone}</small>`}
       </div>
       <div class="card-actions">
         ${c.balance > 0 ? `<button type="button" class="mini-btn wa" onclick="sendWhatsAppReminder('${c.id}')">💬</button>` : ''}
@@ -3192,7 +3874,10 @@ function closeDayAndRollover() {
   saveState(); renderAll(); playSuccessChord();
 }
 
-/* ==================== 15. PROFILE, PLAN POPUP, PER-DAY STAFF CODE & MINIMAL SETTINGS ==================== */
+/* ==================== 15. PROFILE, PLAN POPUP, DD-MM-YYYY STAFF CODE (EYE ICON) & SETTINGS ==================== */
+const EYE_OPEN_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+const EYE_OFF_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+
 const PLAN_CATALOG = {
   Starter: {
     title: "Starter Plan",
@@ -3201,7 +3886,7 @@ const PLAN_CATALOG = {
     days: 30,
     features: [
       "• 1 Owner + 1 Active Staff Device (Per-Day Code)",
-      "• Fast Photo, Barcode Scan & 1-Tap Voice Billing",
+      "• Fast Photo, Barcode Scan, AI Scan & Voice Billing",
       "• Udhaar Khata, Vaada Tarikh & Galla Match",
       "• Cloud Sync + Local JSON Backup"
     ],
@@ -3273,6 +3958,11 @@ function openFeatureInfo(key) {
 }
 
 function openProfileModal(tab = "PLAN") {
+  // In Staff Mode, tapping header opens Unified Owner PIN Lock so Malik can switch back to Owner Mode
+  if (isStaffMode) {
+    showPinOverlay("Malik Mode kholne ke liye 4-Digit PIN daalein", "OWNER");
+    return;
+  }
   isStaffCodeRevealed = false;
   isUpiPinEditorOpen = false;
   isCloudBackupEditorOpen = false;
@@ -3337,6 +4027,7 @@ function toggleRevealStaffCode() {
 function renderProfileModal() {
   const shop = getShop();
   const today = getTodayKey();
+  const todayDisplay = formatDateDDMMYYYY(today);
   if (shop.staffCodeDate && shop.staffCodeDate !== today) {
     shop.staffCode = "";
     shop.activeStaffDevices = [];
@@ -3348,7 +4039,6 @@ function renderProfileModal() {
   const nameEl = document.getElementById("profileStoreNameText");
   if (nameEl) nameEl.innerText = shop.name;
 
-  // CRITICAL FIX: Preserve #profileCategoryBadge inside #profilePhoneText instead of overwriting innerText
   const phoneEl = document.getElementById("profilePhoneText");
   if (phoneEl) {
     phoneEl.innerHTML = `${OWNER_PHONE} • <span id="profileCategoryBadge">${shop.category || "KIRANA"}</span>`;
@@ -3379,7 +4069,7 @@ function renderProfileModal() {
     sndLabel.style.color = isAudioMuted ? "var(--ink-muted)" : "var(--ink)";
   }
 
-  // Minimal Online Order Toggle (Light when OFF)
+  // Minimal Online Order Toggle
   const onOrder = !!shop.onlineOrdersEnabled;
   const onOrderStrip = document.getElementById("onlineOrderStrip");
   const onOrderBtn = document.getElementById("onlineOrderToggleBtn");
@@ -3389,7 +4079,7 @@ function renderProfileModal() {
     onOrderBtn.innerText = onOrder ? "ON" : "OFF";
   }
 
-  // Billing Type: Kachcha | Kachcha + GST | Only GST (GST inputs hidden unless GST selected)
+  // Billing Type
   const bMode = shop.billingTypeMode || "KACHCHA";
   const bSel = document.getElementById("billingTypeSelect");
   if (bSel) bSel.value = bMode;
@@ -3401,7 +4091,7 @@ function renderProfileModal() {
   const gstRateSel = document.getElementById("shopDefaultGstRate");
   if (gstRateSel) gstRateSel.value = String(shop.defaultGstRate || 5);
 
-  // Loyalty Points Toggle (Inputs hidden when OFF)
+  // Loyalty Points Toggle
   const loyOn = !!shop.loyaltyEnabled;
   const loySel = document.getElementById("loyaltyEnabledSelect");
   if (loySel) loySel.value = loyOn ? "ON" : "OFF";
@@ -3412,7 +4102,7 @@ function renderProfileModal() {
   const loyPts = document.getElementById("loyaltyEarnPtsInput");
   if (loyPts) loyPts.value = shop.loyaltyEarnPts || 2;
 
-  // Tap-to-open UPI & 4-Digit PIN Summary
+  // UPI & 4-Digit PIN Summary
   const upiInp = document.getElementById("profileUpiInput");
   if (upiInp) upiInp.value = shop.upiId || "";
   const pinInp = document.getElementById("profilePinInput");
@@ -3423,7 +4113,7 @@ function renderProfileModal() {
   const upiBox = document.getElementById("upiPinEditorBox");
   if (upiBox) upiBox.style.display = isUpiPinEditorOpen ? "grid" : "none";
 
-  // Tap-to-open Cloud & Backup Summary
+  // Cloud & Backup Summary
   const owPhInp = document.getElementById("ownerPhoneInput");
   if (owPhInp) owPhInp.value = OWNER_PHONE;
   const cloudSum = document.getElementById("cloudBackupSummaryText");
@@ -3431,17 +4121,19 @@ function renderProfileModal() {
   const cloudBox = document.getElementById("cloudBackupEditorBox");
   if (cloudBox) cloudBox.style.display = isCloudBackupEditorOpen ? "flex" : "none";
 
-  // Per-Day Staff Code (Masked as ****** until ⓘ clicked)
+  // Per-Day Staff Code (DD-MM-YYYY date + Eye / Eye-Off SVG icon)
   const codeValidToday = shop.staffCode && shop.staffCodeDate === today;
   const codeBox = document.getElementById("generatedStaffCodeBox");
-  if (codeBox) {
-    codeBox.innerText = (codeValidToday && isStaffCodeRevealed) ? shop.staffCode : "******";
-  }
+  const eyeBtn = document.getElementById("revealStaffCodeBtn");
+  const showingCode = !!(codeValidToday && isStaffCodeRevealed);
+  if (codeBox) codeBox.innerText = showingCode ? shop.staffCode : "******";
+  if (eyeBtn) eyeBtn.innerHTML = showingCode ? EYE_OFF_SVG : EYE_OPEN_SVG;
+
   const codeDateLbl = document.getElementById("staffCodeDateLabel");
   if (codeDateLbl) {
     codeDateLbl.innerText = codeValidToday
-      ? `Aaj (${today}) ke liye code active • Kal expire ho jayega`
-      : `Aaj (${today}) ka code banayein (1 din ke liye valid)`;
+      ? `Aaj (${todayDisplay}) ke liye code active • Kal expire ho jayega`
+      : `Aaj (${todayDisplay}) ka code banayein (1 din ke liye valid)`;
   }
 
   const devs = (shop.activeStaffDevices || []).filter(d => d.date === today);
@@ -3575,7 +4267,9 @@ function shareStaffCodeWhatsApp() {
     speak("Pehle aaj ka naya code banayein.");
     return;
   }
-  const msg = `🔑 *${shop.name} - Aaj Ka Staff Code (${today})*\nCode: *${shop.staffCode}*\nNote: Yeh code sirf aaj ke liye valid hai.`;
+  const baseUrl = window.location.href.split("?")[0];
+  const staffDirectLink = `${baseUrl}?staff=${shop.staffCode}`;
+  const msg = `🔑 *${shop.name} - Aaj Ka Staff Code (${formatDateDDMMYYYY(today)})*\nCode: *${shop.staffCode}*\n\n📲 1-Tap Staff Login Link:\n${staffDirectLink}\n\nNote: Yeh code sirf aaj ke liye valid hai.`;
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
 }
 
@@ -3655,7 +4349,7 @@ function updateStoreSettings() {
 const HINDI_WORD_MAP = {
   "चीनी": "chini", "तेल": "tel", "नमक": "namak", "पारले": "parle", "आटा": "aata",
   "दूध": "doodh", "साबुन": "sabun", "चाय": "chai", "आलू": "aalu", "प्याज": "pyaz",
-  "टमाटर": "tamatar", "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5",
+  "टमाटर": "tamatar", "हींग": "hing", "बोतल": "bottle", "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5",
   "पचास": "50", "सौ": "100", "रुपये": "ka"
 };
 function normalizeHindiVoice(raw) {
@@ -3693,6 +4387,9 @@ function openModal(id) {
     if (currentOpen.id === "profileModal" && (id === "planDetailsModal" || id === "featureInfoModal")) {
       if (!parentModalStack.includes("profileModal")) parentModalStack.push("profileModal");
     }
+    if (currentOpen.id === "shopQrScannerModal") {
+      stopHybridScannerEnginesOnly();
+    }
     currentOpen.classList.remove("open");
   }
   const el = document.getElementById(id);
@@ -3709,7 +4406,7 @@ function closeModal(id) {
     try { sessionStorage.removeItem("dsPendingScanBarcode"); } catch (e) {}
   }
   if (id === "shopQrScannerModal") {
-    stopShopQrScannerEngineOnly();
+    stopHybridScannerEnginesOnly();
   }
   const el = document.getElementById(id);
   if (el) el.classList.remove("open");
@@ -3820,18 +4517,25 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v11';
+    const CACHE = 'dukaansathi-modular-v12';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
   navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }))).catch(() => {});
 }
 
-const storeParam = new URLSearchParams(window.location.search).get("store");
+const urlParams = new URLSearchParams(window.location.search);
+const storeParam = urlParams.get("store");
+const staffParam = urlParams.get("staff");
+
 if (storeParam && storeParam.replace(/\D/g, "").length >= 10) {
   initPublicCustomerStore(storeParam.replace(/\D/g, ""));
 } else {
   renderAll();
-  checkPinLockOnBoot();
+  if (staffParam && /^\d{6}$/.test(staffParam.trim())) {
+    verifyAndLoginStaffCode(staffParam.trim(), true);
+  } else {
+    checkPinLockOnBoot();
+  }
   if (db) { setSyncDot("ok"); syncToCloud(); }
 }
