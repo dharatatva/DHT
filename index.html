@@ -78,10 +78,15 @@
     </div>
   </div>
 
-  <!-- ==================== CLEAN UNCLUTTERED HEADER ==================== -->
+  <!-- ==================== MODERN MINIMAL HEADER ==================== -->
   <header id="ownerTopbar" class="topbar">
     <div class="header-left-group">
-      <button type="button" id="headerBackToShopBtn" class="header-back-pill" onclick="switchBottomTab('shop')" title="Back to My Shop">←</button>
+      <button type="button" id="headerBackToShopBtn" class="header-back-pill" onclick="switchBottomTab('shop')" title="Back to My Shop" aria-label="Back to My Shop">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>
       <button type="button" class="brand-profile-btn" onclick="openProfileModal('PLAN')" title="My Profile & Plan">
         <div id="topStoreLogoBox" class="store-logo-box">SK</div>
         <div class="store-name-wrap">
@@ -94,15 +99,24 @@
       </button>
     </div>
 
-    <!-- Header Right Controls (Sound moved to Settings; Orders icon shown ONLY when Online Order ON & >=1 order) -->
+    <!-- Header Right Controls (Minimal pills; Orders badge shown ONLY when Online Order ON & >=1 order) -->
     <div id="headerRightPills" class="header-pills">
       <button type="button" class="stat-pill" onclick="switchBottomTab('sales'); switchSalesSubTab('SHEET');" title="Aaj Ke Bills">
-        <span>🧾</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path>
+          <path d="M8 7h8"></path>
+          <path d="M8 11h8"></path>
+          <path d="M8 15h5"></path>
+        </svg>
         <span id="headerBillCount">0</span>
       </button>
 
       <button type="button" id="headerOrdersBtn" class="stat-pill orders" style="display:none;" onclick="openModal('ordersModal')" title="Online Orders">
-        <span>🛍️</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <path d="M16 10a4 4 0 0 1-8 0"></path>
+        </svg>
         <span id="headerOrderCount">0</span>
       </button>
 
@@ -124,45 +138,90 @@
     </div>
   </header>
 
-  <!-- ==================== 1. MY SHOP VIEW (DEFAULT HOME — ALL ITEMS + RATES + OFFERS) ==================== -->
-  <main id="view-shop" class="view active motion-view">
-    <div class="sub-header">
-      <div class="screen-title" id="shopCatalogTitle">My Shop (0)</div>
-      <div style="display:flex; gap:5px;">
-        <button type="button" class="back-btn" style="background:var(--gold-tint); color:#92400e; padding:7px 8px; font-size:11.5px;" onclick="openOfferPosterModal()">🎨 Poster</button>
-        <button type="button" class="back-btn" style="background:var(--royal-tint); color:var(--royal-deep); padding:7px 8px; font-size:11.5px;" onclick="openParchaModal()">🧾 Parcha</button>
-        <button type="button" class="back-btn" style="background:var(--emerald); color:#fff; border:none; padding:7px 10px; font-size:11.5px;" onclick="openShopSmartAddMenu()">+ Add</button>
+  <!-- ==================== 1. MY SHOP VIEW (MODERN MINIMAL CATALOG + THUMB DOCK) ==================== -->
+  <main id="view-shop" class="view active motion-view shop-view-modern">
+    <!-- Top Section Row: My Shop Title + Count Badge | Poster & Parcha Only (No + Add here) -->
+    <div class="shop-page-head">
+      <div class="shop-title-group">
+        <h1 class="shop-heading">My Shop</h1>
+        <span id="shopCatalogTitle" class="shop-count-pill">0</span>
+      </div>
+      <div class="shop-head-actions">
+        <button type="button" class="shop-action-chip poster" onclick="openOfferPosterModal()" title="Offer Poster Banayein">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span>Poster</span>
+        </button>
+        <button type="button" class="shop-action-chip parcha" onclick="openParchaModal()" title="Wholesaler Parcha Restock">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <span>Parcha</span>
+        </button>
       </div>
     </div>
 
-    <!-- Search Bar + Clear (X) + Mic + Barcode Scan + Photo Add -->
-    <div class="search-bar">
-      <span>🔍</span>
-      <input type="text" id="shopSearchInput" placeholder="Item khojein (alu / aalu)..." oninput="renderMyShopCatalog()" />
-      <button type="button" id="shopSearchClearBtn" class="search-clear-x" style="display:none;" onclick="clearShopSearchInput()" title="Search Saaf Karein">✕</button>
-      <button type="button" class="mic-mini" onclick="voicePriceCheck()" title="Bol Kar Khojein">🎤</button>
-      <button type="button" class="scan-action-mini" onclick="openHybridScanner('BARCODE', 'SHOP')" title="QR / Barcode Scan">|||||</button>
-      <button type="button" class="visual-action-mini" onclick="openHybridScanner('VISUAL', 'SHOP')" title="AI Product Scan (Photo Se Pehchanein)">👁️</button>
-      <button type="button" class="photo-action-mini" onclick="openProductModal(null, '')" title="Manual / Photo Product Add">📸</button>
+    <!-- Clean Minimal Search Capsule (Search + Clear X + Voice Mic Only) -->
+    <div class="search-bar shop-search-capsule">
+      <svg class="search-lead-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" id="shopSearchInput" placeholder="Item khojein (aalu / chini)..." oninput="renderMyShopCatalog()" />
+      <button type="button" id="shopSearchClearBtn" class="search-clear-x" style="display:none;" onclick="clearShopSearchInput()" title="Search Saaf Karein" aria-label="Clear Search">✕</button>
+      <button type="button" class="mic-mini" onclick="voicePriceCheck()" title="Bol Kar Khojein" aria-label="Voice Search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+          <line x1="8" y1="23" x2="16" y2="23"></line>
+        </svg>
+      </button>
     </div>
 
-    <!-- Marketing Tag Filter Chips + 1-Tap Demo Wipe -->
-    <div class="chip-row" style="align-items:center; justify-content:space-between;">
-      <div style="display:flex; gap:5px; flex-wrap:wrap;">
-        <button type="button" id="shopTagAll" class="sample-chip active" onclick="setShopTagFilter('ALL')">All</button>
-        <button type="button" id="shopTagNew" class="sample-chip" onclick="setShopTagFilter('NEW')">🆕 New Stock</button>
-        <button type="button" id="shopTagClearance" class="sample-chip" onclick="setShopTagFilter('CLEARANCE')">🏷️ Clearance</button>
-      </div>
-      <button type="button" id="clearDemoItemsBtn" class="mini-btn" style="background:var(--surface-soft); color:var(--ink-soft); padding:5px 8px; font-size:10.5px;" onclick="clearSampleDemoItems()">🧹 Saaf Demo</button>
+    <!-- Sleek Horizontal Filter Pill Strip (All | New | Sale | Low Stock | Saaf Demo) -->
+    <div class="shop-filter-strip" role="tablist" aria-label="Filter Products">
+      <button type="button" id="shopTagAll" class="filter-pill active" onclick="setShopTagFilter('ALL')">All</button>
+      <button type="button" id="shopTagNew" class="filter-pill" onclick="setShopTagFilter('NEW')">New</button>
+      <button type="button" id="shopTagClearance" class="filter-pill" onclick="setShopTagFilter('CLEARANCE')">Sale</button>
+      <button type="button" id="floatingLowStockBtn" class="filter-pill low-stock-pill" onclick="toggleLowStockFilter()">
+        <span class="low-dot"></span>
+        <span id="lowStockPillText">Low (0)</span>
+      </button>
+      <button type="button" id="clearDemoItemsBtn" class="filter-pill demo-wipe-pill" onclick="clearSampleDemoItems()">🧹 Saaf Demo</button>
     </div>
 
-    <div id="shopCatalogGrid" class="photo-grid"></div>
+    <!-- Modern Minimal Product Grid (Crisp Photo Top + Name & Price Below) -->
+    <div id="shopCatalogGrid" class="shop-modern-grid"></div>
 
-    <!-- Floating Low Stock Pill -->
-    <button type="button" id="floatingLowStockBtn" class="floating-low-stock" onclick="toggleLowStockFilter()">
-      <span>📉</span>
-      <span id="lowStockPillText">Low stock</span>
-    </button>
+    <!-- Thumb-Zone Floating Action Dock (Scan + Direct Add — Zero Top Reach Needed) -->
+    <div id="shopThumbDock" class="shop-thumb-dock" aria-label="Quick Shop Actions">
+      <button type="button" class="fab-scan-pill" onclick="openHybridScanner('BARCODE', 'SHOP')" title="Barcode ya AI Scan Karein">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+          <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+          <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+          <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+          <line x1="7" y1="8" x2="7" y2="16"></line>
+          <line x1="11" y1="8" x2="11" y2="16"></line>
+          <line x1="15" y1="8" x2="15" y2="16"></line>
+          <line x1="17" y1="8" x2="17" y2="16"></line>
+        </svg>
+        <span>Scan</span>
+      </button>
+      <button type="button" class="fab-add-circle" onclick="openProductModal(null, '')" title="Naya Product Jodein" aria-label="Add New Product">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+    </div>
   </main>
 
   <!-- ==================== 2. MAKE BILL VIEW (TOP SPLIT SCANNER + LIVE PARCHI + DUAL KACHCHA/GST) ==================== -->
@@ -434,20 +493,39 @@
     </div>
   </section>
 
-  <!-- ==================== 3-TAB BOTTOM NAVIGATION ==================== -->
+  <!-- ==================== MODERN 3-TAB BOTTOM NAVIGATION ==================== -->
   <nav id="mainBottomNav" class="bottom-nav">
     <button type="button" id="navTabShop" class="nav-tab active" onclick="switchBottomTab('shop')">
-      <span class="nav-icon-box">🏪</span>
+      <span class="nav-icon-box">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9l1.5-5h15L21 9"></path>
+          <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path>
+          <path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path>
+        </svg>
+      </span>
       <span>My Shop</span>
     </button>
 
     <button type="button" id="navTabBill" class="nav-tab-center" onclick="switchBottomTab('billing')">
-      <div class="center-bill-pill">🧾</div>
+      <div class="center-bill-pill">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path>
+          <line x1="8" y1="8" x2="16" y2="8"></line>
+          <line x1="8" y1="12" x2="16" y2="12"></line>
+          <line x1="8" y1="16" x2="12" y2="16"></line>
+        </svg>
+      </div>
       <span>Make Bill</span>
     </button>
 
     <button type="button" id="navTabSales" class="nav-tab" onclick="switchBottomTab('sales')">
-      <span class="nav-icon-box">💰</span>
+      <span class="nav-icon-box">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+      </span>
       <span>My Sales</span>
     </button>
   </nav>
@@ -525,21 +603,13 @@
 </div>
 
 
-<!-- B2. TOP HYBRID SCANNER MODAL (QR / BARCODE + LIVE AI VISUAL PRODUCT SCAN) -->
+<!-- B2. TOP HYBRID SCANNER MODAL (TOP CAMERA + AUTO-ZOOM + BOTTOM THUMB CONTROLS) -->
 <div id="shopQrScannerModal" class="modal-backdrop top-scanner-modal">
   <div class="modal-sheet motion-sheet">
-    <div class="modal-head">
-      <div class="hybrid-mode-switch" role="tablist" aria-label="Scanner Mode">
-        <button type="button" id="scannerTabBarcode" class="hybrid-mode-opt active" onclick="switchHybridScannerMode('BARCODE')">||||| Barcode</button>
-        <button type="button" id="scannerTabVisual" class="hybrid-mode-opt" onclick="switchHybridScannerMode('VISUAL')">👁️ AI Product Scan</button>
-      </div>
-      <button type="button" class="close-x" onclick="closeHybridScanner()">✕</button>
-    </div>
-
-    <!-- PANE 1: LIVE BARCODE / QR SCANNER -->
+    <!-- PANE 1: LIVE HD BARCODE / QR SCANNER (AUTO-ZOOM + TAP TO FOCUS) -->
     <div id="scannerPaneBarcode" style="display:flex; flex-direction:column; gap:8px;">
-      <div class="top-split-scanner" style="height:230px;">
-        <div id="shopInlineQrReader" style="width:100%; height:196px; overflow:hidden; background:#000;"></div>
+      <div class="top-split-scanner scanner-hd-box" style="height:244px;" onclick="triggerScannerTapFocus('BARCODE')">
+        <div id="shopInlineQrReader" style="width:100%; height:208px; overflow:hidden; background:#000;"></div>
         <div class="scan-reticle-overlay">
           <div class="scan-corner tl"></div>
           <div class="scan-corner tr"></div>
@@ -547,19 +617,27 @@
           <div class="scan-corner br"></div>
           <div class="scan-laser"></div>
         </div>
-        <div class="scanner-bottom-strip">
-          <span id="shopScanStatusText">⏳ Camera chalu ho raha hai...</span>
-          <div style="display:flex; gap:5px; align-items:center;">
-            <button type="button" id="shopTorchBtn" class="torch-btn" onclick="toggleShopScannerTorch()">🔦</button>
-          </div>
+        <!-- Hardware Zoom Pills Overlay (1x | 2x | 3x) -->
+        <div class="scanner-zoom-pills" onclick="event.stopPropagation()">
+          <button type="button" id="barZoom1Btn" class="zoom-chip" onclick="setScannerZoomLevel('BARCODE', 1)">1x</button>
+          <button type="button" id="barZoom2Btn" class="zoom-chip active" onclick="setScannerZoomLevel('BARCODE', 2)">2x</button>
+          <button type="button" id="barZoom3Btn" class="zoom-chip" onclick="setScannerZoomLevel('BARCODE', 3)">3x</button>
+        </div>
+        <div class="scanner-bottom-strip" onclick="event.stopPropagation()">
+          <span id="shopScanStatusText">⏳ HD Camera chalu ho raha hai...</span>
+          <button type="button" id="shopTorchBtn" class="torch-btn" onclick="toggleShopScannerTorch()" title="Flash Light">🔦</button>
         </div>
       </div>
-      <button type="button" class="full-btn" style="background:var(--surface-soft); color:var(--ink); padding:10px; font-size:13px;" onclick="manualShopBarcodeFallback()">⌨️ Barcode Number Haath Se Likhein</button>
+
+      <!-- Subtle Auto-Switch Prompt (appears after 3.5s if no barcode detected) -->
+      <button type="button" id="autoSwitchToAiPrompt" class="ai-nudge-pill" style="display:none;" onclick="switchHybridScannerMode('VISUAL')">
+        <span>👁️ Barcode nahi mil raha? 1-Tap AI Product Scan karein →</span>
+      </button>
     </div>
 
-    <!-- PANE 2: LIVE AI VISUAL PRODUCT RECOGNITION (ON-DEVICE MOBILENET + COLOR MATCH) -->
+    <!-- PANE 2: LIVE AI VISUAL PRODUCT RECOGNITION (STRICT CONFIDENCE + AUTO-ZOOM) -->
     <div id="scannerPaneVisual" style="display:none; flex-direction:column; gap:8px;">
-      <div class="top-split-scanner visual-scanner-frame" style="height:220px;">
+      <div class="top-split-scanner visual-scanner-frame" style="height:226px;" onclick="triggerScannerTapFocus('VISUAL')">
         <video id="liveVisualVideo" autoplay playsinline muted></video>
         <canvas id="liveVisualCanvas" width="224" height="224" style="display:none;"></canvas>
         <div class="visual-reticle-box">
@@ -568,11 +646,15 @@
           <div class="scan-corner bl"></div>
           <div class="scan-corner br"></div>
         </div>
-        <div class="scanner-bottom-strip">
+        <div class="scanner-zoom-pills" onclick="event.stopPropagation()">
+          <button type="button" id="visZoom1Btn" class="zoom-chip active" onclick="setScannerZoomLevel('VISUAL', 1)">1x</button>
+          <button type="button" id="visZoom2Btn" class="zoom-chip" onclick="setScannerZoomLevel('VISUAL', 2)">2x</button>
+        </div>
+        <div class="scanner-bottom-strip" onclick="event.stopPropagation()">
           <span id="visualScanStatusText">⏳ AI Vision taiyaar ho raha hai...</span>
           <div style="display:flex; gap:5px; align-items:center;">
             <button type="button" id="visualSnapNowBtn" class="torch-btn" style="background:var(--emerald); color:#fff;" onclick="scanLiveVisualFrameNow()">🔍 Scan</button>
-            <button type="button" id="visualTorchBtn" class="torch-btn" onclick="toggleVisualScannerTorch()">🔦</button>
+            <button type="button" id="visualTorchBtn" class="torch-btn" onclick="toggleVisualScannerTorch()" title="Flash Light">🔦</button>
           </div>
         </div>
       </div>
@@ -582,7 +664,14 @@
       <button type="button" id="visualAddNewFromFrameBtn" class="full-btn blue" style="padding:10px; font-size:13px;" onclick="addNewProductFromLiveVisualFrame()">📸 Is Photo Se Naya Product Banayein</button>
     </div>
 
-    <div class="drawer-handle" style="margin:2px auto 0 auto;"></div>
+    <!-- THUMB-ZONE BOTTOM CONTROL BAR (Mode Switch + Close at bottom — No stretching up!) -->
+    <div class="scanner-thumb-footer">
+      <div class="hybrid-mode-switch" role="tablist" aria-label="Scanner Mode">
+        <button type="button" id="scannerTabBarcode" class="hybrid-mode-opt active" onclick="switchHybridScannerMode('BARCODE')">||||| Barcode</button>
+        <button type="button" id="scannerTabVisual" class="hybrid-mode-opt" onclick="switchHybridScannerMode('VISUAL')">👁️ AI Scan</button>
+      </div>
+      <button type="button" class="close-x" onclick="closeHybridScanner()" title="Scanner Band Karein" aria-label="Close Scanner">✕</button>
+    </div>
   </div>
 </div>
 
@@ -845,7 +934,7 @@
   </div>
 </div>
 
-<!-- 8. ADD / EDIT PRODUCT MODAL (AUTO-EXPAND ON EDIT, VOICE NAME+RATE, CONTINUOUS SAVE & NEXT) -->
+<!-- 8. ALWAYS-EXPANDED COMPACT ADD / EDIT PRODUCT MODAL (ZERO EXTRA TAPS) -->
 <div id="productModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -857,7 +946,7 @@
       <div id="prodScanContextBanner" class="prod-scan-banner"></div>
 
       <div class="item-top-trio">
-        <label class="item-square-thumb">
+        <label class="item-square-thumb" title="Photo Chunein">
           <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleProductPhotoUpload(event)" />
           <div id="prodPhotoPreview">📸</div>
         </label>
@@ -874,40 +963,51 @@
         </div>
       </div>
 
-      <div class="spec-line-row" style="background:var(--emerald-tint); border:1px solid rgba(5,150,105,0.25);">
-        <span style="color:var(--emerald-deep); font-weight:800;">Selling price (₹)</span>
-        <input type="number" id="prodSellInput" class="spec-num-box" style="width:96px; height:38px; font-size:17px;" placeholder="00" />
+      <!-- Compact 2-Column Price Row (Selling Price + Buying Price Side-by-Side) -->
+      <div id="prodPriceGrid" class="form-grid-2">
+        <div class="compact-field-card highlight-sell">
+          <label for="prodSellInput">Selling Price (₹)</label>
+          <input type="number" inputmode="decimal" id="prodSellInput" class="compact-num-input" placeholder="0" />
+        </div>
+        <div id="prodBuyFieldWrap" class="compact-field-card">
+          <label for="prodBuyInput">Buy Price (₹)</label>
+          <input type="number" inputmode="decimal" id="prodBuyInput" class="compact-num-input" placeholder="Optional" />
+        </div>
       </div>
 
-      <button type="button" id="prodExtraToggleBtn" class="outline-pill-btn" style="width:100%; text-align:center;" onclick="expandProdExtraDetails()">⚙️ Extra Details (Buy Price, Stock, Tag)</button>
+      <!-- Always-Open Compact Details (Stock, Tag, Conditional GST, Barcode) -->
+      <div id="prodExtraDetailsDrawer" class="prod-all-details-open">
+        <div id="prodStockTagGrid" class="form-grid-2">
+          <div class="compact-field-card">
+            <label for="prodStockInput">Current Stock</label>
+            <input type="number" step="0.1" inputmode="decimal" id="prodStockInput" class="compact-num-input" value="20" />
+          </div>
+          <div class="compact-field-card">
+            <label for="prodTagInput">Offer Tag</label>
+            <select id="prodTagInput" class="compact-select-input">
+              <option value="NONE">Normal</option>
+              <option value="NEW">🆕 New Arrival</option>
+              <option value="CLEARANCE">🏷️ Clearance</option>
+            </select>
+          </div>
+        </div>
 
-      <div id="prodExtraDetailsDrawer" style="display:none; flex-direction:column; gap:8px;">
-        <div id="prodBuyFieldWrap" class="spec-line-row">
-          <span>Buying price (₹)</span>
-          <input type="number" id="prodBuyInput" class="spec-num-box" placeholder="00" />
-        </div>
-        <div class="spec-line-row">
-          <span>Current stock</span>
-          <input type="number" step="0.1" id="prodStockInput" class="spec-num-box" value="20" />
-        </div>
-        <div id="prodTagGstGrid" class="form-grid-2">
-          <select id="prodTagInput" class="form-input" style="padding:8px 10px; font-size:13px;">
-            <option value="NONE">Tag: Normal</option>
-            <option value="NEW">🆕 New Arrival</option>
-            <option value="CLEARANCE">🏷️ Clearance</option>
-          </select>
-          <select id="prodGstSlabInput" class="form-input" style="padding:8px 10px; font-size:13px;">
-            <option value="">GST: Store Default</option>
+        <div id="prodGstSlabWrap" class="spec-line-row" style="display:none; padding:6px 10px;">
+          <span style="font-size:12px;">GST Rate (%)</span>
+          <select id="prodGstSlabInput" class="clean-mini-select">
+            <option value="">Store Default</option>
             <option value="0">0% Exempt</option>
             <option value="5">5% GST</option>
             <option value="12">12% GST</option>
             <option value="18">18% GST</option>
           </select>
         </div>
-        <div style="display:flex; gap:6px;">
-          <input type="text" id="prodBarcodeInput" class="form-input" style="padding:8px 11px; font-size:13.5px;" placeholder="Barcode Number" />
-          <button type="button" class="mini-btn jama" style="white-space:nowrap;" onclick="generateCustomProductBarcode()">||||| Gen</button>
+
+        <div class="prod-barcode-row">
+          <input type="text" id="prodBarcodeInput" class="form-input" style="padding:8px 11px; font-size:13px;" placeholder="Barcode Number (Auto / Optional)" />
+          <button type="button" class="mini-btn jama" style="white-space:nowrap; padding:8px 10px;" onclick="generateCustomProductBarcode()">||||| Gen</button>
         </div>
+
         <div id="customBarcodePreviewBox" style="display:none; text-align:center; background:var(--surface-soft); padding:8px; border-radius:11px;">
           <svg id="generatedBarcodeSvg"></svg>
           <div><button type="button" class="mini-btn wa" style="margin-top:4px;" onclick="printGeneratedBarcode()">🖨️ Print</button></div>
