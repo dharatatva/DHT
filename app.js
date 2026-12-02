@@ -190,16 +190,24 @@ const CHAR_MAP = {
 };
 
 function toHinglishText(raw) {
-  const clean = (raw || "").trim();
+  const clean = (raw || "").replace(/\s+/g, " ").trim();
   if (!clean) return "";
-  if (DEVANAGARI_TO_HINGLISH[clean]) return DEVANAGARI_TO_HINGLISH[clean];
-
-  let out = "";
-  for (const ch of clean) {
-    if (CHAR_MAP[ch] !== undefined) out += CHAR_MAP[ch];
-    else out += ch;
+  // Pure English / Latin text: keep exact English spelling untouched, just neat title-start casing
+  if (!/[\u0900-\u097F]/.test(clean)) {
+    return clean.charAt(0).toUpperCase() + clean.slice(1);
   }
-  const normalized = out.replace(/\s+/g, " ").trim();
+  // Mixed or Devanagari text: map word-by-word so English words stay English & Hindi becomes clean Hinglish
+  const words = clean.split(" ").map(word => {
+    if (!/[\u0900-\u097F]/.test(word)) return word;
+    if (DEVANAGARI_TO_HINGLISH[word]) return DEVANAGARI_TO_HINGLISH[word];
+    let out = "";
+    for (const ch of word) {
+      if (CHAR_MAP[ch] !== undefined) out += CHAR_MAP[ch];
+      else out += ch;
+    }
+    return out;
+  });
+  const normalized = words.join(" ").replace(/\s+/g, " ").trim();
   return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : clean;
 }
 
@@ -1409,6 +1417,7 @@ async function fetchUniversalBarcodeData(code) {
     } catch (e) {}
   }
 
+  // Instant offline Indian prefix hint check happens in Express/Add flow; here race all 3 universal endpoints
   if (!navigator.onLine) return null;
 
   const endpoints = [
@@ -1417,46 +1426,54 @@ async function fetchUniversalBarcodeData(code) {
     `https://world.openproductsfacts.org/api/v0/product/${encodeURIComponent(cleanCode)}.json`
   ];
 
-  const fetchOne = async (url) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2600);
-    try {
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (data && data.status === 1 && data.product) {
-        const p = data.product;
-        const rawName = (p.product_name_en || p.product_name || "").trim();
-        const brand = (p.brands || "").split(",")[0].trim();
-        const combined = rawName
-          ? (brand && !rawName.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${rawName}` : rawName)
-          : "";
-        if (!combined) return null;
-        const imgUrl = p.image_front_small_url || p.image_small_url || p.image_url || "";
-        return {
-          name: toHinglishText(combined),
-          price: 0,
-          unit: "Pcs",
-          imageUrl: imgUrl
-        };
-      }
-    } catch (e) {
-      clearTimeout(timer);
-    }
-    return null;
-  };
+  // First-match-wins parallel race with AbortController cleanup (0.3s-0.5s response instead of waiting 2.6s for all 3)
+  return new Promise((resolve) => {
+    let settled = false;
+    let remaining = endpoints.length;
+    const controllers = endpoints.map(() => new AbortController());
 
-  try {
-    const settled = await Promise.allSettled(endpoints.map(fetchOne));
-    for (const item of settled) {
-      if (item.status === "fulfilled" && item.value && item.value.name) {
-        return item.value;
-      }
-    }
-  } catch (e) {}
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(globalTimer);
+      controllers.forEach(c => { try { c.abort(); } catch (e) {} });
+      resolve(result);
+    };
 
-  return null;
+    const globalTimer = setTimeout(() => finish(null), 2000);
+
+    endpoints.forEach((url, idx) => {
+      fetch(url, { signal: controllers[idx].signal })
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          if (settled) return;
+          if (data && data.status === 1 && data.product) {
+            const p = data.product;
+            const rawName = (p.product_name_en || p.product_name || "").trim();
+            const brand = (p.brands || "").split(",")[0].trim();
+            const combined = rawName
+              ? (brand && !rawName.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${rawName}` : rawName)
+              : "";
+            if (combined) {
+              const imgUrl = p.image_front_small_url || p.image_small_url || p.image_url || "";
+              finish({
+                name: toHinglishText(combined),
+                price: 0,
+                unit: "Pcs",
+                imageUrl: imgUrl
+              });
+              return;
+            }
+          }
+          remaining--;
+          if (remaining <= 0) finish(null);
+        })
+        .catch(() => {
+          remaining--;
+          if (remaining <= 0) finish(null);
+        });
+    });
+  });
 }
 
 // Hybrid Scanner State (Top Modal: Barcode Tab + Live AI Visual Scan Tab)
@@ -1705,6 +1722,8 @@ async function toggleShopScannerTorch() {
   } catch (e) {}
 }
 
+let activeBarcodeLookupToken = 0;
+
 async function handleShopBarcodeDetected(rawCode) {
   const code = normalizeBarcodeStr(rawCode);
   if (!code) return;
@@ -1720,39 +1739,64 @@ async function handleShopBarcodeDetected(rawCode) {
       addProductToCart(found.id, 1);
       speak(`${found.name} bill mein jud gaya.`);
     } else {
-      speak(`${found.name} mila, rate ${found.sell} rupaye.`);
       openShopItemQuickModal(found.id);
     }
     return;
   }
 
+  // Silent soothing chime (NEVER read out 13-digit barcode aloud!) + Instant-Open Add Product Modal
   playAttentionBell();
-  speak(`Barcode ${code} check ho raha hai...`);
+  const lookupToken = ++activeBarcodeLookupToken;
+
+  openProductModal(null, code, {
+    scannedCode: code,
+    checkingOnline: true,
+    origin: "BARCODE"
+  });
 
   const universalInfo = await fetchUniversalBarcodeData(code);
+  // Abort UI update if modal closed or another scan started
+  if (lookupToken !== activeBarcodeLookupToken) return;
+  const prodModal = document.getElementById("productModal");
+  if (!prodModal || !prodModal.classList.contains("open") || editingProdId) return;
+
+  const scanBanner = document.getElementById("prodScanContextBanner");
+  const nameEl = document.getElementById("prodNameInput");
+  const sellEl = document.getElementById("prodSellInput");
+  const photoLabel = document.getElementById("prodPhotoThumbLabel");
 
   if (universalInfo && universalInfo.name) {
     playAddChime();
-    openProductModal(null, code, {
-      scannedCode: code,
-      autoName: universalInfo.name,
-      autoSell: universalInfo.price || "",
-      autoUnit: universalInfo.unit || "Pcs",
-      autoImageUrl: universalInfo.imageUrl || "",
-      dataFound: true,
-      origin: "BARCODE"
-    });
+    if (nameEl && !nameEl.value.trim()) nameEl.value = universalInfo.name;
+    if (universalInfo.price && sellEl && !sellEl.value.trim()) sellEl.value = universalInfo.price;
+    if (universalInfo.unit === "Kg") setProdModalUnit("Kg");
+    if (universalInfo.imageUrl && !tempProdPhoto) {
+      tempProdPhoto = universalInfo.imageUrl;
+      document.getElementById("prodPhotoPreview").innerHTML = `<img src="${universalInfo.imageUrl}" />`;
+    }
+    if (scanBanner) {
+      scanBanner.className = "prod-scan-banner show found";
+      scanBanner.innerHTML = `<span>✅ Barcode auto-filled • Selling Price daalein</span>`;
+    }
+    if (photoLabel) photoLabel.classList.remove("pulse-photo");
+    if (sellEl) setTimeout(() => sellEl.focus(), 80);
   } else {
-    openProductModal(null, code, {
-      scannedCode: code,
-      autoName: "",
-      autoSell: "",
-      autoUnit: "Pcs",
-      autoImageUrl: "",
-      dataFound: false,
-      autoTriggerCamera: true,
-      origin: "BARCODE"
-    });
+    if (scanBanner) {
+      scanBanner.className = "prod-scan-banner show manual";
+      scanBanner.innerHTML = `
+        <span>Online data nahi mila — Photo click karein</span>
+        <button type="button" class="mini-btn wa" style="padding:5px 9px; font-size:11px; white-space:nowrap;" onclick="triggerProductModalCamera()">📸 Camera</button>
+      `;
+    }
+    if (photoLabel && !tempProdPhoto) photoLabel.classList.add("pulse-photo");
+    // Attempt auto-camera when user hasn't typed/captured yet; 1-tap Camera button + pulsing photo box stay ready as seamless backup
+    if (!tempProdPhoto && (!nameEl || !nameEl.value.trim())) {
+      setTimeout(() => {
+        if (lookupToken === activeBarcodeLookupToken && !tempProdPhoto) {
+          triggerProductModalCamera();
+        }
+      }, 120);
+    }
   }
 }
 
@@ -2123,33 +2167,42 @@ function renderMyShopCatalog() {
 }
 
 let activeQuickItemId = null;
+let deletePinBuffer = "";
+let pendingDeleteProdId = null;
+
+const BARCODE_MINI_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"></path><path d="M8 5v14"></path><path d="M12 5v14"></path><path d="M17 5v14"></path><path d="M21 5v14"></path></svg>`;
+
 function openShopItemQuickModal(prodId) {
   playUiTick();
   activeQuickItemId = prodId;
   const p = getShop().products.find(item => item.id === prodId);
   if (!p) return;
 
-  document.getElementById("quickItemTitle").innerText = p.name;
+  // Clean header title (no duplicate product name — product name shines in the hero card below)
+  const titleEl = document.getElementById("quickItemTitle");
+  if (titleEl) titleEl.innerText = "Product Details";
 
   const tagEl = document.getElementById("quickItemTagBadge");
   if (tagEl) {
     if (p.tag === "NEW") {
       tagEl.style.display = "inline-block";
       tagEl.className = "quick-tag-chip new";
-      tagEl.innerText = "🆕 NEW";
+      tagEl.innerText = "NEW";
     } else if (p.tag === "CLEARANCE") {
       tagEl.style.display = "inline-block";
       tagEl.className = "quick-tag-chip sale";
-      tagEl.innerText = "🏷️ SALE";
+      tagEl.innerText = "SALE";
     } else {
       tagEl.style.display = "none";
     }
   }
 
   const bcHtml = p.barcode
-    ? `<span class="quick-barcode-chip">||||| ${p.barcode}</span>`
-    : `<span class="quick-barcode-chip" style="color:var(--ink-muted);">No Barcode</span>`;
-  const aiChip = p.photo ? `<span style="font-size:10.5px; font-weight:800; color:var(--emerald-deep);">👁️ AI Photo Ready</span>` : "";
+    ? `<span class="quick-barcode-chip">${BARCODE_MINI_SVG}<span>${p.barcode}</span></span>`
+    : `<span class="quick-barcode-chip" style="color:var(--ink-muted);">${BARCODE_MINI_SVG}<span>No Barcode</span></span>`;
+  const aiChip = p.photo
+    ? `<span class="quick-ai-badge"><span class="quick-ai-dot"></span>AI Ready</span>`
+    : "";
 
   document.getElementById("quickItemSummaryCard").innerHTML = `
     <div class="quick-hero-thumb">${renderProductVisual(p, false)}</div>
@@ -2163,12 +2216,13 @@ function openShopItemQuickModal(prodId) {
   `;
 
   const isLow = p.stock <= (p.alertLimit || 5);
+  const buyDisplay = (p.buy && p.buy > 0) ? `₹${p.buy}` : "—";
   const statsGrid = document.getElementById("quickItemStatsGrid");
   if (statsGrid) {
     if (isStaffMode) {
       statsGrid.className = "quick-stats-grid two-col";
       statsGrid.innerHTML = `
-        <div class="quick-stat-box rate-box"><small>Selling Rate</small><strong>₹${p.sell} / ${p.unit}</strong></div>
+        <div class="quick-stat-box rate-box"><small>Selling Rate</small><strong>₹${p.sell}/${p.unit}</strong></div>
         <div class="quick-stat-box ${isLow ? 'low-box' : ''}"><small>Stock</small><strong>${p.stock} ${p.unit}</strong></div>
       `;
     } else {
@@ -2176,13 +2230,15 @@ function openShopItemQuickModal(prodId) {
       statsGrid.innerHTML = `
         <div class="quick-stat-box rate-box"><small>Rate</small><strong>₹${p.sell}/${p.unit}</strong></div>
         <div class="quick-stat-box ${isLow ? 'low-box' : ''}"><small>Stock</small><strong>${p.stock} ${p.unit}</strong></div>
-        <div class="quick-stat-box"><small>Buy Price</small><strong>₹${p.buy || 0}</strong></div>
+        <div class="quick-stat-box"><small>Buy Price</small><strong>${buyDisplay}</strong></div>
       `;
     }
   }
 
   const delBtn = document.getElementById("quickItemDeleteBtn");
-  if (delBtn) delBtn.style.display = isStaffMode ? "none" : "flex";
+  const secRow = document.getElementById("quickSecondaryActionsRow");
+  if (delBtn) delBtn.style.display = isStaffMode ? "none" : "inline-flex";
+  if (secRow) secRow.className = "quick-secondary-row" + (isStaffMode ? " single-col" : "");
 
   openModal("shopItemQuickModal");
 }
@@ -2198,19 +2254,83 @@ function editQuickItemFromShop() {
   openProductModal(activeQuickItemId);
 }
 
-function deleteQuickItemFromShop() {
+function requestDeleteQuickItem() {
   if (isStaffMode || !activeQuickItemId) return;
   const shop = getShop();
-  const idx = shop.products.findIndex(p => p.id === activeQuickItemId);
+  const item = shop.products.find(p => p.id === activeQuickItemId);
+  if (!item) return;
+
+  pendingDeleteProdId = item.id;
+
+  // If 4-digit Owner PIN is set, require PIN verification before deleting product
+  if (shop.appPin && shop.appPin.length === 4) {
+    deletePinBuffer = "";
+    updateDeletePinDots();
+    const subEl = document.getElementById("deletePinSubtitle");
+    if (subEl) subEl.innerText = `"${item.name}" delete karne ke liye 4-Digit Malik PIN daalein`;
+    openModal("deletePinModal");
+    return;
+  }
+
+  if (!confirm(`"${item.name}" ko store se hamesha ke liye delete karein?`)) return;
+  executeDeleteQuickItem();
+}
+
+function pressDeletePinKey(d) {
+  playUiTick();
+  if (deletePinBuffer.length >= 4) return;
+  deletePinBuffer += d;
+  updateDeletePinDots();
+
+  if (deletePinBuffer.length === 4) {
+    const expected = getShop().appPin;
+    if (deletePinBuffer === expected) {
+      deletePinBuffer = "";
+      updateDeletePinDots();
+      closeModal("deletePinModal");
+      executeDeleteQuickItem();
+    } else {
+      playUndoTone();
+      deletePinBuffer = "";
+      updateDeletePinDots();
+      const subEl = document.getElementById("deletePinSubtitle");
+      if (subEl) subEl.innerText = "❌ Galat Malik PIN! Dobara 4-Digit PIN daalein";
+    }
+  }
+}
+
+function clearDeletePinInput() {
+  playUiTick();
+  deletePinBuffer = "";
+  updateDeletePinDots();
+}
+
+function updateDeletePinDots() {
+  const spans = document.querySelectorAll("#deletePinDotsDisplay span");
+  spans.forEach((s, idx) => {
+    if (idx < deletePinBuffer.length) s.classList.add("filled");
+    else s.classList.remove("filled");
+  });
+}
+
+function executeDeleteQuickItem() {
+  const targetId = pendingDeleteProdId || activeQuickItemId;
+  pendingDeleteProdId = null;
+  if (!targetId) return;
+  const shop = getShop();
+  const idx = shop.products.findIndex(p => p.id === targetId);
   if (idx === -1) return;
   const item = shop.products[idx];
-  if (!confirm(`"${item.name}" ko store se hamesha ke liye delete karein?`)) return;
   shop.products.splice(idx, 1);
   saveState();
   closeModal("shopItemQuickModal");
   renderAll();
   playUndoTone();
   speak(`${item.name} delete ho gaya.`);
+}
+
+function deleteQuickItemFromShop() {
+  requestDeleteQuickItem();
 }
 
 /* ==================== CLEAN INLINE VOICE SEARCH (NO EXTRA STRIP; TAP RED MIC TO STOP) ==================== */
@@ -2270,7 +2390,7 @@ function startVisualVoiceSearch(inputId, onRecognized) {
   try {
     const rec = new SR();
     activeVoiceSearchRec = rec;
-    rec.lang = "hi-IN";
+    rec.lang = "en-IN";
     rec.interimResults = false;
     rec.onresult = (e) => {
       const hinglish = toHinglishText(e.results[0][0].transcript);
@@ -2581,7 +2701,7 @@ function confirmExpressBarcodeItem() {
     photo: expressPhotoDataUrl,
     visSig: expressPhotoVisSig,
     aiEmb: expressPhotoAiEmb,
-    buy: Math.round(sell * 0.85),
+    buy: 0,
     sell,
     stock: 20,
     unit: "Pcs",
@@ -2677,6 +2797,22 @@ function parseAndAddVoiceItems(raw) {
   }
 }
 
+let activeProdVoiceRec = null;
+let activeProdVoiceCleanup = null;
+
+function stopProdNameVoice() {
+  if (activeProdVoiceRec) {
+    const r = activeProdVoiceRec;
+    activeProdVoiceRec = null;
+    try { r.stop(); } catch (e) {}
+  }
+  if (activeProdVoiceCleanup) {
+    const fn = activeProdVoiceCleanup;
+    activeProdVoiceCleanup = null;
+    fn();
+  }
+}
+
 function voiceFillField(id) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return;
@@ -2684,7 +2820,7 @@ function voiceFillField(id) {
   const origPh = inputEl ? inputEl.placeholder : "";
   const row = inputEl ? inputEl.closest(".name-input-row") : null;
   const micBtn = row ? row.querySelector(".inline-mic-btn") : null;
-  if (inputEl) inputEl.placeholder = "🎙️ Sun raha hoon... bolein";
+  if (inputEl) inputEl.placeholder = "Sun raha hoon... bolein";
   if (micBtn) micBtn.classList.add("voice-active");
 
   const cleanup = () => {
@@ -2694,10 +2830,10 @@ function voiceFillField(id) {
 
   try {
     const rec = new SR();
-    rec.lang = "hi-IN";
+    rec.lang = "en-IN";
     rec.onresult = (e) => {
-      const hinglish = toHinglishText(e.results[0][0].transcript);
-      if (inputEl) inputEl.value = hinglish;
+      const text = toHinglishText(e.results[0][0].transcript);
+      if (inputEl) inputEl.value = text;
       cleanup();
       playAddChime();
     };
@@ -2709,30 +2845,49 @@ function voiceFillField(id) {
   }
 }
 
-// Single-Voice Product Name + Rate + Unit Parser (e.g. "Chini 45 rupaye kilo" -> Name: Chini, Rate: 45, Unit: Kg)
+// Single-Voice Product Name + Rate + Unit Parser (en-IN keeps English words accurate & Indian words clean Hinglish)
 function voiceFillProductNameAndRate() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return;
+  if (!SR) {
+    speak("Is browser mein voice input support nahi hai.");
+    return;
+  }
+
+  // Tap active red mic again to stop immediately
+  if (activeProdVoiceRec) {
+    tapHaptic();
+    playUiTick();
+    stopProdNameVoice();
+    return;
+  }
+
   const nameInp = document.getElementById("prodNameInput");
   const sellInp = document.getElementById("prodSellInput");
+  const micBtn = document.getElementById("prodNameMicBtn");
+  const capsule = nameInp ? nameInp.closest(".prod-name-capsule") : null;
   const origPh = nameInp ? nameInp.placeholder : "";
-  const row = nameInp ? nameInp.closest(".name-input-row") : null;
-  const micBtn = row ? row.querySelector(".inline-mic-btn") : null;
 
-  if (nameInp) nameInp.placeholder = "🎙️ Bolein: jaise 'Chini 45 rupaye'...";
+  tapHaptic();
+  playUiTick();
+
+  if (nameInp) nameInp.placeholder = "Sun raha hoon... naam + rate bolein";
   if (micBtn) micBtn.classList.add("voice-active");
+  if (capsule) capsule.classList.add("voice-listening-bar");
 
-  const cleanup = () => {
+  activeProdVoiceCleanup = () => {
     if (nameInp) nameInp.placeholder = origPh;
     if (micBtn) micBtn.classList.remove("voice-active");
+    if (capsule) capsule.classList.remove("voice-listening-bar");
   };
 
   try {
     const rec = new SR();
-    rec.lang = "hi-IN";
+    activeProdVoiceRec = rec;
+    rec.lang = "en-IN";
+    rec.interimResults = false;
     rec.onresult = (e) => {
       const raw = (e.results[0][0].transcript || "").trim();
-      cleanup();
+      stopProdNameVoice();
       const norm = normalizeHindiVoice(raw);
       const numMatch = norm.match(/(\d+(?:\.\d+)?)/);
       if (numMatch && sellInp) {
@@ -2743,18 +2898,18 @@ function voiceFillProductNameAndRate() {
       }
       const cleanedNameRaw = raw
         .replace(/\d+(?:\.\d+)?/g, "")
-        .replace(/(रुपये|रुपए|रुपया|किलो|का|की|के|rupaye|rupees|rs|kilo|kg|ka|ki|ke)/gi, "")
+        .replace(/(रुपये|रुपए|रुपया|किलो|का|की|के|\brupaye\b|\brupees\b|\brupee\b|\brs\b|\bkilo\b|\bkg\b|\bka\b|\bki\b|\bke\b)/gi, "")
         .replace(/\s+/g, " ")
         .trim();
-      const finalHinglishName = toHinglishText(cleanedNameRaw || raw);
-      if (nameInp && finalHinglishName) nameInp.value = finalHinglishName;
+      const finalName = toHinglishText(cleanedNameRaw || raw);
+      if (nameInp && finalName) nameInp.value = finalName;
       playAddChime();
     };
-    rec.onerror = cleanup;
-    rec.onend = cleanup;
+    rec.onerror = () => stopProdNameVoice();
+    rec.onend = () => stopProdNameVoice();
     rec.start();
   } catch (e) {
-    cleanup();
+    stopProdNameVoice();
   }
 }
 
@@ -2914,7 +3069,7 @@ function confirmAddLooseItem() {
       photo: chosenPhoto,
       visSig: chosenSig,
       aiEmb: chosenEmb,
-      buy: Math.round(rate * 0.85),
+      buy: 0,
       sell: rate,
       stock: Math.max(10, qty),
       unit: looseUnitMode,
@@ -3002,7 +3157,7 @@ function voiceFillKachchaCalc() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return;
   const rec = new SR();
-  rec.lang = "hi-IN";
+  rec.lang = "en-IN";
   rec.onresult = (e) => {
     const raw = e.results[0][0].transcript.trim(), m = normalizeHindiVoice(raw).match(/(\d+)/);
     if (m) { calcStr = m[1]; calcMultiplier = null; refreshCalcScreen(); }
@@ -3305,10 +3460,14 @@ function confirmBargainTotal() {
 /* ==================== 12. PRODUCT SAVE (AUTO-EXPAND ON EDIT + SAVE & NEXT + AI EMBEDDING) ==================== */
 let editingProdId = null, tempProdPhoto = "", tempProdVisSig = null, tempProdAiEmb = null, tempProdBarcode = "", prodModalUnit = "Pcs";
 
+const PROD_PHOTO_PLACEHOLDER_HTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg><span>Photo</span>`;
+
 function setProdModalUnit(u) {
   prodModalUnit = u;
-  document.getElementById("prodUnitPieceBtn").className = "v-unit-btn" + (u === "Pcs" ? " active" : "");
-  document.getElementById("prodUnitKiloBtn").className = "v-unit-btn" + (u === "Kg" ? " active" : "");
+  const pcsBtn = document.getElementById("prodUnitPieceBtn");
+  const kgBtn = document.getElementById("prodUnitKiloBtn");
+  if (pcsBtn) pcsBtn.className = "prod-unit-opt" + (u === "Pcs" ? " active" : "");
+  if (kgBtn) kgBtn.className = "prod-unit-opt" + (u === "Kg" ? " active" : "");
 }
 
 function syncProdModalExtraFields() {
@@ -3326,7 +3485,7 @@ function syncProdModalExtraFields() {
 }
 
 function triggerProductModalCamera() {
-  const fileInp = document.querySelector('#productModal input[type="file"]');
+  const fileInp = document.getElementById("prodPhotoFileInput");
   if (!fileInp) return;
   try {
     fileInp.value = "";
@@ -3335,6 +3494,7 @@ function triggerProductModalCamera() {
 }
 
 function openProductModal(id = null, code = "", scanMeta = null) {
+  stopProdNameVoice();
   editingProdId = id;
   tempProdPhoto = "";
   tempProdVisSig = null;
@@ -3350,6 +3510,8 @@ function openProductModal(id = null, code = "", scanMeta = null) {
   }
 
   document.getElementById("customBarcodePreviewBox").style.display = "none";
+  const photoLabel = document.getElementById("prodPhotoThumbLabel");
+  if (photoLabel) photoLabel.classList.remove("pulse-photo");
   syncProdModalExtraFields();
 
   const scanBanner = document.getElementById("prodScanContextBanner");
@@ -3360,15 +3522,17 @@ function openProductModal(id = null, code = "", scanMeta = null) {
 
   const actionsRow = document.getElementById("prodSaveActionsRow");
   const saveNextBtn = document.getElementById("prodSaveNextBtn");
-  const saveDoneBtn = document.getElementById("prodSaveDoneBtn");
+  const saveNextLbl = document.getElementById("prodSaveNextLabel");
+  const saveDoneLbl = document.getElementById("prodSaveDoneLabel");
 
   if (id) {
     const p = getShop().products.find(x => x.id === id);
     if (!p) return;
-    document.getElementById("prodModalHeading").innerText = "✏️ Edit Product";
+    document.getElementById("prodModalHeading").innerText = "Edit Product";
     document.getElementById("prodNameInput").value = p.name;
     document.getElementById("prodSellInput").value = p.sell;
-    document.getElementById("prodBuyInput").value = p.buy || "";
+    // Keep Buy Price empty if user didn't enter one (no fake auto-filled value!)
+    document.getElementById("prodBuyInput").value = (p.buy && p.buy > 0) ? p.buy : "";
     document.getElementById("prodStockInput").value = p.stock;
     setProdModalUnit(p.unit === "Kg" ? "Kg" : "Pcs");
     document.getElementById("prodTagInput").value = p.tag || "NONE";
@@ -3378,13 +3542,13 @@ function openProductModal(id = null, code = "", scanMeta = null) {
     tempProdPhoto = p.photo || "";
     tempProdVisSig = p.visSig || null;
     tempProdAiEmb = p.aiEmb || null;
-    document.getElementById("prodPhotoPreview").innerHTML = p.photo ? `<img src="${p.photo}" />` : (p.emoji || "📦");
+    document.getElementById("prodPhotoPreview").innerHTML = p.photo ? `<img src="${p.photo}" />` : PROD_PHOTO_PLACEHOLDER_HTML;
 
     if (actionsRow) actionsRow.className = "prod-save-actions single-col";
     if (saveNextBtn) saveNextBtn.style.display = "none";
-    if (saveDoneBtn) saveDoneBtn.innerText = "✔ Update Item";
+    if (saveDoneLbl) saveDoneLbl.innerText = "Update Item";
   } else {
-    document.getElementById("prodModalHeading").innerText = "+ Add Product";
+    document.getElementById("prodModalHeading").innerText = "Add Product";
     document.getElementById("prodNameInput").value = (scanMeta && scanMeta.autoName) ? scanMeta.autoName : "";
     document.getElementById("prodSellInput").value = (scanMeta && scanMeta.autoSell) ? scanMeta.autoSell : "";
     document.getElementById("prodBuyInput").value = "";
@@ -3400,31 +3564,32 @@ function openProductModal(id = null, code = "", scanMeta = null) {
       tempProdAiEmb = scanMeta.autoAiEmb || null;
       document.getElementById("prodPhotoPreview").innerHTML = `<img src="${scanMeta.autoImageUrl}" />`;
     } else {
-      document.getElementById("prodPhotoPreview").innerHTML = "📸";
+      document.getElementById("prodPhotoPreview").innerHTML = PROD_PHOTO_PLACEHOLDER_HTML;
     }
 
-    if (scanMeta && scanMeta.scannedCode && scanBanner) {
+    if (scanMeta && scanMeta.checkingOnline && scanBanner) {
+      scanBanner.className = "prod-scan-banner show checking shimmer-pulse";
+      scanBanner.innerHTML = `<span>🔍 Product details check ho rahi hain...</span>`;
+    } else if (scanMeta && scanMeta.scannedCode && scanBanner) {
       if (scanMeta.dataFound) {
         scanBanner.className = "prod-scan-banner show found";
-        scanBanner.innerHTML = `<span>✅ Barcode <b>${scanMeta.scannedCode}</b> auto-filled! Rate daalein</span>`;
+        scanBanner.innerHTML = `<span>✅ Barcode auto-filled • Selling Price daalein</span>`;
       } else {
         scanBanner.className = "prod-scan-banner show manual";
         scanBanner.innerHTML = `
-          <span>📷 Barcode <b>${scanMeta.scannedCode}</b> ka data nahi mila — Photo click karein</span>
-          <button type="button" class="mini-btn wa" style="padding:5px 8px; font-size:11px; white-space:nowrap;" onclick="triggerProductModalCamera()">📸 Camera</button>
+          <span>Online data nahi mila — Photo click karein</span>
+          <button type="button" class="mini-btn wa" style="padding:5px 9px; font-size:11px; white-space:nowrap;" onclick="triggerProductModalCamera()">📸 Camera</button>
         `;
       }
     } else if (scanMeta && scanMeta.origin === "VISUAL" && scanMeta.autoImageUrl && scanBanner) {
       scanBanner.className = "prod-scan-banner show found";
-      scanBanner.innerHTML = `<span>👁️ Live AI Photo attach ho gaya • Naam aur Rate daalein</span>`;
+      scanBanner.innerHTML = `<span>✅ Live AI Photo attach ho gaya • Naam aur Rate daalein</span>`;
     }
 
     if (actionsRow) actionsRow.className = "prod-save-actions";
-    if (saveNextBtn) {
-      saveNextBtn.style.display = "flex";
-      saveNextBtn.innerText = productAddOrigin === "BARCODE" ? "+ Save & Next Scan" : "+ Save & Next";
-    }
-    if (saveDoneBtn) saveDoneBtn.innerText = "✔ Save Item";
+    if (saveNextBtn) saveNextBtn.style.display = "inline-flex";
+    if (saveNextLbl) saveNextLbl.innerText = productAddOrigin === "BARCODE" ? "Save & Next Scan" : "Save & Next";
+    if (saveDoneLbl) saveDoneLbl.innerText = "Save Item";
   }
 
   openModal("productModal");
@@ -3435,7 +3600,7 @@ function openProductModal(id = null, code = "", scanMeta = null) {
     }, 180);
   } else if (scanMeta && scanMeta.dataFound) {
     setTimeout(() => document.getElementById("prodSellInput").focus(), 160);
-  } else {
+  } else if (!scanMeta || !scanMeta.checkingOnline) {
     setTimeout(() => document.getElementById("prodNameInput").focus(), 140);
   }
 }
@@ -3448,6 +3613,8 @@ function handleProductPhotoUpload(ev) {
     tempProdVisSig = sig;
     tempProdAiEmb = emb;
     document.getElementById("prodPhotoPreview").innerHTML = `<img src="${url}" />`;
+    const photoLabel = document.getElementById("prodPhotoThumbLabel");
+    if (photoLabel) photoLabel.classList.remove("pulse-photo");
     playAddChime();
     const scanBanner = document.getElementById("prodScanContextBanner");
     let codeVal = normalizeBarcodeStr(document.getElementById("prodBarcodeInput")?.value || tempProdBarcode);
@@ -3461,7 +3628,7 @@ function handleProductPhotoUpload(ev) {
     }
     if (scanBanner && (scanBanner.classList.contains("show") || codeVal)) {
       scanBanner.className = "prod-scan-banner show found";
-      scanBanner.innerHTML = `<span>✅ Photo attach ho gaya ${codeVal ? `(Barcode: <b>${codeVal}</b>)` : ""} • Details bharein</span>`;
+      scanBanner.innerHTML = `<span>✅ Photo attach ho gaya • Naam aur Rate daalein</span>`;
     }
     const nameEl = document.getElementById("prodNameInput");
     const sellEl = document.getElementById("prodSellInput");
@@ -3486,6 +3653,7 @@ function printGeneratedBarcode() {
 }
 
 function saveProductForm(continueNext = false) {
+  stopProdNameVoice();
   const shop = getShop();
   const rawName = document.getElementById("prodNameInput").value.trim();
   const name = toHinglishText(rawName);
@@ -3496,8 +3664,10 @@ function saveProductForm(continueNext = false) {
   }
 
   const finalName = name || ("Item #" + (shop.products.length + 1));
-  const rawBuy = Number(document.getElementById("prodBuyInput").value);
-  const buy = rawBuy > 0 ? rawBuy : Math.round(sell * 0.82);
+  const rawBuyStr = (document.getElementById("prodBuyInput").value || "").trim();
+  const rawBuy = rawBuyStr === "" ? 0 : Number(rawBuyStr);
+  // Keep Buy Price truly optional (0 when empty — never fake-fill 82% of selling price!)
+  const buy = (!isNaN(rawBuy) && rawBuy > 0) ? rawBuy : 0;
   const stock = Number(document.getElementById("prodStockInput").value);
   const finalStock = isNaN(stock) ? 20 : stock;
   const tag = document.getElementById("prodTagInput").value;
@@ -3514,7 +3684,7 @@ function saveProductForm(continueNext = false) {
   if (editingProdId) {
     const p = shop.products.find(x => x.id === editingProdId);
     if (p) {
-      if (rawBuy > p.buy && p.buy > 0) { rateHikeProd = p; oldBuy = p.buy; }
+      if (buy > 0 && p.buy > 0 && buy > p.buy) { rateHikeProd = p; oldBuy = p.buy; }
       p.name = finalName; p.buy = buy; p.sell = sell; p.stock = finalStock;
       p.unit = prodModalUnit; p.tag = tag; p.gstRate = gstRate; p.barcode = barcode;
       p.isDemo = false;
@@ -3524,7 +3694,7 @@ function saveProductForm(continueNext = false) {
         if (tempProdAiEmb) p.aiEmb = tempProdAiEmb;
       }
       savedProdRef = p;
-      cart.forEach(c => { if (c.id === p.id) { c.photo = p.photo || ""; c.name = p.name; c.gstRate = gstRate; } });
+      cart.forEach(c => { if (c.id === p.id) { c.photo = p.photo || ""; c.name = p.name; c.buy = buy; c.gstRate = gstRate; } });
     }
   } else {
     const np = {
@@ -3556,6 +3726,7 @@ function saveProductForm(continueNext = false) {
     });
   }
 
+  activeBarcodeLookupToken++;
   tempProdBarcode = "";
   try { sessionStorage.removeItem("dsPendingScanBarcode"); } catch (e) {}
   saveState();
@@ -3563,13 +3734,12 @@ function saveProductForm(continueNext = false) {
   playAddChime();
 
   if (continueNext && !editingProdId) {
-    speak(`${finalName} save ho gaya • Agla item jodein.`);
     if (prevOrigin === "BARCODE") {
       closeModal("productModal");
-      setTimeout(() => openHybridScanner("BARCODE", activeViewName === "billing" ? "BILL" : "SHOP"), 160);
+      setTimeout(() => openHybridScanner("BARCODE", activeViewName === "billing" ? "BILL" : "SHOP"), 150);
     } else if (prevOrigin === "VISUAL") {
       closeModal("productModal");
-      setTimeout(() => openHybridScanner("VISUAL", activeViewName === "billing" ? "BILL" : "SHOP"), 160);
+      setTimeout(() => openHybridScanner("VISUAL", activeViewName === "billing" ? "BILL" : "SHOP"), 150);
     } else {
       openProductModal(null, "");
     }
@@ -3577,9 +3747,6 @@ function saveProductForm(continueNext = false) {
   }
 
   closeModal("productModal");
-  if (barcode && !editingProdId) {
-    speak(`${finalName} barcode ke saath save ho gaya.`);
-  }
 
   if (rateHikeProd) {
     const suggestedSell = sell + (buy - oldBuy);
@@ -3626,7 +3793,8 @@ function finalizeSale(mode, customerId = null) {
     const afterDisc = Math.max(0, subtotal - discount);
     const loy = getLoyaltyCalculation(afterDisc);
     const total = Math.max(0, Math.round((afterDisc - loy.redeemRs) * 10) / 10);
-    const profit = Math.round(cart.reduce((s, i) => s + (i.sell - i.buy) * i.qty, 0) - discount - loy.redeemRs);
+    const rawProfit = cart.reduce((s, i) => s + (i.buy > 0 ? (i.sell - i.buy) * i.qty : 0), 0);
+    const profit = rawProfit > 0 ? Math.max(0, Math.round(rawProfit - discount - loy.redeemRs)) : 0;
     const gstBreakdown = isGstBill ? computeInclusiveGstSummary(cart, discount, loy.redeemRs) : null;
 
     cart.forEach(c => {
@@ -3635,7 +3803,9 @@ function finalizeSale(mode, customerId = null) {
         p.stock = Math.max(0, Math.round((p.stock - (c.isExchange ? -c.qty : c.qty)) * 100) / 100);
         if (!c.isExchange) {
           p.soldCount = (p.soldCount || 0) + c.qty;
-          p.totalProfitEarned = (p.totalProfitEarned || 0) + Math.round((c.sell - c.buy) * c.qty);
+          if (c.buy > 0) {
+            p.totalProfitEarned = (p.totalProfitEarned || 0) + Math.round((c.sell - c.buy) * c.qty);
+          }
         }
       }
     });
@@ -4572,8 +4742,14 @@ function openModal(id) {
 function closeModal(id) {
   if (id === "calcModal") document.body.classList.remove("calc-spotlight-open");
   if (id === "productModal") {
+    stopProdNameVoice();
+    activeBarcodeLookupToken++;
     tempProdBarcode = "";
     try { sessionStorage.removeItem("dsPendingScanBarcode"); } catch (e) {}
+  }
+  if (id === "deletePinModal") {
+    deletePinBuffer = "";
+    updateDeletePinDots();
   }
   if (id === "shopQrScannerModal") {
     stopHybridScannerEnginesOnly();
@@ -4687,7 +4863,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v14';
+    const CACHE = 'dukaansathi-modular-v15';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
