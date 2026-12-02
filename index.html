@@ -16,12 +16,18 @@
   <!-- Smooth Transition & Freeze-Safe Backdrop Layer -->
   <div id="motionBackdropGuard" class="motion-backdrop-guard" aria-hidden="true"></div>
 
-  <!-- 4-Digit Quick PIN Lock Screen (Shown when PIN is locked) -->
+  <!-- Unified Malik (4-Digit PIN) & Staff (6-Digit Daily Code) Lock Screen -->
   <div id="pinLockOverlay" class="pin-lock-overlay" style="display:none;">
     <div class="pin-lock-card motion-pop">
       <div id="pinLockLogo" class="store-logo-box" style="width:52px; height:52px; font-size:20px; margin:0 auto;">DS</div>
       <h3 id="pinLockShopName" style="margin-top:8px;">Sharma Kirana Store</h3>
-      <p id="pinLockSubtitle" style="font-size:12.5px; color:var(--ink-soft); margin-top:2px;">4-Digit PIN daal kar dukaan kholein</p>
+
+      <div class="lock-mode-switch" role="tablist" aria-label="Login Mode">
+        <button type="button" id="lockModeOwnerBtn" class="lock-mode-opt active" onclick="setPinLockMode('OWNER')">🔑 Malik (4-PIN)</button>
+        <button type="button" id="lockModeStaffBtn" class="lock-mode-opt" onclick="setPinLockMode('STAFF')">👷 Staff (6-Code)</button>
+      </div>
+
+      <p id="pinLockSubtitle" style="font-size:12.5px; color:var(--ink-soft); margin-top:6px;">4-Digit PIN daal kar dukaan kholein</p>
 
       <div class="pin-dots-row" id="pinDotsDisplay">
         <span></span><span></span><span></span><span></span>
@@ -135,8 +141,9 @@
       <input type="text" id="shopSearchInput" placeholder="Item khojein (alu / aalu)..." oninput="renderMyShopCatalog()" />
       <button type="button" id="shopSearchClearBtn" class="search-clear-x" style="display:none;" onclick="clearShopSearchInput()" title="Search Saaf Karein">✕</button>
       <button type="button" class="mic-mini" onclick="voicePriceCheck()" title="Bol Kar Khojein">🎤</button>
-      <button type="button" class="scan-action-mini" onclick="scanShopBarcodeLookup()" title="Barcode Scan Karein">|||||</button>
-      <button type="button" class="photo-action-mini" onclick="openSmartCameraHub('PHOTO', 'SHOP')" title="Photo Se Khojein / Jodein">📸</button>
+      <button type="button" class="scan-action-mini" onclick="openHybridScanner('BARCODE', 'SHOP')" title="QR / Barcode Scan">|||||</button>
+      <button type="button" class="visual-action-mini" onclick="openHybridScanner('VISUAL', 'SHOP')" title="AI Product Scan (Photo Se Pehchanein)">👁️</button>
+      <button type="button" class="photo-action-mini" onclick="openProductModal(null, '')" title="Manual / Photo Product Add">📸</button>
     </div>
 
     <!-- Marketing Tag Filter Chips + 1-Tap Demo Wipe -->
@@ -173,7 +180,7 @@
       <div class="scanner-bottom-strip">
         <span id="topScanStatusText">📷 Barcode camera ke saamne rakhein</span>
         <div style="display:flex; gap:5px; align-items:center;">
-          <button type="button" class="torch-btn" style="background:var(--emerald); color:#fff;" onclick="closeTopSplitScanner(); openSmartCameraHub('PHOTO', 'BILL');">📸 Photo</button>
+          <button type="button" class="torch-btn" style="background:var(--emerald); color:#fff;" onclick="closeTopSplitScanner(); openHybridScanner('VISUAL', 'BILL');">👁️ AI Scan</button>
           <button type="button" id="topTorchBtn" class="torch-btn" onclick="toggleTopScannerTorch()">🔦</button>
           <button type="button" class="scanner-close-pill" onclick="closeTopSplitScanner()">✕</button>
         </div>
@@ -496,11 +503,11 @@
       <button type="button" class="close-x" onclick="closeModal('shopSmartAddModal')">✕</button>
     </div>
     <div style="display:flex; flex-direction:column; gap:8px;">
-      <button type="button" class="list-card" style="cursor:pointer; text-align:left; background:var(--emerald-tint); border-color:rgba(5,150,105,0.25);" onclick="closeModal('shopSmartAddModal'); scanShopBarcodeLookup();">
+      <button type="button" class="list-card" style="cursor:pointer; text-align:left; background:var(--emerald-tint); border-color:rgba(5,150,105,0.25);" onclick="closeModal('shopSmartAddModal'); openHybridScanner('BARCODE', 'SHOP');">
         <div class="avatar-circle" style="background:#fff;">|||||</div>
         <div class="card-info">
-          <h4>1. QR / Barcode Scan</h4>
-          <small>Barcode scan karke detail dekhein ya naya item add karein</small>
+          <h4>1. QR / Barcode &amp; AI Scan</h4>
+          <small>Barcode ya product dikha kar detail dekhein ya naya item jodein</small>
         </div>
         <span style="font-weight:800; color:var(--emerald-deep);">→</span>
       </button>
@@ -514,6 +521,68 @@
         <span style="font-weight:800; color:var(--royal-deep);">→</span>
       </button>
     </div>
+  </div>
+</div>
+
+
+<!-- B2. TOP HYBRID SCANNER MODAL (QR / BARCODE + LIVE AI VISUAL PRODUCT SCAN) -->
+<div id="shopQrScannerModal" class="modal-backdrop top-scanner-modal">
+  <div class="modal-sheet motion-sheet">
+    <div class="modal-head">
+      <div class="hybrid-mode-switch" role="tablist" aria-label="Scanner Mode">
+        <button type="button" id="scannerTabBarcode" class="hybrid-mode-opt active" onclick="switchHybridScannerMode('BARCODE')">||||| Barcode</button>
+        <button type="button" id="scannerTabVisual" class="hybrid-mode-opt" onclick="switchHybridScannerMode('VISUAL')">👁️ AI Product Scan</button>
+      </div>
+      <button type="button" class="close-x" onclick="closeHybridScanner()">✕</button>
+    </div>
+
+    <!-- PANE 1: LIVE BARCODE / QR SCANNER -->
+    <div id="scannerPaneBarcode" style="display:flex; flex-direction:column; gap:8px;">
+      <div class="top-split-scanner" style="height:230px;">
+        <div id="shopInlineQrReader" style="width:100%; height:196px; overflow:hidden; background:#000;"></div>
+        <div class="scan-reticle-overlay">
+          <div class="scan-corner tl"></div>
+          <div class="scan-corner tr"></div>
+          <div class="scan-corner bl"></div>
+          <div class="scan-corner br"></div>
+          <div class="scan-laser"></div>
+        </div>
+        <div class="scanner-bottom-strip">
+          <span id="shopScanStatusText">⏳ Camera chalu ho raha hai...</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <button type="button" id="shopTorchBtn" class="torch-btn" onclick="toggleShopScannerTorch()">🔦</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="full-btn" style="background:var(--surface-soft); color:var(--ink); padding:10px; font-size:13px;" onclick="manualShopBarcodeFallback()">⌨️ Barcode Number Haath Se Likhein</button>
+    </div>
+
+    <!-- PANE 2: LIVE AI VISUAL PRODUCT RECOGNITION (ON-DEVICE MOBILENET + COLOR MATCH) -->
+    <div id="scannerPaneVisual" style="display:none; flex-direction:column; gap:8px;">
+      <div class="top-split-scanner visual-scanner-frame" style="height:220px;">
+        <video id="liveVisualVideo" autoplay playsinline muted></video>
+        <canvas id="liveVisualCanvas" width="224" height="224" style="display:none;"></canvas>
+        <div class="visual-reticle-box">
+          <div class="scan-corner tl"></div>
+          <div class="scan-corner tr"></div>
+          <div class="scan-corner bl"></div>
+          <div class="scan-corner br"></div>
+        </div>
+        <div class="scanner-bottom-strip">
+          <span id="visualScanStatusText">⏳ AI Vision taiyaar ho raha hai...</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <button type="button" id="visualSnapNowBtn" class="torch-btn" style="background:var(--emerald); color:#fff;" onclick="scanLiveVisualFrameNow()">🔍 Scan</button>
+            <button type="button" id="visualTorchBtn" class="torch-btn" onclick="toggleVisualScannerTorch()">🔦</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="liveVisualMatchesBox" class="visual-matches-list"></div>
+
+      <button type="button" id="visualAddNewFromFrameBtn" class="full-btn blue" style="padding:10px; font-size:13px;" onclick="addNewProductFromLiveVisualFrame()">📸 Is Photo Se Naya Product Banayein</button>
+    </div>
+
+    <div class="drawer-handle" style="margin:2px auto 0 auto;"></div>
   </div>
 </div>
 
@@ -640,18 +709,23 @@
   </div>
 </div>
 
-<!-- 5. SHOP ITEM QUICK ACTION MODAL -->
+<!-- 5. SHOP ITEM QUICK ACTION MODAL (PRO DETAIL CARD + 3-STAT STRIP + ACTIONS) -->
 <div id="shopItemQuickModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3 id="quickItemTitle">Product Details</h3>
+      <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+        <h3 id="quickItemTitle" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Product Details</h3>
+        <span id="quickItemTagBadge" class="quick-tag-chip" style="display:none;">NEW</span>
+      </div>
       <button type="button" class="close-x" onclick="closeModal('shopItemQuickModal')">✕</button>
     </div>
-    <div id="quickItemSummaryCard" class="list-card" style="background:var(--emerald-tint);"></div>
-    <div class="form-grid-2">
+    <div id="quickItemSummaryCard" class="quick-item-hero"></div>
+    <div id="quickItemStatsGrid" class="quick-stats-grid"></div>
+    <div class="quick-actions-bar">
       <button type="button" class="full-btn green" onclick="addQuickItemToBill()">➕ Bill Mein Jodein</button>
-      <button type="button" class="full-btn blue" onclick="editQuickItemFromShop()">✏️ Rate / Tag Edit</button>
+      <button type="button" class="full-btn blue" onclick="editQuickItemFromShop()">✏️ Edit</button>
+      <button type="button" id="quickItemDeleteBtn" class="quick-del-btn" onclick="deleteQuickItemFromShop()" title="Item Delete Karein" aria-label="Delete Item">🗑️</button>
     </div>
   </div>
 </div>
@@ -771,7 +845,7 @@
   </div>
 </div>
 
-<!-- 8. SIMPLIFIED ADD / EDIT PRODUCT MODAL (EXTRA BUTTON HIDES WHEN EXPANDED; GST HIDES IN KACHCHA MODE) -->
+<!-- 8. ADD / EDIT PRODUCT MODAL (AUTO-EXPAND ON EDIT, VOICE NAME+RATE, CONTINUOUS SAVE & NEXT) -->
 <div id="productModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -780,16 +854,18 @@
       <button type="button" class="close-x" onclick="closeModal('productModal')">✕</button>
     </div>
     <div class="minimal-form-card">
+      <div id="prodScanContextBanner" class="prod-scan-banner"></div>
+
       <div class="item-top-trio">
         <label class="item-square-thumb">
           <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleProductPhotoUpload(event)" />
           <div id="prodPhotoPreview">📸</div>
         </label>
         <div class="name-box-wrap">
-          <small>Product name</small>
+          <small>Product name (bol kar naam + rate)</small>
           <div class="name-input-row">
-            <input type="text" id="prodNameInput" placeholder="Write or speak..." />
-            <button type="button" class="inline-mic-btn" onclick="voiceFillField('prodNameInput')">🎤</button>
+            <input type="text" id="prodNameInput" placeholder="Naam ya 'Chini 45' bolein..." />
+            <button type="button" class="inline-mic-btn" onclick="voiceFillProductNameAndRate()" title="Bol Kar Naam Aur Rate Bharein">🎤</button>
           </div>
         </div>
         <div class="vertical-unit-switch">
@@ -838,7 +914,10 @@
         </div>
       </div>
 
-      <button type="button" class="full-btn gold" onclick="saveProductForm()">✔ Save Item</button>
+      <div id="prodSaveActionsRow" class="prod-save-actions">
+        <button type="button" id="prodSaveNextBtn" class="full-btn green" onclick="saveProductForm(true)">+ Save &amp; Next</button>
+        <button type="button" id="prodSaveDoneBtn" class="full-btn gold" onclick="saveProductForm(false)">✔ Save Item</button>
+      </div>
     </div>
   </div>
 </div>
@@ -964,7 +1043,13 @@
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <div style="display:flex; align-items:center; gap:5px;">
             <span class="minimal-toggle-label">Billing Type</span>
-            <button type="button" class="info-circle-btn" onclick="openFeatureInfo('GST')" title="GST Jankari">ⓘ</button>
+            <button type="button" class="info-clean-btn" onclick="openFeatureInfo('GST')" title="GST Jankari" aria-label="Billing Type Info">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+            </button>
           </div>
           <select id="billingTypeSelect" class="clean-mini-select" onchange="onBillingTypeSelectChange()">
             <option value="KACHCHA">Kachcha</option>
@@ -988,7 +1073,13 @@
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <div style="display:flex; align-items:center; gap:5px;">
             <span class="minimal-toggle-label">Loyalty Points</span>
-            <button type="button" class="info-circle-btn" onclick="openFeatureInfo('LOYALTY')" title="Loyalty Jankari">ⓘ</button>
+            <button type="button" class="info-clean-btn" onclick="openFeatureInfo('LOYALTY')" title="Loyalty Jankari" aria-label="Loyalty Points Info">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+            </button>
           </div>
           <select id="loyaltyEnabledSelect" class="clean-mini-select" onchange="saveLoyaltySettings()">
             <option value="OFF">OFF</option>
@@ -1045,19 +1136,24 @@
         </div>
         <div id="staffCodeDateLabel" style="font-size:11px; color:var(--ink-soft); margin-top:2px;">Sirf aaj ke liye valid • Kal naya code banayein</div>
 
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:8px;">
-          <div style="display:flex; align-items:center; gap:6px; background:#fff; padding:5px 10px; border-radius:10px; border:1.5px dashed var(--emerald);">
-            <span id="generatedStaffCodeBox" style="font-size:17px; font-weight:900; letter-spacing:3px;">******</span>
-            <button type="button" id="revealStaffCodeBtn" class="code-eye-btn" onclick="toggleRevealStaffCode()" title="Code Dekhein">ⓘ</button>
+        <div class="staff-code-action-row">
+          <div class="staff-code-left-group">
+            <div class="staff-code-pill-box">
+              <span id="generatedStaffCodeBox" class="staff-code-digits">******</span>
+              <button type="button" id="revealStaffCodeBtn" class="code-eye-icon-btn" onclick="toggleRevealStaffCode()" title="Code Dekhein / Chhupayein" aria-label="Toggle Staff Code Visibility">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+            <button type="button" class="gen-code-btn" onclick="generateStaffJoiningCode()">Generate Code</button>
           </div>
-          <div style="display:flex; gap:5px;">
-            <button type="button" class="mini-btn wa" style="padding:8px 10px; font-size:11.5px;" onclick="generateStaffJoiningCode()">Generate Code</button>
-            <button type="button" class="wa-share-pill wa-icon-only" onclick="shareStaffCodeWhatsApp()" title="WhatsApp Par Code Bhejein" aria-label="Share Code on WhatsApp">
+          <button type="button" class="wa-share-pill wa-icon-only" onclick="shareStaffCodeWhatsApp()" title="WhatsApp Par Code Bhejein" aria-label="Share Code on WhatsApp">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.96 1.38-.51.08-1.15.11-1.85-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.37 1.46.3.15.47.12.65-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.5.22.57.35.08.13.08.73-.16 1.41z"/>
               </svg>
             </button>
-          </div>
         </div>
 
         <div id="activeStaffDevicesList" style="display:flex; flex-direction:column; gap:5px; margin-top:9px;"></div>
