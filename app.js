@@ -1463,10 +1463,11 @@ async function fetchUniversalBarcodeData(code) {
 let shopQrScannerInstance = null;
 let shopQrScannerRunning = false;
 let shopQrNativeWatcher = null;
-let shopQrNudgeTimer = null;
+let shopQrAutoSwitchTimer = null;
 let shopQrTorchOn = false;
 let shopQrScanCooldown = 0;
 let currentBarcodeZoom = 2;
+let barcodeAutoSwitchDone = false;
 
 let liveVisualStream = null;
 let liveVisualLoopTimer = null;
@@ -1475,14 +1476,20 @@ let liveVisualBusy = false;
 let lastVisualBestId = null;
 let currentVisualZoom = 1;
 
+function setScannerHudStatus(text) {
+  const el = document.getElementById("shopScanStatusText");
+  if (el) el.innerText = text;
+}
+
 function openHybridScanner(mode = "BARCODE", ctx = "SHOP") {
   tapHaptic();
   playUiTick();
   closeTopSplitScanner();
   hybridScannerContext = ctx === "BILL" ? "BILL" : "SHOP";
   hybridScannerMode = mode === "VISUAL" ? "VISUAL" : "BARCODE";
+  barcodeAutoSwitchDone = (hybridScannerMode === "VISUAL");
   openModal("shopQrScannerModal");
-  switchHybridScannerMode(hybridScannerMode);
+  switchHybridScannerMode(hybridScannerMode, false);
 }
 
 function scanShopBarcodeLookup() {
@@ -1514,11 +1521,12 @@ async function setScannerZoomLevel(mode, level) {
     : (liveVisualStream ? liveVisualStream.getVideoTracks()[0] : null);
   if (track) {
     const ok = await applySmartTrackFocusAndZoom(track, level);
-    const statusEl = document.getElementById(mode === "BARCODE" ? "shopScanStatusText" : "visualScanStatusText");
-    if (ok && statusEl) {
-      statusEl.innerText = mode === "BARCODE"
-        ? `🔍 ${level}x Zoom • Barcode ko 15cm door rakhein`
-        : `🔍 ${level}x Zoom • Product box mein rakhein`;
+    if (ok) {
+      setScannerHudStatus(
+        mode === "BARCODE"
+          ? `${level}x Zoom • Barcode camera ke saamne rakhein`
+          : `${level}x Zoom • Product box mein rakhein`
+      );
     }
   }
 }
@@ -1528,7 +1536,6 @@ async function triggerScannerTapFocus(mode) {
   const track = mode === "BARCODE"
     ? getActiveVideoTrackFromContainer("shopInlineQrReader")
     : (liveVisualStream ? liveVisualStream.getVideoTracks()[0] : null);
-  const statusEl = document.getElementById(mode === "BARCODE" ? "shopScanStatusText" : "visualScanStatusText");
   if (!track || !track.applyConstraints) return;
   try {
     const caps = (typeof track.getCapabilities === "function") ? (track.getCapabilities() || {}) : {};
@@ -1542,31 +1549,48 @@ async function triggerScannerTapFocus(mode) {
         }, 280);
       }
     }
+    const statusEl = document.getElementById("shopScanStatusText");
     if (statusEl) {
       const prev = statusEl.innerText;
       statusEl.innerText = "🎯 Focus lock kiya gaya...";
       setTimeout(() => {
         if (statusEl.innerText === "🎯 Focus lock kiya gaya...") statusEl.innerText = prev;
-      }, 950);
+      }, 900);
     }
   } catch (e) {}
 }
 
-async function switchHybridScannerMode(mode) {
+async function switchHybridScannerMode(mode, isManualTap = false) {
   playUiTick();
   hybridScannerMode = mode === "VISUAL" ? "VISUAL" : "BARCODE";
+
+  // If user manually switches back to Barcode, don't force auto-switch again
+  if (isManualTap && hybridScannerMode === "BARCODE") {
+    barcodeAutoSwitchDone = true;
+  }
 
   const tabBar = document.getElementById("scannerTabBarcode");
   const tabVis = document.getElementById("scannerTabVisual");
   const paneBar = document.getElementById("scannerPaneBarcode");
   const paneVis = document.getElementById("scannerPaneVisual");
-  const nudgeEl = document.getElementById("autoSwitchToAiPrompt");
+  const barZoom = document.getElementById("barcodeZoomGroup");
+  const visZoom = document.getElementById("visualZoomGroup");
+  const shutterWrap = document.getElementById("visualShutterWrap");
+  const matchesBox = document.getElementById("liveVisualMatchesBox");
+  const torchBtn = document.getElementById("scannerTorchBtn");
 
-  if (tabBar) tabBar.className = "hybrid-mode-opt" + (hybridScannerMode === "BARCODE" ? " active" : "");
-  if (tabVis) tabVis.className = "hybrid-mode-opt" + (hybridScannerMode === "VISUAL" ? " active" : "");
-  if (paneBar) paneBar.style.display = hybridScannerMode === "BARCODE" ? "flex" : "none";
-  if (paneVis) paneVis.style.display = hybridScannerMode === "VISUAL" ? "flex" : "none";
-  if (nudgeEl) nudgeEl.style.display = "none";
+  if (tabBar) tabBar.className = "fs-mode-opt" + (hybridScannerMode === "BARCODE" ? " active" : "");
+  if (tabVis) tabVis.className = "fs-mode-opt" + (hybridScannerMode === "VISUAL" ? " active" : "");
+  if (paneBar) paneBar.style.display = hybridScannerMode === "BARCODE" ? "block" : "none";
+  if (paneVis) paneVis.style.display = hybridScannerMode === "VISUAL" ? "block" : "none";
+  if (barZoom) barZoom.style.display = hybridScannerMode === "BARCODE" ? "inline-flex" : "none";
+  if (visZoom) visZoom.style.display = hybridScannerMode === "VISUAL" ? "inline-flex" : "none";
+  if (shutterWrap) shutterWrap.style.visibility = hybridScannerMode === "VISUAL" ? "visible" : "hidden";
+  if (matchesBox) {
+    matchesBox.style.display = "none";
+    matchesBox.innerHTML = "";
+  }
+  if (torchBtn) torchBtn.classList.remove("active");
 
   if (hybridScannerMode === "BARCODE") {
     stopLiveVisualScannerEngineOnly();
@@ -1577,6 +1601,11 @@ async function switchHybridScannerMode(mode) {
     await new Promise(r => setTimeout(r, 110));
     startLiveVisualScannerEngine();
   }
+}
+
+function toggleActiveHybridTorch() {
+  if (hybridScannerMode === "BARCODE") toggleShopScannerTorch();
+  else toggleVisualScannerTorch();
 }
 
 function stopHybridScannerEnginesOnly() {
@@ -1595,17 +1624,14 @@ function closeShopQrScanner() {
 
 async function startHybridBarcodeEngine() {
   stopShopQrScannerEngineOnly();
-  const statusEl = document.getElementById("shopScanStatusText");
-  const nudgeEl = document.getElementById("autoSwitchToAiPrompt");
-  if (nudgeEl) nudgeEl.style.display = "none";
-  if (statusEl) statusEl.innerText = "⏳ HD Camera chalu ho raha hai...";
+  setScannerHudStatus("HD Camera chalu ho raha hai...");
   updateZoomPillUI("BARCODE", 2);
   shopQrScannerRunning = true;
 
   const ok = await ensureQrScannerLoaded();
   if (!shopQrScannerRunning || hybridScannerMode !== "BARCODE") return;
   if (!ok || typeof Html5Qrcode === "undefined") {
-    if (statusEl) statusEl.innerText = "⚠️ Scanner load nahi hua";
+    setScannerHudStatus("⚠️ Scanner load nahi hua");
     return;
   }
 
@@ -1626,41 +1652,41 @@ async function startHybridBarcodeEngine() {
       stopShopQrScannerEngineOnly();
       return;
     }
-    if (statusEl) statusEl.innerText = "📷 2x Auto-Zoom • Barcode ko 15cm door rakhein";
+    setScannerHudStatus("2x Auto-Zoom • Barcode camera ke saamne rakhein");
     clearInterval(shopQrNativeWatcher);
     shopQrNativeWatcher = startNativeVideoBarcodeWatcher("shopInlineQrReader", onDecoded);
 
-    // Show subtle 1-tap AI Product Scan nudge after 3.5s if no barcode is detected
-    clearTimeout(shopQrNudgeTimer);
-    shopQrNudgeTimer = setTimeout(() => {
-      if (shopQrScannerRunning && hybridScannerMode === "BARCODE") {
-        const nudge = document.getElementById("autoSwitchToAiPrompt");
-        if (nudge) nudge.style.display = "block";
-      }
-    }, 3500);
+    // Silent automatic handoff to AI Scan after 3.5s if no barcode is detected (first open only)
+    clearTimeout(shopQrAutoSwitchTimer);
+    if (!barcodeAutoSwitchDone) {
+      shopQrAutoSwitchTimer = setTimeout(() => {
+        if (shopQrScannerRunning && hybridScannerMode === "BARCODE" && !barcodeAutoSwitchDone) {
+          barcodeAutoSwitchDone = true;
+          switchHybridScannerMode("VISUAL", false);
+        }
+      }, 3500);
+    }
   } catch (e) {
     shopQrScannerInstance = null;
     const errText = String(e && (e.name || e.message || e) || "");
-    if (statusEl) {
-      statusEl.innerText = /NotAllowedError|PermissionDenied/i.test(errText)
+    setScannerHudStatus(
+      /NotAllowedError|PermissionDenied/i.test(errText)
         ? "⚠️ Browser address bar se Camera Allow karein"
-        : "⚠️ Camera start nahi hua — Dobara try karein";
-    }
+        : "⚠️ Camera start nahi hua — Dobara try karein"
+    );
   }
 }
 
 function stopShopQrScannerEngineOnly() {
   shopQrScannerRunning = false;
   shopQrTorchOn = false;
-  clearTimeout(shopQrNudgeTimer);
-  shopQrNudgeTimer = null;
-  const nudgeEl = document.getElementById("autoSwitchToAiPrompt");
-  if (nudgeEl) nudgeEl.style.display = "none";
+  clearTimeout(shopQrAutoSwitchTimer);
+  shopQrAutoSwitchTimer = null;
   if (shopQrNativeWatcher) {
     clearInterval(shopQrNativeWatcher);
     shopQrNativeWatcher = null;
   }
-  const tBtn = document.getElementById("shopTorchBtn");
+  const tBtn = document.getElementById("scannerTorchBtn");
   if (tBtn) tBtn.classList.remove("active");
   if (shopQrScannerInstance) {
     const inst = shopQrScannerInstance;
@@ -1674,8 +1700,8 @@ async function toggleShopScannerTorch() {
   try {
     shopQrTorchOn = !shopQrTorchOn;
     await shopQrScannerInstance.applyVideoConstraints({ advanced: [{ torch: shopQrTorchOn }] });
-    const tBtn = document.getElementById("shopTorchBtn");
-    if (tBtn) tBtn.className = "torch-btn" + (shopQrTorchOn ? " active" : "");
+    const tBtn = document.getElementById("scannerTorchBtn");
+    if (tBtn) tBtn.classList.toggle("active", shopQrTorchOn);
   } catch (e) {}
 }
 
@@ -1751,7 +1777,6 @@ function hasEnoughVisualContrast(canvas) {
     const mean = sum / n;
     const std = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
     const avgSat = satSum / n;
-    // Reject flat blank walls / uniform gray/brown fabric textures with very low contrast & saturation
     return std >= 20 || avgSat >= 24;
   } catch (e) {
     return true;
@@ -1760,23 +1785,20 @@ function hasEnoughVisualContrast(canvas) {
 
 async function startLiveVisualScannerEngine() {
   stopLiveVisualScannerEngineOnly();
-  const statusEl = document.getElementById("visualScanStatusText");
   const matchesBox = document.getElementById("liveVisualMatchesBox");
   const videoEl = document.getElementById("liveVisualVideo");
   lastVisualBestId = null;
   updateZoomPillUI("VISUAL", 1);
 
-  if (statusEl) statusEl.innerText = "⏳ Camera aur AI Vision chalu ho raha hai...";
+  setScannerHudStatus("AI Scan chalu ho raha hai...");
   if (matchesBox) {
-    const photoCount = getShop().products.filter(p => !!p.photo).length;
-    matchesBox.innerHTML = photoCount === 0
-      ? `<div class="visual-empty-hint">Abhi kisi item mein photo save nahi hai. Neeche <b>Is Photo Se Naya Product Banayein</b> dabayein.</div>`
-      : `<div class="visual-empty-hint">📦 Product ko upar blue box ke andar rakhein — AI apne aap pehchaanega...</div>`;
+    matchesBox.style.display = "none";
+    matchesBox.innerHTML = "";
   }
 
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      if (statusEl) statusEl.innerText = "⚠️ Camera support nahi mila";
+      setScannerHudStatus("⚠️ Camera support nahi mila");
       return;
     }
     try {
@@ -1799,26 +1821,25 @@ async function startLiveVisualScannerEngine() {
     await applySmartTrackFocusAndZoom(track, 1.0);
   } catch (e) {
     const errText = String(e && (e.name || e.message || e) || "");
-    if (statusEl) {
-      statusEl.innerText = /NotAllowedError|PermissionDenied/i.test(errText)
+    setScannerHudStatus(
+      /NotAllowedError|PermissionDenied/i.test(errText)
         ? "⚠️ Browser address bar se Camera Allow karein"
-        : "⚠️ Camera start nahi hua";
-    }
+        : "⚠️ Camera start nahi hua"
+    );
     return;
   }
 
-  if (statusEl) {
-    statusEl.innerText = aiVisionModel
-      ? "👁️ AI Vision Ready • Product camera ke saamne rakhein"
-      : "⚡ Live Scan chalu • AI model load ho raha hai...";
-  }
+  setScannerHudStatus(
+    aiVisionModel
+      ? "AI Scan Active • Product dikhayein ya Click to Add"
+      : "AI Scan Active • Click to Add se naya item jodein"
+  );
 
   ensureAiVisionModelLoaded().then(async (model) => {
     if (model) {
       await backfillProductVisualEmbeddings();
       if (liveVisualStream && hybridScannerMode === "VISUAL") {
-        const st = document.getElementById("visualScanStatusText");
-        if (st) st.innerText = "👁️ AI Vision Active • Product camera ke saamne rakhein";
+        setScannerHudStatus("AI Scan Active • Product dikhayein ya Click to Add");
       }
     }
   });
@@ -1838,8 +1859,13 @@ function stopLiveVisualScannerEngineOnly() {
     clearInterval(liveVisualLoopTimer);
     liveVisualLoopTimer = null;
   }
-  const tBtn = document.getElementById("visualTorchBtn");
+  const tBtn = document.getElementById("scannerTorchBtn");
   if (tBtn) tBtn.classList.remove("active");
+  const matchesBox = document.getElementById("liveVisualMatchesBox");
+  if (matchesBox) {
+    matchesBox.style.display = "none";
+    matchesBox.innerHTML = "";
+  }
   const videoEl = document.getElementById("liveVisualVideo");
   if (videoEl) {
     try { videoEl.pause(); } catch (e) {}
@@ -1858,8 +1884,8 @@ async function toggleVisualScannerTorch() {
   try {
     liveVisualTorchOn = !liveVisualTorchOn;
     await track.applyConstraints({ advanced: [{ torch: liveVisualTorchOn }] });
-    const tBtn = document.getElementById("visualTorchBtn");
-    if (tBtn) tBtn.className = "torch-btn" + (liveVisualTorchOn ? " active" : "");
+    const tBtn = document.getElementById("scannerTorchBtn");
+    if (tBtn) tBtn.classList.toggle("active", liveVisualTorchOn);
   } catch (e) {}
 }
 
@@ -1885,17 +1911,22 @@ async function scanLiveVisualFrameNow(isAutoLoop = false) {
   if (liveVisualBusy || !liveVisualStream || hybridScannerMode !== "VISUAL") return;
   const photoProducts = getShop().products.filter(p => !!p.photo);
   const matchesBox = document.getElementById("liveVisualMatchesBox");
-  const statusEl = document.getElementById("visualScanStatusText");
-  if (!photoProducts.length) return;
+  if (!photoProducts.length) {
+    if (matchesBox) {
+      matchesBox.style.display = "none";
+      matchesBox.innerHTML = "";
+    }
+    return;
+  }
 
   const canvas = captureCenterCropFromLiveVideo(224);
   if (!canvas) return;
 
-  // Reject uniform empty backgrounds / sofa fabric before running match
   if (!hasEnoughVisualContrast(canvas)) {
     lastVisualBestId = null;
     if (matchesBox) {
-      matchesBox.innerHTML = `<div class="visual-empty-hint">📦 Product ko paas aur roshni mein blue box ke andar rakhein</div>`;
+      matchesBox.style.display = "none";
+      matchesBox.innerHTML = "";
     }
     return;
   }
@@ -1923,7 +1954,6 @@ async function scanLiveVisualFrameNow(isAutoLoop = false) {
     const best = scored[0];
     const second = scored[1];
 
-    // Strict confidence + margin filter: eliminates false positives on empty surfaces / backgrounds
     let confidentMatches = [];
     if (best) {
       const margin = second ? (best.score - second.score) : 99;
@@ -1934,24 +1964,26 @@ async function scanLiveVisualFrameNow(isAutoLoop = false) {
       if (passesStrict) {
         confidentMatches = scored
           .filter((m, idx) => idx === 0 || (m.score >= 80 && (best.score - m.score) <= 7))
-          .slice(0, 3);
+          .slice(0, 2);
       }
     }
 
     if (!matchesBox) return;
     if (!confidentMatches.length) {
       lastVisualBestId = null;
-      matchesBox.innerHTML = `<div class="visual-empty-hint">📦 Product ko paas aur roshni mein blue box ke andar rakhein</div>`;
+      matchesBox.style.display = "none";
+      matchesBox.innerHTML = "";
       return;
     }
 
     if (best.p.id !== lastVisualBestId) {
       lastVisualBestId = best.p.id;
       playMarimbaScanMatch();
-      if (statusEl) statusEl.innerText = `✅ Pehchaan liya: ${best.p.name} (₹${best.p.sell})`;
+      setScannerHudStatus(`✅ Mila: ${best.p.name} (₹${best.p.sell})`);
     }
 
     const actionText = hybridScannerContext === "BILL" ? "+ Bill" : "Dekhein →";
+    matchesBox.style.display = "flex";
     matchesBox.innerHTML = confidentMatches.map((m, idx) => {
       const isStrong = idx === 0 && m.score >= 86;
       return `
@@ -1989,6 +2021,8 @@ function onLiveVisualMatchSelected(prodId) {
 }
 
 function addNewProductFromLiveVisualFrame() {
+  tapHaptic();
+  playAddChime();
   const canvas = captureCenterCropFromLiveVideo(160);
   let capturedUrl = "";
   let capturedVis = null;
@@ -2069,16 +2103,21 @@ function renderMyShopCatalog() {
   if (shopTagFilter !== "ALL") list = list.filter(p => p.tag === shopTagFilter);
   if (rawQuery.trim()) list = list.filter(p => isFuzzyProductMatch(p.name, rawQuery));
 
+  // Alphabetical A–Z sorting for fast visual scanning
+  list = [...list].sort((a, b) => (a.name || "").localeCompare(b.name || "", "en", { sensitivity: "base" }));
+
   document.getElementById("shopCatalogTitle").innerText = String(list.length);
   document.getElementById("shopCatalogGrid").innerHTML = list.length === 0
-    ? `<div class="parchi-empty" style="grid-column:span 3; padding:26px 8px;">Koi item nahi mila. Neeche <b>Scan</b> ya <b>+</b> se naya item jodein.</div>`
+    ? `<div class="parchi-empty" style="grid-column:span 4; padding:26px 8px;">Koi item nahi mila. Neeche <b>Scan</b> ya <b>+</b> se naya item jodein.</div>`
     : list.map(p => `
       <div class="photo-tile" onclick="openShopItemQuickModal('${p.id}')">
         ${p.tag === "NEW" ? `<span class="tile-badge new">NEW</span>` : p.tag === "CLEARANCE" ? `<span class="tile-badge sale">SALE</span>` : ''}
         ${p.stock === 0 ? `<span class="out-pill">Out</span>` : ''}
         ${renderProductVisual(p, true)}
-        <div class="name">${p.name}</div>
-        <div class="rate">₹${p.sell}</div>
+        <div class="shop-tile-meta">
+          <div class="name">${p.name}</div>
+          <div class="rate">₹${p.sell}</div>
+        </div>
       </div>
     `).join("");
 }
@@ -2174,32 +2213,10 @@ function deleteQuickItemFromShop() {
   speak(`${item.name} delete ho gaya.`);
 }
 
-/* ==================== VISUAL VOICE SEARCH INDICATOR ENGINE ==================== */
+/* ==================== CLEAN INLINE VOICE SEARCH (NO EXTRA STRIP; TAP RED MIC TO STOP) ==================== */
 let activeVoiceSearchRec = null;
 let activeVoiceSearchCleanup = null;
 let activeVoiceSafetyTimer = null;
-
-function ensureVoiceIndicatorForSearchBar(inputEl) {
-  const bar = inputEl ? inputEl.closest(".search-bar") : null;
-  if (!bar) return null;
-  const indId = "voiceInd_" + inputEl.id;
-  let ind = document.getElementById(indId);
-  if (!ind) {
-    ind = document.createElement("div");
-    ind.id = indId;
-    ind.className = "voice-search-indicator";
-    ind.innerHTML = `
-      <div style="display:flex; align-items:center; gap:7px;">
-        <span class="voice-dot-live"></span>
-        <span>🎙️ Voice search sun raha hoon... item bolein</span>
-      </div>
-      <button type="button" onclick="stopActiveVoiceSearch()" style="background:#ef4444; color:#fff; border:none; padding:3px 8px; border-radius:7px; font-weight:800; font-size:11px; cursor:pointer;">Stop</button>
-    `;
-    const container = bar.parentElement;
-    if (container) container.insertBefore(ind, bar.nextSibling);
-  }
-  return ind;
-}
 
 function stopActiveVoiceSearch() {
   clearTimeout(activeVoiceSafetyTimer);
@@ -2222,7 +2239,10 @@ function startVisualVoiceSearch(inputId, onRecognized) {
     return;
   }
 
+  // Tap red active mic again to manually stop voice search
   if (activeVoiceSearchRec) {
+    tapHaptic();
+    playUiTick();
     stopActiveVoiceSearch();
     return;
   }
@@ -2232,22 +2252,19 @@ function startVisualVoiceSearch(inputId, onRecognized) {
   const bar = inputEl.closest(".search-bar");
   const micBtn = bar ? bar.querySelector(".mic-mini") : null;
   const origPlaceholder = inputEl.placeholder;
-  const indicator = ensureVoiceIndicatorForSearchBar(inputEl);
 
   tapHaptic();
   playUiTick();
 
   inputEl.value = "";
-  inputEl.placeholder = "🎙️ Sun raha hoon... item ka naam bolein";
+  inputEl.placeholder = "🎙️ Sun raha hoon... item bolein";
   if (bar) bar.classList.add("voice-listening-bar");
   if (micBtn) micBtn.classList.add("voice-active");
-  if (indicator) indicator.classList.add("show");
 
   activeVoiceSearchCleanup = () => {
     inputEl.placeholder = origPlaceholder;
     if (bar) bar.classList.remove("voice-listening-bar");
     if (micBtn) micBtn.classList.remove("voice-active");
-    if (indicator) indicator.classList.remove("show");
   };
 
   try {
@@ -4129,7 +4146,7 @@ function switchProfileTab(tab) {
   ["Plan", "Settings", "Staff"].forEach(t => {
     const tabBtn = document.getElementById("profTab" + t);
     const paneEl = document.getElementById("profPane" + t);
-    if (tabBtn) tabBtn.className = "del-opt" + (tab === t.toUpperCase() ? " active" : "");
+    if (tabBtn) tabBtn.className = "profile-seg-opt" + (tab === t.toUpperCase() ? " active" : "");
     if (paneEl) paneEl.style.display = tab === t.toUpperCase() ? "flex" : "none";
   });
 }
@@ -4226,7 +4243,7 @@ function renderProfileModal() {
   const onOrder = !!shop.onlineOrdersEnabled;
   const onOrderStrip = document.getElementById("onlineOrderStrip");
   const onOrderBtn = document.getElementById("onlineOrderToggleBtn");
-  if (onOrderStrip) onOrderStrip.className = "minimal-toggle-strip" + (onOrder ? "" : " is-off");
+  if (onOrderStrip) onOrderStrip.className = "setting-row-modern" + (onOrder ? "" : " is-off");
   if (onOrderBtn) {
     onOrderBtn.className = "state-pill-toggle" + (onOrder ? " is-on" : "");
     onOrderBtn.innerText = onOrder ? "ON" : "OFF";
@@ -4670,7 +4687,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v13';
+    const CACHE = 'dukaansathi-modular-v14';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
