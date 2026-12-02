@@ -603,74 +603,104 @@
 </div>
 
 
-<!-- B2. TOP HYBRID SCANNER MODAL (TOP CAMERA + AUTO-ZOOM + BOTTOM THUMB CONTROLS) -->
-<div id="shopQrScannerModal" class="modal-backdrop top-scanner-modal">
-  <div class="modal-sheet motion-sheet">
-    <!-- PANE 1: LIVE HD BARCODE / QR SCANNER (AUTO-ZOOM + TAP TO FOCUS) -->
-    <div id="scannerPaneBarcode" style="display:flex; flex-direction:column; gap:8px;">
-      <div class="top-split-scanner scanner-hd-box" style="height:244px;" onclick="triggerScannerTapFocus('BARCODE')">
-        <div id="shopInlineQrReader" style="width:100%; height:208px; overflow:hidden; background:#000;"></div>
-        <div class="scan-reticle-overlay">
+<!-- B2. FULL-SCREEN NATIVE-CAMERA HYBRID SCANNER (BARCODE + LIVE AI SCAN, 100% ONE-HAND THUMB UI) -->
+<div id="shopQrScannerModal" class="modal-backdrop fullscreen-scanner-modal">
+  <div class="fullscreen-scanner-shell">
+    <!-- Top Floating Live Status Pill -->
+    <div class="scanner-top-hud">
+      <div id="scannerLiveStatusPill" class="scanner-status-pill">
+        <span class="scanner-live-dot"></span>
+        <span id="shopScanStatusText">HD Camera chalu ho raha hai...</span>
+      </div>
+    </div>
+
+    <!-- Full-Screen Viewfinder Stage -->
+    <div class="scanner-viewport-stage" onclick="triggerScannerTapFocus(hybridScannerMode)">
+      <!-- BARCODE LIVE CAMERA PANE -->
+      <div id="scannerPaneBarcode" class="scanner-full-pane">
+        <div id="shopInlineQrReader" class="scanner-full-reader"></div>
+        <div class="fs-barcode-reticle">
           <div class="scan-corner tl"></div>
           <div class="scan-corner tr"></div>
           <div class="scan-corner bl"></div>
           <div class="scan-corner br"></div>
           <div class="scan-laser"></div>
         </div>
-        <!-- Hardware Zoom Pills Overlay (1x | 2x | 3x) -->
-        <div class="scanner-zoom-pills" onclick="event.stopPropagation()">
-          <button type="button" id="barZoom1Btn" class="zoom-chip" onclick="setScannerZoomLevel('BARCODE', 1)">1x</button>
-          <button type="button" id="barZoom2Btn" class="zoom-chip active" onclick="setScannerZoomLevel('BARCODE', 2)">2x</button>
-          <button type="button" id="barZoom3Btn" class="zoom-chip" onclick="setScannerZoomLevel('BARCODE', 3)">3x</button>
-        </div>
-        <div class="scanner-bottom-strip" onclick="event.stopPropagation()">
-          <span id="shopScanStatusText">⏳ HD Camera chalu ho raha hai...</span>
-          <button type="button" id="shopTorchBtn" class="torch-btn" onclick="toggleShopScannerTorch()" title="Flash Light">🔦</button>
-        </div>
       </div>
 
-      <!-- Subtle Auto-Switch Prompt (appears after 3.5s if no barcode detected) -->
-      <button type="button" id="autoSwitchToAiPrompt" class="ai-nudge-pill" style="display:none;" onclick="switchHybridScannerMode('VISUAL')">
-        <span>👁️ Barcode nahi mil raha? 1-Tap AI Product Scan karein →</span>
-      </button>
-    </div>
-
-    <!-- PANE 2: LIVE AI VISUAL PRODUCT RECOGNITION (STRICT CONFIDENCE + AUTO-ZOOM) -->
-    <div id="scannerPaneVisual" style="display:none; flex-direction:column; gap:8px;">
-      <div class="top-split-scanner visual-scanner-frame" style="height:226px;" onclick="triggerScannerTapFocus('VISUAL')">
-        <video id="liveVisualVideo" autoplay playsinline muted></video>
+      <!-- AI VISUAL PRODUCT RECOGNITION PANE -->
+      <div id="scannerPaneVisual" class="scanner-full-pane" style="display:none;">
+        <video id="liveVisualVideo" class="scanner-full-video" autoplay playsinline muted></video>
         <canvas id="liveVisualCanvas" width="224" height="224" style="display:none;"></canvas>
-        <div class="visual-reticle-box">
+        <div class="fs-visual-reticle">
           <div class="scan-corner tl"></div>
           <div class="scan-corner tr"></div>
           <div class="scan-corner bl"></div>
           <div class="scan-corner br"></div>
         </div>
-        <div class="scanner-zoom-pills" onclick="event.stopPropagation()">
-          <button type="button" id="visZoom1Btn" class="zoom-chip active" onclick="setScannerZoomLevel('VISUAL', 1)">1x</button>
-          <button type="button" id="visZoom2Btn" class="zoom-chip" onclick="setScannerZoomLevel('VISUAL', 2)">2x</button>
-        </div>
-        <div class="scanner-bottom-strip" onclick="event.stopPropagation()">
-          <span id="visualScanStatusText">⏳ AI Vision taiyaar ho raha hai...</span>
-          <div style="display:flex; gap:5px; align-items:center;">
-            <button type="button" id="visualSnapNowBtn" class="torch-btn" style="background:var(--emerald); color:#fff;" onclick="scanLiveVisualFrameNow()">🔍 Scan</button>
-            <button type="button" id="visualTorchBtn" class="torch-btn" onclick="toggleVisualScannerTorch()" title="Flash Light">🔦</button>
-          </div>
-        </div>
       </div>
-
-      <div id="liveVisualMatchesBox" class="visual-matches-list"></div>
-
-      <button type="button" id="visualAddNewFromFrameBtn" class="full-btn blue" style="padding:10px; font-size:13px;" onclick="addNewProductFromLiveVisualFrame()">📸 Is Photo Se Naya Product Banayein</button>
     </div>
 
-    <!-- THUMB-ZONE BOTTOM CONTROL BAR (Mode Switch + Close at bottom — No stretching up!) -->
-    <div class="scanner-thumb-footer">
-      <div class="hybrid-mode-switch" role="tablist" aria-label="Scanner Mode">
-        <button type="button" id="scannerTabBarcode" class="hybrid-mode-opt active" onclick="switchHybridScannerMode('BARCODE')">||||| Barcode</button>
-        <button type="button" id="scannerTabVisual" class="hybrid-mode-opt" onclick="switchHybridScannerMode('VISUAL')">👁️ AI Scan</button>
+    <!-- Bottom Thumb-Zone Camera Controls Dock (Zero Hand Stretch) -->
+    <div class="scanner-bottom-dock" onclick="event.stopPropagation()">
+      <!-- Floating AI Match Cards (Appears ONLY when a confident match is detected) -->
+      <div id="liveVisualMatchesBox" class="fs-visual-matches" style="display:none;"></div>
+
+      <!-- Thumb-Reachable Zoom Pills (Centered above shutter) -->
+      <div id="barcodeZoomGroup" class="fs-zoom-bar">
+        <button type="button" id="barZoom1Btn" class="zoom-chip" onclick="setScannerZoomLevel('BARCODE', 1)">1x</button>
+        <button type="button" id="barZoom2Btn" class="zoom-chip active" onclick="setScannerZoomLevel('BARCODE', 2)">2x</button>
+        <button type="button" id="barZoom3Btn" class="zoom-chip" onclick="setScannerZoomLevel('BARCODE', 3)">3x</button>
       </div>
-      <button type="button" class="close-x" onclick="closeHybridScanner()" title="Scanner Band Karein" aria-label="Close Scanner">✕</button>
+      <div id="visualZoomGroup" class="fs-zoom-bar" style="display:none;">
+        <button type="button" id="visZoom1Btn" class="zoom-chip active" onclick="setScannerZoomLevel('VISUAL', 1)">1x</button>
+        <button type="button" id="visZoom2Btn" class="zoom-chip" onclick="setScannerZoomLevel('VISUAL', 2)">2x</button>
+      </div>
+
+      <!-- Native-Camera Action Row: Torch (Left) | Round Shutter "Click to Add" (Center) | Close X (Right) -->
+      <div class="fs-shutter-row">
+        <button type="button" id="scannerTorchBtn" class="fs-glass-circle" onclick="toggleActiveHybridTorch()" title="Flash Light" aria-label="Toggle Flashlight">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </button>
+
+        <div id="visualShutterWrap" class="fs-shutter-center" style="visibility:hidden;">
+          <button type="button" id="visualAddNewFromFrameBtn" class="fs-shutter-btn" onclick="addNewProductFromLiveVisualFrame()" title="Photo Click Karke Naya Product Jodein" aria-label="Click to Add New Product">
+            <span class="fs-shutter-core">
+              <span>Click to</span>
+              <strong>Add</strong>
+            </span>
+          </button>
+        </div>
+
+        <button type="button" class="fs-glass-circle close" onclick="closeHybridScanner()" title="Scanner Band Karein" aria-label="Close Scanner">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Sleek Bottom Dark-Glass Mode Switcher -->
+      <div class="fs-mode-switch" role="tablist" aria-label="Scanner Mode">
+        <button type="button" id="scannerTabBarcode" class="fs-mode-opt active" onclick="switchHybridScannerMode('BARCODE', true)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="4" y2="18"></line>
+            <line x1="9" y1="6" x2="9" y2="18"></line>
+            <line x1="14" y1="6" x2="14" y2="18"></line>
+            <line x1="19" y1="6" x2="19" y2="18"></line>
+          </svg>
+          <span>Barcode</span>
+        </button>
+        <button type="button" id="scannerTabVisual" class="fs-mode-opt" onclick="switchHybridScannerMode('VISUAL', true)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span>AI Scan</span>
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -1047,194 +1077,273 @@
   </div>
 </div>
 
-<!-- 10. SINGLE-STORE MY PROFILE, PLANS, PER-DAY STAFF CODE & MINIMAL SETTINGS -->
+<!-- 10. MODERN MINIMAL MY PROFILE (HERO + MY PLAN + SETTINGS + STAFF LOCK) -->
 <div id="profileModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet profile-sheet-modern">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3>My Profile</h3>
-      <button type="button" class="close-x" onclick="closeModal('profileModal')">✕</button>
+      <h3 class="profile-sheet-title">My Profile</h3>
+      <button type="button" class="close-x" onclick="closeModal('profileModal')" aria-label="Close Profile">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
     </div>
-    <div class="profile-hero-card">
-      <label class="profile-avatar-upload">
+
+    <!-- Store Identity Hero Card -->
+    <div class="profile-hero-modern">
+      <label class="profile-avatar-modern" title="Store Logo Badlein">
         <input type="file" accept="image/*" style="display:none;" onchange="handleStoreLogoUpload(event)" />
         <div id="profileLogoPreview">SK</div>
-        <span class="cam-badge-mini">📷</span>
+        <span class="cam-badge-svg" aria-hidden="true">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+        </span>
       </label>
-      <div style="flex:1; min-width:0;">
-        <div style="display:flex; align-items:center; gap:6px;">
-          <h4 id="profileStoreNameText" style="font-size:16px; font-weight:800;">Sharma Kirana</h4>
-          <button type="button" onclick="editStoreNameInline()" style="background:none; border:none; font-size:14px; cursor:pointer;">✏️</button>
-        </div>
-        <div id="profilePhoneText" style="font-size:12px; font-weight:700; color:var(--ink-soft);">9876543210 • <span id="profileCategoryBadge">KIRANA</span></div>
-      </div>
-      <div style="display:flex; gap:5px;">
-        <button type="button" class="outline-pill-btn" onclick="lockAppPinNow()">🔒 PIN</button>
-        <button type="button" class="outline-pill-btn" onclick="openOnboardingWizard()">+ Store</button>
-        <button type="button" class="danger-icon-btn" onclick="deleteShopAccount()">🗑️</button>
-      </div>
-    </div>
 
-    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
-      <button type="button" id="profTabPlan" class="del-opt active" onclick="switchProfileTab('PLAN')">My Plan</button>
-      <button type="button" id="profTabSettings" class="del-opt" onclick="switchProfileTab('SETTINGS')">Settings</button>
-      <button type="button" id="profTabStaff" class="del-opt" onclick="switchProfileTab('STAFF')">Staff Lock</button>
-    </div>
-
-    <!-- Subscription Plans (Clean during Free Trial; tap any plan to view full features popup) -->
-    <div id="profPanePlan" style="display:flex; flex-direction:column; gap:9px;">
-      <div class="trial-status-card">
-        <div>
-          <div id="activePlanLabel" style="font-size:14px; font-weight:800; color:var(--emerald-deep);">Free trial active</div>
-          <div id="planStaffQuotaHint" style="font-size:11px; color:var(--ink-soft);">Staff limit: 1 active device</div>
+      <div class="profile-hero-info">
+        <div class="profile-name-row">
+          <h4 id="profileStoreNameText">Sharma Kirana</h4>
+          <button type="button" class="profile-inline-edit" onclick="editStoreNameInline()" title="Dukaan Ka Naam Badlein" aria-label="Edit Store Name">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+          </button>
         </div>
-        <div style="text-align:right;">
-          <div id="trialDaysLeftVal" style="font-size:21px; font-weight:900; color:var(--emerald-deep);">14</div>
-          <div style="font-size:10.5px; font-weight:700; color:var(--ink-soft);">days left</div>
-        </div>
+        <div id="profilePhoneText" class="profile-meta-line">9876543210 • <span id="profileCategoryBadge">KIRANA</span></div>
       </div>
 
-      <div class="plans-grid-3">
-        <div class="plan-card" id="planCardStarter" onclick="openPlanDetailsModal('Starter')" style="cursor:pointer;">
-          <div class="plan-top-band green">Starter</div>
-          <div class="plan-body">
-            <div class="plan-price-row"><strong>₹99</strong><small>/mo</small></div>
-            <div style="font-size:10.5px; font-weight:700; color:var(--ink-soft);">1 Staff • ₹990/yr</div>
-            <button type="button" class="full-btn green" style="padding:8px; font-size:12px; margin-top:auto;">Details</button>
-          </div>
-        </div>
-
-        <div class="plan-card" id="planCardBusiness" onclick="openPlanDetailsModal('Business')" style="cursor:pointer;">
-          <div class="plan-top-band gold">Business</div>
-          <div class="plan-body">
-            <div class="plan-price-row"><strong>₹199</strong><small>/mo</small></div>
-            <div style="font-size:10.5px; font-weight:700; color:#b45309;">5 Staff + GST</div>
-            <button type="button" class="full-btn gold" style="padding:8px; font-size:12px; margin-top:auto;">Details</button>
-          </div>
-        </div>
-
-        <div class="plan-card" id="planCardPro" onclick="openPlanDetailsModal('Pro')" style="cursor:pointer;">
-          <div class="plan-top-band" style="background:var(--royal-tint); color:var(--royal-deep);">Pro</div>
-          <div class="plan-body">
-            <div class="plan-price-row"><strong>₹399</strong><small>/mo</small></div>
-            <div style="font-size:10.5px; font-weight:700; color:var(--royal-deep);">15 Staff</div>
-            <button type="button" class="full-btn blue" style="padding:8px; font-size:12px; margin-top:auto;">Details</button>
-          </div>
-        </div>
+      <div class="profile-hero-actions">
+        <button type="button" class="profile-mini-chip" onclick="lockAppPinNow()" title="PIN Lock">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>PIN</span>
+        </button>
+        <button type="button" class="profile-mini-chip" onclick="openOnboardingWizard()" title="Naya Store">+ Store</button>
+        <button type="button" class="profile-danger-chip" onclick="deleteShopAccount()" title="Store Reset Karein" aria-label="Reset Store">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+          </svg>
+        </button>
       </div>
     </div>
 
-    <!-- Minimal Settings Tab: Sound Mute + Online Order + Billing Type + Loyalty + Tap-to-Edit UPI/PIN/Cloud -->
-    <div id="profPaneSettings" style="display:none; flex-direction:column; gap:8px;">
-      <!-- Minimal Sound Mute Toggle -->
-      <div class="minimal-toggle-strip">
-        <span class="minimal-toggle-label" id="soundMuteLabelText">Sound</span>
-        <button type="button" id="soundMuteIconBtn" class="dark-icon-toggle" onclick="toggleSoundMuteMinimal()" title="Sound Mute / Unmute">🔊</button>
+    <!-- Modern Segmented 3-Tab Switch -->
+    <div class="profile-seg-tabs" role="tablist" aria-label="Profile Sections">
+      <button type="button" id="profTabPlan" class="profile-seg-opt active" onclick="switchProfileTab('PLAN')">My Plan</button>
+      <button type="button" id="profTabSettings" class="profile-seg-opt" onclick="switchProfileTab('SETTINGS')">Settings</button>
+      <button type="button" id="profTabStaff" class="profile-seg-opt" onclick="switchProfileTab('STAFF')">Staff Lock</button>
+    </div>
+
+    <!-- TAB 1: MODERN MY PLAN -->
+    <div id="profPanePlan" class="profile-pane-modern">
+      <div class="plan-status-modern">
+        <div class="plan-status-left">
+          <div class="plan-status-head">
+            <span class="plan-active-dot"></span>
+            <span id="activePlanLabel" class="plan-active-title">Free trial active</span>
+          </div>
+          <div id="planStaffQuotaHint" class="plan-active-sub">Staff limit: 1 active device</div>
+        </div>
+        <div class="plan-days-badge">
+          <strong id="trialDaysLeftVal">14</strong>
+          <span>days left</span>
+        </div>
       </div>
 
-      <!-- Minimal Online Order Toggle (Light when OFF) -->
-      <div class="minimal-toggle-strip" id="onlineOrderStrip">
-        <span class="minimal-toggle-label" id="onlineOrderLabelText">Online Order</span>
-        <button type="button" id="onlineOrderToggleBtn" class="state-pill-toggle" onclick="toggleOnlineOrderMinimal()">OFF</button>
-      </div>
+      <div class="plans-grid-modern">
+        <div class="plan-tile-modern" id="planCardStarter" onclick="openPlanDetailsModal('Starter')">
+          <div class="plan-tier-tag starter">Starter</div>
+          <div class="plan-tile-price"><strong>₹99</strong><span>/mo</span></div>
+          <div class="plan-tile-meta">1 Staff • ₹990/yr</div>
+          <button type="button" class="plan-tile-btn starter">Details</button>
+        </div>
 
-      <!-- Billing Type: Kachcha | Kachcha + GST | Only GST (GST inputs hidden unless GST chosen) -->
-      <div class="minimal-toggle-strip" style="flex-direction:column; align-items:stretch; gap:7px;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div style="display:flex; align-items:center; gap:5px;">
-            <span class="minimal-toggle-label">Billing Type</span>
-            <button type="button" class="info-clean-btn" onclick="openFeatureInfo('GST')" title="GST Jankari" aria-label="Billing Type Info">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="16" x2="12" y2="12"></line>
-                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        <div class="plan-tile-modern" id="planCardBusiness" onclick="openPlanDetailsModal('Business')">
+          <div class="plan-tier-tag business">Business</div>
+          <div class="plan-tile-price"><strong>₹199</strong><span>/mo</span></div>
+          <div class="plan-tile-meta">5 Staff + GST</div>
+          <button type="button" class="plan-tile-btn business">Details</button>
+        </div>
+
+        <div class="plan-tile-modern" id="planCardPro" onclick="openPlanDetailsModal('Pro')">
+          <div class="plan-tier-tag pro">Pro</div>
+          <div class="plan-tile-price"><strong>₹399</strong><span>/mo</span></div>
+          <div class="plan-tile-meta">15 Staff</div>
+          <button type="button" class="plan-tile-btn pro">Details</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: MODERN MINIMAL SETTINGS -->
+    <div id="profPaneSettings" class="profile-pane-modern" style="display:none;">
+      <div class="settings-group-modern">
+        <!-- Sound Row -->
+        <div class="setting-row-modern">
+          <div class="setting-row-left">
+            <span class="setting-icon-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
               </svg>
-            </button>
+            </span>
+            <span class="minimal-toggle-label" id="soundMuteLabelText">Sound</span>
           </div>
-          <select id="billingTypeSelect" class="clean-mini-select" onchange="onBillingTypeSelectChange()">
-            <option value="KACHCHA">Kachcha</option>
-            <option value="BOTH">Kachcha + GST</option>
-            <option value="ONLY_GST">Only GST</option>
-          </select>
+          <button type="button" id="soundMuteIconBtn" class="dark-icon-toggle" onclick="toggleSoundMuteMinimal()" title="Sound Mute / Unmute">🔊</button>
         </div>
-        <div id="gstFieldsRow" class="form-grid-2" style="display:none;">
-          <input type="text" id="shopGstinInput" class="form-input" style="padding:7px 9px; font-size:12.5px;" placeholder="15-Digit GSTIN" maxlength="15" onchange="saveGstSettings()" />
-          <select id="shopDefaultGstRate" class="form-input" style="padding:7px 9px; font-size:12.5px;" onchange="saveGstSettings()">
-            <option value="5">5% GST</option>
-            <option value="12">12% GST</option>
-            <option value="18">18% GST</option>
-            <option value="0">0% Exempt</option>
-          </select>
-        </div>
-      </div>
 
-      <!-- Loyalty Points Toggle (Inputs hidden when OFF) -->
-      <div class="minimal-toggle-strip" style="flex-direction:column; align-items:stretch; gap:7px;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div style="display:flex; align-items:center; gap:5px;">
-            <span class="minimal-toggle-label">Loyalty Points</span>
-            <button type="button" class="info-clean-btn" onclick="openFeatureInfo('LOYALTY')" title="Loyalty Jankari" aria-label="Loyalty Points Info">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="16" x2="12" y2="12"></line>
-                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        <!-- Online Order Row -->
+        <div class="setting-row-modern" id="onlineOrderStrip">
+          <div class="setting-row-left">
+            <span class="setting-icon-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <path d="M16 10a4 4 0 0 1-8 0"></path>
               </svg>
-            </button>
+            </span>
+            <span class="minimal-toggle-label" id="onlineOrderLabelText">Online Order</span>
           </div>
-          <select id="loyaltyEnabledSelect" class="clean-mini-select" onchange="saveLoyaltySettings()">
-            <option value="OFF">OFF</option>
-            <option value="ON">ON</option>
-          </select>
+          <button type="button" id="onlineOrderToggleBtn" class="state-pill-toggle" onclick="toggleOnlineOrderMinimal()">OFF</button>
         </div>
-        <div id="loyaltyFieldsRow" class="form-grid-2" style="display:none;">
-          <div class="spec-line-row" style="padding:5px 8px; background:#fff;"><span style="font-size:11px;">Har ₹ Spend</span><input type="number" id="loyaltySpendInput" class="spec-num-box" style="width:60px; height:28px; font-size:13px;" value="100" onchange="saveLoyaltySettings()" /></div>
-          <div class="spec-line-row" style="padding:5px 8px; background:#fff;"><span style="font-size:11px;">Milenge Pts</span><input type="number" id="loyaltyEarnPtsInput" class="spec-num-box" style="width:60px; height:28px; font-size:13px;" value="2" onchange="saveLoyaltySettings()" /></div>
-        </div>
-      </div>
 
-      <!-- Tap-to-Open UPI ID & 4-Digit PIN Summary Row -->
-      <div class="minimal-toggle-strip" style="flex-direction:column; align-items:stretch; gap:7px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleUpiPinEditor()">
-          <div>
-            <div class="minimal-toggle-label">UPI & 4-Digit PIN</div>
-            <div id="upiPinSummaryText" style="font-size:11.5px; color:var(--ink-soft); font-weight:700;">dukaansathi@upi • PIN: Not Set</div>
+        <!-- Billing Type Row -->
+        <div class="setting-row-modern stacked">
+          <div class="setting-row-top">
+            <div class="setting-row-left">
+              <span class="setting-icon-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="8" y1="13" x2="16" y2="13"></line>
+                </svg>
+              </span>
+              <span class="minimal-toggle-label">Billing Type</span>
+              <button type="button" class="info-clean-btn" onclick="openFeatureInfo('GST')" title="GST Jankari" aria-label="Billing Type Info">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </button>
+            </div>
+            <select id="billingTypeSelect" class="clean-mini-select" onchange="onBillingTypeSelectChange()">
+              <option value="KACHCHA">Kachcha</option>
+              <option value="BOTH">Kachcha + GST</option>
+              <option value="ONLY_GST">Only GST</option>
+            </select>
           </div>
-          <span class="tap-edit-chip">Edit</span>
-        </div>
-        <div id="upiPinEditorBox" class="form-grid-2" style="display:none;">
-          <input type="text" id="profileUpiInput" class="form-input" style="padding:8px 10px; font-size:13px;" placeholder="yourname@upi" />
-          <div style="display:flex; gap:5px;">
-            <input type="tel" id="profilePinInput" class="form-input" style="padding:8px 8px; font-size:13px;" placeholder="4-PIN" maxlength="4" />
-            <button type="button" class="mini-btn jama" style="padding:0 11px;" onclick="saveShopUpiAndPin()">✔</button>
+          <div id="gstFieldsRow" class="form-grid-2 setting-sub-fields" style="display:none;">
+            <input type="text" id="shopGstinInput" class="form-input" style="padding:7px 9px; font-size:12.5px;" placeholder="15-Digit GSTIN" maxlength="15" onchange="saveGstSettings()" />
+            <select id="shopDefaultGstRate" class="form-input" style="padding:7px 9px; font-size:12.5px;" onchange="saveGstSettings()">
+              <option value="5">5% GST</option>
+              <option value="12">12% GST</option>
+              <option value="18">18% GST</option>
+              <option value="0">0% Exempt</option>
+            </select>
           </div>
         </div>
-      </div>
 
-      <!-- Tap-to-Open Cloud & JSON Backup Summary Row -->
-      <div class="minimal-toggle-strip" style="flex-direction:column; align-items:stretch; gap:7px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleCloudBackupEditor()">
-          <div>
-            <div class="minimal-toggle-label">Cloud & Backup</div>
-            <div id="cloudBackupSummaryText" style="font-size:11.5px; color:var(--ink-soft); font-weight:700;">Mobile: 9876543210</div>
+        <!-- Loyalty Points Row -->
+        <div class="setting-row-modern stacked">
+          <div class="setting-row-top">
+            <div class="setting-row-left">
+              <span class="setting-icon-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 12 20 22 4 22 4 12"></polyline>
+                  <rect x="2" y="7" width="20" height="5"></rect>
+                  <line x1="12" y1="22" x2="12" y2="7"></line>
+                </svg>
+              </span>
+              <span class="minimal-toggle-label">Loyalty Points</span>
+              <button type="button" class="info-clean-btn" onclick="openFeatureInfo('LOYALTY')" title="Loyalty Jankari" aria-label="Loyalty Points Info">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </button>
+            </div>
+            <select id="loyaltyEnabledSelect" class="clean-mini-select" onchange="saveLoyaltySettings()">
+              <option value="OFF">OFF</option>
+              <option value="ON">ON</option>
+            </select>
           </div>
-          <span class="tap-edit-chip">Manage</span>
+          <div id="loyaltyFieldsRow" class="form-grid-2 setting-sub-fields" style="display:none;">
+            <div class="spec-line-row" style="padding:5px 8px; background:#fff;"><span style="font-size:11px;">Har ₹ Spend</span><input type="number" id="loyaltySpendInput" class="spec-num-box" style="width:60px; height:28px; font-size:13px;" value="100" onchange="saveLoyaltySettings()" /></div>
+            <div class="spec-line-row" style="padding:5px 8px; background:#fff;"><span style="font-size:11px;">Milenge Pts</span><input type="number" id="loyaltyEarnPtsInput" class="spec-num-box" style="width:60px; height:28px; font-size:13px;" value="2" onchange="saveLoyaltySettings()" /></div>
+          </div>
         </div>
-        <div id="cloudBackupEditorBox" style="display:none; gap:6px;">
-          <input type="tel" id="ownerPhoneInput" class="form-input" style="padding:8px 10px; font-size:13px;" maxlength="10" />
-          <button type="button" class="mini-btn wa" style="padding:0 12px;" onclick="linkAndRestorePhone()">Sync</button>
-          <button type="button" class="mini-btn jama" style="padding:0 10px;" onclick="exportStoreJsonBackup()">📥 JSON</button>
+
+        <!-- UPI & 4-Digit PIN Row -->
+        <div class="setting-row-modern stacked">
+          <div class="setting-row-top" style="cursor:pointer;" onclick="toggleUpiPinEditor()">
+            <div class="setting-row-left">
+              <span class="setting-icon-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              </span>
+              <div>
+                <div class="minimal-toggle-label">UPI &amp; 4-Digit PIN</div>
+                <div id="upiPinSummaryText" class="setting-row-sub">dukaansathi@upi • PIN: Not Set</div>
+              </div>
+            </div>
+            <span class="tap-edit-chip">Edit</span>
+          </div>
+          <div id="upiPinEditorBox" class="form-grid-2 setting-sub-fields" style="display:none;">
+            <input type="text" id="profileUpiInput" class="form-input" style="padding:8px 10px; font-size:13px;" placeholder="yourname@upi" />
+            <div style="display:flex; gap:5px;">
+              <input type="tel" id="profilePinInput" class="form-input" style="padding:8px 8px; font-size:13px;" placeholder="4-PIN" maxlength="4" />
+              <button type="button" class="mini-btn jama" style="padding:0 11px;" onclick="saveShopUpiAndPin()">✔</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cloud & Backup Row -->
+        <div class="setting-row-modern stacked">
+          <div class="setting-row-top" style="cursor:pointer;" onclick="toggleCloudBackupEditor()">
+            <div class="setting-row-left">
+              <span class="setting-icon-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+                </svg>
+              </span>
+              <div>
+                <div class="minimal-toggle-label">Cloud &amp; Backup</div>
+                <div id="cloudBackupSummaryText" class="setting-row-sub">Mobile: 9876543210</div>
+              </div>
+            </div>
+            <span class="tap-edit-chip">Manage</span>
+          </div>
+          <div id="cloudBackupEditorBox" class="setting-sub-fields" style="display:none; gap:6px;">
+            <input type="tel" id="ownerPhoneInput" class="form-input" style="padding:8px 10px; font-size:13px;" maxlength="10" />
+            <button type="button" class="mini-btn wa" style="padding:0 12px;" onclick="linkAndRestorePhone()">Sync</button>
+            <button type="button" class="mini-btn jama" style="padding:0 10px;" onclick="exportStoreJsonBackup()">JSON</button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Per-Day Staff Code & Active Device List (Owner View Only) -->
-    <div id="profPaneStaff" style="display:none; flex-direction:column; gap:9px;">
-      <div style="background:var(--emerald-tint); padding:10px 12px; border-radius:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span class="section-tag" style="color:var(--emerald-deep);">Aaj Ka Staff Code</span>
-          <span id="staffQuotaCounterBadge" style="font-size:11px; font-weight:800; color:var(--emerald-deep);">0 / 1 Active</span>
+    <!-- TAB 3: MODERN STAFF LOCK -->
+    <div id="profPaneStaff" class="profile-pane-modern" style="display:none;">
+      <div class="staff-card-modern">
+        <div class="staff-card-head">
+          <div>
+            <div class="staff-card-title">Aaj Ka Staff Code</div>
+            <div id="staffCodeDateLabel" class="staff-card-date">Sirf aaj ke liye valid • Kal naya code banayein</div>
+          </div>
+          <span id="staffQuotaCounterBadge" class="staff-quota-pill">0 / 1 Active</span>
         </div>
-        <div id="staffCodeDateLabel" style="font-size:11px; color:var(--ink-soft); margin-top:2px;">Sirf aaj ke liye valid • Kal naya code banayein</div>
 
         <div class="staff-code-action-row">
           <div class="staff-code-left-group">
@@ -1250,13 +1359,13 @@
             <button type="button" class="gen-code-btn" onclick="generateStaffJoiningCode()">Generate Code</button>
           </div>
           <button type="button" class="wa-share-pill wa-icon-only" onclick="shareStaffCodeWhatsApp()" title="WhatsApp Par Code Bhejein" aria-label="Share Code on WhatsApp">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.96 1.38-.51.08-1.15.11-1.85-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.37 1.46.3.15.47.12.65-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.5.22.57.35.08.13.08.73-.16 1.41z"/>
-              </svg>
-            </button>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.96 1.38-.51.08-1.15.11-1.85-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.37 1.46.3.15.47.12.65-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.5.22.57.35.08.13.08.73-.16 1.41z"/>
+            </svg>
+          </button>
         </div>
 
-        <div id="activeStaffDevicesList" style="display:flex; flex-direction:column; gap:5px; margin-top:9px;"></div>
+        <div id="activeStaffDevicesList" class="staff-devices-modern"></div>
       </div>
     </div>
   </div>
