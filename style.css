@@ -171,12 +171,13 @@ html, body {
   }
 }
 
-/* ==================== 4-DIGIT QUICK PIN LOCK OVERLAY ==================== */
+/* ==================== MODERN MINIMAL PIN LOCK & DELETE PIN KEYPAD ==================== */
 .pin-lock-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.94);
-  backdrop-filter: blur(12px);
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   z-index: 9990;
   display: flex;
   align-items: center;
@@ -186,88 +187,160 @@ html, body {
 .pin-lock-card {
   background: #ffffff;
   width: 100%;
-  max-width: 340px;
-  border-radius: 24px;
-  padding: 20px 18px;
+  max-width: 344px;
+  border-radius: 26px;
+  padding: 22px 18px 18px 18px;
   text-align: center;
-  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 24px 54px rgba(2, 6, 23, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.85);
 }
+.pin-lock-modern {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.pin-brand-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pin-logo-modern {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  font-size: 19px;
+  box-shadow: 0 8px 20px rgba(5, 150, 105, 0.24);
+}
+.pin-shop-title {
+  margin-top: 10px;
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--ink);
+  letter-spacing: -0.3px;
+}
+.pin-shop-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-top: 3px;
+  min-height: 17px;
+}
+
 .lock-mode-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: 4px;
   background: var(--surface-soft);
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 13px;
   margin-top: 12px;
   border: 1px solid var(--border);
 }
 .lock-mode-opt {
   border: none;
   background: transparent;
-  padding: 7px 6px;
+  padding: 8px 6px;
   border-radius: 9px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   cursor: pointer;
   transition: background-color 0.16s var(--ease-smooth), color 0.16s var(--ease-smooth), box-shadow 0.16s var(--ease-smooth);
 }
 .lock-mode-opt.active {
   background: #ffffff;
-  color: var(--emerald-deep);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
 .pin-dots-row {
   display: flex;
   justify-content: center;
-  gap: 12px;
-  margin: 15px 0;
+  gap: 14px;
+  margin: 16px 0 14px 0;
 }
 .pin-dots-row.six-dots {
-  gap: 9px;
+  gap: 10px;
 }
 .pin-dots-row.six-dots span {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
 }
 .pin-dots-row span {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   border: 2px solid #cbd5e1;
   background: transparent;
-  transition: transform 0.16s var(--ease-smooth), background-color 0.16s var(--ease-smooth);
+  transition: transform 0.16s var(--ease-smooth), background-color 0.16s var(--ease-smooth), border-color 0.16s var(--ease-smooth);
 }
 .pin-dots-row span.filled {
   background: var(--emerald);
   border-color: var(--emerald);
-  transform: scale(1.14);
+  transform: scale(1.16);
 }
+
 .pin-keypad-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 9px;
 }
+.pin-keypad-modern {
+  gap: 8px;
+}
 .pin-key {
   background: var(--surface-soft);
-  border: none;
-  border-radius: 13px;
-  padding: 13px 6px;
+  border: 1px solid rgba(15, 23, 42, 0.04);
+  border-radius: 14px;
+  height: 52px;
   font-size: 20px;
   font-weight: 800;
   color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  transition: transform 0.12s var(--ease-smooth), background-color 0.12s var(--ease-smooth);
+  transition: transform 0.11s var(--ease-smooth), background-color 0.12s var(--ease-smooth);
 }
 .pin-key:active {
   transform: scale(0.94);
-  background: #cbd5e1;
+  background: #e2e8f0;
+}
+.pin-key.util {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 800;
+}
+.pin-key.util:active {
+  background: var(--surface-soft);
+  color: var(--ink);
 }
 .pin-key.clr {
   background: var(--crimson-tint);
   color: var(--crimson);
+}
+
+.pin-footer-link {
+  margin-top: 12px;
+  background: transparent;
+  border: none;
+  color: var(--royal);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.14s var(--ease-smooth);
+}
+.pin-footer-link:active {
+  background: var(--royal-tint);
 }
 
 /* Business Category 4x2 Grid */
@@ -875,7 +948,7 @@ body.calc-spotlight-open .spotlight-dark-layer {
   color: var(--crimson-deep);
 }
 
-/* ==================== TOP SPLIT-SCREEN LIVE SCANNER (UPAR CAMERA, NEECHE PARCHI) ==================== */
+/* ==================== TOP SPLIT-SCREEN LIVE SCANNER (MAKE BILL) ==================== */
 .top-split-scanner {
   background: #0f172a;
   border-radius: 16px;
@@ -1000,7 +1073,7 @@ body.calc-spotlight-open .spotlight-dark-layer {
   text-align: center;
 }
 
-/* ==================== FULL-SCREEN NATIVE-CAMERA HYBRID SCANNER (100% ONE-HAND THUMB UI) ==================== */
+/* ==================== FULL-SCREEN NATIVE-CAMERA HYBRID SCANNER (BARCODE + AI + QUICK SNAP) ==================== */
 .fullscreen-scanner-modal {
   background: #000000;
   backdrop-filter: none;
@@ -1028,7 +1101,9 @@ body.calc-spotlight-open .spotlight-dark-layer {
   right: 0;
   z-index: 25;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   padding: 0 16px;
   pointer-events: none;
 }
@@ -1050,6 +1125,24 @@ body.calc-spotlight-open .spotlight-dark-layer {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.scanner-locked-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(5, 150, 105, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffffff;
+  border: 1px solid rgba(167, 243, 208, 0.45);
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
+  animation: viewFadeSlide 0.2s var(--ease-smooth) both;
 }
 .scanner-live-dot {
   width: 7px;
@@ -1342,7 +1435,31 @@ body.calc-spotlight-open .spotlight-dark-layer {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
 }
 
-/* ==================== SEARCH BAR (WITH CLEAR X + MIC + BARCODE + PHOTO) ==================== */
+/* Quick Photo Snap Skip Bar */
+.fs-quicksnap-footer {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.fs-skip-photo-btn {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 9px 18px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.16s var(--ease-smooth);
+}
+.fs-skip-photo-btn:active {
+  transform: scale(0.95);
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* ==================== SEARCH BAR ==================== */
 .search-bar {
   display: flex;
   align-items: center;
@@ -2262,7 +2379,7 @@ body.calc-spotlight-open .spotlight-dark-layer {
 .pay-btn.cash { background: #f59e0b; color: #0f172a; }
 .pay-btn.udhaar { background: #e11d48; color: #fff; }
 
-/* ==================== MINIMAL CARD FORMS (LOOSE / PRODUCT) ==================== */
+/* ==================== MINIMAL CARD FORMS (LOOSE / CUSTOMER) ==================== */
 .minimal-form-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2397,7 +2514,7 @@ body.calc-spotlight-open .spotlight-dark-layer {
 
 /* ==================== MODERN MINIMAL PRODUCT DETAIL SHEET (#shopItemQuickModal) & DELETE PIN ==================== */
 .quick-sheet-modern {
-  gap: 12px;
+  gap: 11px;
 }
 .quick-tag-chip {
   font-size: 10px;
@@ -2427,8 +2544,8 @@ body.calc-spotlight-open .spotlight-dark-layer {
   box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
 }
 .quick-hero-thumb {
-  width: 68px;
-  height: 68px;
+  width: 66px;
+  height: 66px;
   border-radius: 14px;
   background: var(--surface-soft);
   border: 1px solid var(--border);
@@ -2544,10 +2661,109 @@ body.calc-spotlight-open .spotlight-dark-layer {
   color: var(--crimson-deep);
 }
 
-.quick-actions-modern {
+/* Masked Buy Price Header + Eye Toggle Button */
+.buy-stat-box {
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-smooth), background-color 0.15s var(--ease-smooth);
+}
+.buy-stat-box:active {
+  background: var(--surface-soft);
+}
+.buy-stat-head {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.buy-eye-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.14s var(--ease-smooth), transform 0.12s var(--ease-smooth);
+}
+.buy-eye-btn:active {
+  transform: scale(0.88);
+  color: var(--emerald-deep);
+}
+
+/* 1-Tap Quick + Stock Strip */
+.quick-restock-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 7px 10px;
+}
+.quick-restock-label {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.quick-restock-chips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.restock-chip {
+  border: 1px solid rgba(5, 150, 105, 0.22);
+  background: #ffffff;
+  color: var(--emerald-deep);
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: transform 0.11s var(--ease-smooth), background-color 0.14s var(--ease-smooth);
+}
+.restock-chip:active {
+  transform: scale(0.92);
+  background: var(--emerald-tint);
+}
+.restock-chip.custom {
+  border-color: rgba(37, 99, 235, 0.22);
+  color: var(--royal-deep);
+  background: var(--royal-tint);
+}
+
+/* Minimal Product Detail Actions: Left Edit Icon | Right Full Add Button */
+.quick-actions-minimal {
+  display: grid;
+  grid-template-columns: 50px 1fr;
+  gap: 9px;
+  align-items: stretch;
+  margin-top: 2px;
+}
+.quick-edit-icon-btn {
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  background: var(--royal-tint);
+  color: var(--royal-deep);
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.15s var(--ease-smooth);
+}
+.quick-edit-icon-btn:active {
+  transform: scale(0.93);
+  background: #dbeafe;
 }
 .quick-primary-bill-btn {
   width: 100%;
@@ -2569,39 +2785,6 @@ body.calc-spotlight-open .spotlight-dark-layer {
 .quick-primary-bill-btn:active {
   transform: scale(0.97);
   box-shadow: 0 4px 10px rgba(5, 150, 105, 0.2);
-}
-.quick-secondary-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.quick-secondary-row.single-col {
-  grid-template-columns: 1fr;
-}
-.quick-sec-btn {
-  border-radius: 13px;
-  padding: 11px 12px;
-  font-size: 13.5px;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: transform 0.12s var(--ease-smooth), background-color 0.15s var(--ease-smooth);
-}
-.quick-sec-btn:active {
-  transform: scale(0.96);
-}
-.quick-sec-btn.edit {
-  background: var(--royal-tint);
-  color: var(--royal-deep);
-  border: 1px solid rgba(37, 99, 235, 0.2);
-}
-.quick-sec-btn.delete {
-  background: var(--crimson-tint);
-  color: var(--crimson-deep);
-  border: 1px solid rgba(225, 29, 72, 0.22);
 }
 
 /* Delete Confirmation 4-Digit Owner PIN Sheet */
@@ -2951,6 +3134,34 @@ body.calc-spotlight-open .spotlight-dark-layer {
   box-shadow: 0 4px 10px rgba(5, 150, 105, 0.2);
 }
 
+/* Safe Separated Delete Zone Inside Edit Product */
+.prod-danger-zone {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(225, 29, 72, 0.22);
+  display: flex;
+  justify-content: center;
+}
+.prod-delete-safe-btn {
+  background: transparent;
+  color: var(--crimson);
+  border: 1px solid rgba(225, 29, 72, 0.24);
+  border-radius: 11px;
+  padding: 9px 14px;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.15s var(--ease-smooth);
+}
+.prod-delete-safe-btn:active {
+  transform: scale(0.96);
+  background: var(--crimson-tint);
+}
+
 /* ==================== SINGLE-SCREEN COMPACT GALLA TABLE ==================== */
 .galla-table-card {
   background: var(--surface);
@@ -3153,7 +3364,7 @@ body.calc-spotlight-open .spotlight-dark-layer {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
-/* ==================== MODERN MINIMAL MY PROFILE (HERO + PLAN + SETTINGS + STAFF LOCK) ==================== */
+/* ==================== MODERN MINIMAL MY PROFILE ==================== */
 .profile-sheet-modern {
   gap: 11px;
 }
