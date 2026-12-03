@@ -956,7 +956,7 @@ body.calc-spotlight-open .spotlight-dark-layer {
 
 /* ==================== MAKE BILL INLINE SPLIT-SCREEN HYBRID SCANNER (BARCODE + AI SCAN) ==================== */
 .bill-view-modern {
-  padding: 10px 14px 206px 14px;
+  padding: 10px 14px 160px 14px;
   gap: 10px;
 }
 
@@ -1110,13 +1110,13 @@ body.calc-spotlight-open .spotlight-dark-layer {
 
 .bill-visual-matches-strip {
   background: #0b1220;
-  padding: 7px 8px;
+  padding: 8px 9px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 .bill-visual-matches-strip::-webkit-scrollbar {
   display: none;
@@ -1124,14 +1124,16 @@ body.calc-spotlight-open .spotlight-dark-layer {
 .bill-ai-match-chip {
   background: #ffffff;
   border: 1.5px solid #10b981;
-  border-radius: 11px;
-  padding: 5px 8px;
+  border-radius: 14px;
+  padding: 7px 11px;
+  min-height: 46px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.12s var(--ease-smooth);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  transition: transform 0.12s var(--ease-smooth), background-color 0.15s var(--ease-smooth);
 }
 .bill-ai-match-chip:active {
   transform: scale(0.95);
@@ -2450,54 +2452,122 @@ body.calc-spotlight-open .spotlight-dark-layer {
   background: #fef3c7;
 }
 
-/* Billing Inline Chips (Loose + Add Item) */
-.bill-mini-chip {
-  height: 38px;
-  padding: 0 10px;
-  border-radius: 12px;
-  font-size: 11.5px;
+/* Unified Single "+ Add" Capsule Pill (Pcs + Kg Loose Combined) */
+.bill-unified-add-pill {
+  height: 40px;
+  padding: 0 15px;
+  border-radius: 99px;
+  border: none;
+  background: linear-gradient(135deg, #10b981 0%, var(--emerald) 100%);
+  color: #ffffff;
+  font-size: 13px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 5px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: transform 0.12s var(--ease-smooth);
+  box-shadow: 0 8px 18px rgba(5, 150, 105, 0.3);
+  transition: transform 0.13s var(--ease-smooth), box-shadow 0.15s var(--ease-smooth);
 }
-.bill-mini-chip:active {
+.bill-unified-add-pill:active {
   transform: scale(0.94);
-}
-.bill-mini-chip.loose {
-  background: var(--gold-tint);
-  color: #92400e;
-  border: 1px solid rgba(217, 119, 6, 0.25);
-}
-.bill-mini-chip.add {
-  background: var(--emerald-tint);
-  color: var(--emerald-deep);
-  border: 1px solid rgba(5, 150, 105, 0.24);
+  box-shadow: 0 4px 10px rgba(5, 150, 105, 0.22);
 }
 
 .bill-modern-grid {
-  padding-bottom: 6px;
+  padding-bottom: 10px;
 }
 
-/* FIXED BOTTOM THUMB DOCK FOR MAKE BILL (ALWAYS REACHABLE, ZERO SCROLL!) */
+/* ==================== RIGHT-SIDE FLOATING FIXED ROUND/CAPSULE THUMB STACK (MAKE BILL) ==================== */
+.bill-floating-stack {
+  position: fixed;
+  right: 14px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  transition: bottom 0.24s var(--ease-smooth), transform 0.24s var(--ease-smooth);
+}
+@media (min-width: 768px) {
+  .bill-floating-stack {
+    right: max(14px, calc(50% - 226px));
+  }
+}
+.bill-floating-stack.has-cart {
+  bottom: calc(82px + env(safe-area-inset-bottom));
+}
+.bill-floating-stack.has-loyalty {
+  bottom: calc(140px + env(safe-area-inset-bottom));
+}
+
+.bill-fab-circle {
+  height: 46px;
+  padding: 0 15px 0 13px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s var(--ease-smooth), box-shadow 0.16s var(--ease-smooth), background-color 0.16s var(--ease-smooth), color 0.16s var(--ease-smooth);
+}
+.bill-fab-circle:active {
+  transform: scale(0.93);
+}
+.bill-fab-circle.scan {
+  background: #0f172a;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.3);
+}
+.bill-fab-circle.scan.scanning-active {
+  background: linear-gradient(135deg, #10b981 0%, var(--emerald) 100%);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 10px 24px rgba(5, 150, 105, 0.36);
+}
+.bill-fab-circle.voice {
+  background: #ffffff;
+  color: #92400e;
+  border: 1.5px solid rgba(217, 119, 6, 0.28);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.14);
+}
+.bill-fab-circle.voice.listening {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.24), 0 10px 22px rgba(220, 38, 38, 0.34);
+  animation: dsVoicePulse 1.1s infinite ease-in-out;
+}
+.bill-fab-circle.calc {
+  background: #ffffff;
+  color: var(--royal-deep);
+  border: 1.5px solid rgba(37, 99, 235, 0.22);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.14);
+}
+
+/* ==================== CLEAN MINIMAL BOTTOM CHECKOUT DOCK (VOICE CHIP + POINTS CARD + CHECKOUT) ==================== */
 .bill-bottom-dock {
   position: fixed;
   bottom: 0;
   left: 50%;
   transform: translate3d(-50%, 0, 0);
   width: 100%;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--border);
-  box-shadow: 0 -8px 26px rgba(15, 23, 42, 0.08);
+  background: transparent;
   z-index: 72;
   display: flex;
   flex-direction: column;
+  pointer-events: none;
+}
+.bill-bottom-dock > * {
+  pointer-events: auto;
 }
 @media (min-width: 768px) {
   .bill-bottom-dock { max-width: 480px; }
@@ -2508,12 +2578,17 @@ body.calc-spotlight-open .spotlight-dark-layer {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 12px;
-  background: #fef2f2;
-  border-bottom: 1px solid #fecaca;
+  margin: 0 12px 8px 12px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(254, 242, 242, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid #fecaca;
   color: #991b1b;
   font-size: 11.5px;
   font-weight: 800;
+  box-shadow: 0 8px 20px rgba(220, 38, 38, 0.14);
   animation: viewFadeSlide 0.16s var(--ease-smooth);
 }
 .bill-voice-chip.active {
@@ -2543,122 +2618,115 @@ body.calc-spotlight-open .spotlight-dark-layer {
   border: none;
   background: #dc2626;
   color: #ffffff;
-  padding: 4px 10px;
-  border-radius: 7px;
+  padding: 5px 11px;
+  border-radius: 99px;
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
   flex-shrink: 0;
 }
 
-.loyalty-checkout-strip {
-  background: #fffbeb;
-  border-bottom: 1px solid #fde68a;
-  padding: 6px 12px;
+/* Clean Floating Loyalty Points Glass Card (Opens ONLY on Pts tap) */
+.loyalty-card-modern {
   display: none;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 7px;
+  margin: 0 10px 8px 10px;
+  padding: 7px 10px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(217, 119, 6, 0.28);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
   animation: viewFadeSlide 0.18s var(--ease-smooth);
 }
-.loyalty-checkout-strip.show {
+.loyalty-card-modern.show {
   display: flex;
 }
-.loyalty-dock-modern {
-  position: static;
-  transform: none;
-  width: 100%;
-  max-width: none;
-}
-.loyalty-phone-input {
-  border: 1px solid #fcd34d;
-  background: #fff;
-  border-radius: 8px;
+.loyalty-card-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
   padding: 5px 8px;
-  font-size: 12.5px;
-  font-weight: 700;
-  width: 100%;
-  max-width: 155px;
+}
+.loyalty-phone-modern {
+  border: none;
   outline: none;
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 800;
   color: var(--ink);
 }
+.loyalty-card-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.loyalty-bal-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: #92400e;
+  background: var(--gold-tint);
+  padding: 4px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
 .redeem-pill-btn {
-  background: #d97706;
-  color: #fff;
+  background: var(--gold);
+  color: #ffffff;
   border: none;
-  border-radius: 8px;
-  padding: 5px 9px;
+  border-radius: 99px;
+  padding: 5px 10px;
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.28);
 }
 .redeem-pill-btn.active {
   background: var(--emerald);
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.28);
 }
-
-.bill-thumb-tools {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 7px;
-  padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) 12px;
-}
-.bill-bottom-dock.has-cart .bill-thumb-tools {
-  padding-bottom: 7px;
-}
-
-.bill-tool-pill {
-  height: 42px;
-  border-radius: 12px;
-  font-size: 12.5px;
-  font-weight: 800;
+.loyalty-close-x {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 900;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   cursor: pointer;
-  transition: transform 0.12s var(--ease-smooth), background-color 0.16s var(--ease-smooth), color 0.16s var(--ease-smooth), box-shadow 0.16s var(--ease-smooth);
-}
-.bill-tool-pill:active {
-  transform: scale(0.95);
-}
-.bill-tool-pill.scan {
-  background: #0f172a;
-  color: #ffffff;
-  border: 1px solid #0f172a;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
-}
-.bill-tool-pill.scan.scanning-active {
-  background: var(--emerald);
-  border-color: var(--emerald);
-  color: #ffffff;
-}
-.bill-tool-pill.voice {
-  background: var(--gold-tint);
-  color: #92400e;
-  border: 1px solid rgba(217, 119, 6, 0.28);
-}
-.bill-tool-pill.voice.listening {
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
-}
-.bill-tool-pill.calc {
-  background: var(--royal-tint);
-  color: var(--royal-deep);
-  border: 1px solid rgba(37, 99, 235, 0.22);
+  flex-shrink: 0;
 }
 
 .pts-mini-pill {
-  background: rgba(253, 224, 71, 0.16);
+  background: rgba(254, 240, 138, 0.16);
   color: #fde047;
-  border: 1px solid rgba(253, 224, 71, 0.35);
-  border-radius: 9px;
-  padding: 8px 7px;
+  border: 1px solid rgba(254, 240, 138, 0.35);
+  border-radius: 99px;
+  height: 36px;
+  padding: 0 9px;
   font-size: 11px;
   font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   cursor: pointer;
-  transition: transform 0.12s var(--ease-smooth);
+  transition: transform 0.12s var(--ease-smooth), background-color 0.15s var(--ease-smooth);
 }
 .pts-mini-pill:active {
   transform: scale(0.94);
@@ -2666,24 +2734,28 @@ body.calc-spotlight-open .spotlight-dark-layer {
 .pts-mini-pill.active {
   background: #fde047;
   color: #0f172a;
+  border-color: #fde047;
 }
 
-/* Sticky 3-Way Checkout Bar (Supports both Dock-integrated Make Bill & Customer Store) */
+/* Premium Modern 3-Way Checkout Bar */
 .checkout-bar {
   position: fixed;
   bottom: 0;
   left: 50%;
   transform: translate3d(-50%, 0, 0);
   width: 100%;
-  background: #0f172a;
-  color: #fff;
-  padding: 9px 12px calc(10px + env(safe-area-inset-bottom)) 12px;
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #ffffff;
+  padding: 10px 12px calc(11px + env(safe-area-inset-bottom)) 12px;
   display: none;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   z-index: 68;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.22);
 }
 @media (min-width: 768px) {
   .checkout-bar { max-width: 480px; }
@@ -2697,12 +2769,13 @@ body.calc-spotlight-open .spotlight-dark-layer {
   transform: none;
   max-width: none;
   width: 100%;
-  padding: 9px 12px calc(10px + env(safe-area-inset-bottom)) 12px;
+  border-radius: 20px 20px 0 0;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom)) 12px;
 }
 .checkout-pay-group {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-shrink: 0;
 }
 .checkout-total {
@@ -2716,36 +2789,56 @@ body.calc-spotlight-open .spotlight-dark-layer {
   font-size: 9.5px;
   color: #fde047;
   font-weight: 800;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.25px;
 }
 .checkout-total strong {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 900;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.35px;
 }
 .checkout-total s {
   font-size: 11px;
   color: #94a3b8;
   margin-left: 3px;
 }
+
 .pay-btn {
   border: none;
-  border-radius: 10px;
-  padding: 10px 9px;
+  border-radius: 12px;
+  padding: 10px 10px;
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  transition: transform 0.12s var(--ease-smooth);
+  transition: transform 0.12s var(--ease-smooth), box-shadow 0.15s var(--ease-smooth);
 }
 .pay-btn:active {
   transform: scale(0.94);
 }
-.pay-btn.online { background: #10b981; color: #052e16; }
-.pay-btn.cash { background: #fbbf24; color: #0f172a; }
-.pay-btn.udhaar { background: #f43f5e; color: #ffffff; }
+.pay-pill {
+  border-radius: 99px;
+  height: 38px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.pay-btn.online {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+  color: #052e16;
+  box-shadow: 0 6px 14px rgba(16, 185, 129, 0.32);
+}
+.pay-btn.cash {
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  color: #0f172a;
+  box-shadow: 0 6px 14px rgba(245, 158, 11, 0.3);
+}
+.pay-btn.udhaar {
+  background: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(225, 29, 72, 0.32);
+}
 
 /* ==================== MINIMAL CARD FORMS (LOOSE / PRODUCT) ==================== */
 .minimal-form-card {
@@ -3347,6 +3440,46 @@ body.calc-spotlight-open .spotlight-dark-layer {
   background: #ffffff;
   color: var(--emerald-deep);
   box-shadow: 0 1px 5px rgba(15, 23, 42, 0.08);
+}
+
+/* Unified Kg Loose Weight Helper Card inside Add Product (#prodKgQuickWrap) */
+.prod-kg-quick-card {
+  background: var(--gold-tint);
+  border: 1px solid rgba(217, 119, 6, 0.28);
+  border-radius: 13px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: viewFadeSlide 0.18s var(--ease-smooth);
+}
+.prod-kg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  color: #92400e;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.prod-kg-head strong {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--emerald-deep);
+}
+.prod-kg-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.prod-kg-qty-inp {
+  width: 72px;
+  text-align: center;
+  padding: 5px 6px;
+  font-size: 13.5px;
+  flex-shrink: 0;
 }
 
 .prod-all-details-open {
@@ -4233,6 +4366,129 @@ body.calc-spotlight-open .spotlight-dark-layer {
   padding: 2.5px 0;
 }
 
+/* Instant Full Bill Receipt Sheet (#billReceiptModal) */
+.receipt-sheet-modern {
+  gap: 11px;
+}
+.receipt-share-row {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+}
+.receipt-phone-capsule {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface-soft);
+  border: 1.5px solid #cbd5e1;
+  border-radius: 99px;
+  padding: 0 12px;
+  color: var(--ink-muted);
+  transition: border-color 0.15s var(--ease-smooth);
+}
+.receipt-phone-capsule:focus-within {
+  border-color: var(--emerald);
+  color: var(--emerald-deep);
+  background: #ffffff;
+}
+.receipt-phone-capsule input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 10px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.receipt-wa-btn {
+  border: none;
+  border-radius: 99px;
+  padding: 0 15px;
+  background: #25d366;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(37, 211, 102, 0.3);
+  transition: transform 0.12s var(--ease-smooth);
+}
+.receipt-wa-btn:active {
+  transform: scale(0.95);
+}
+.receipt-print-btn {
+  width: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.14s var(--ease-smooth);
+}
+.receipt-print-btn:active {
+  transform: scale(0.93);
+  background: #e2e8f0;
+}
+
+.receipt-footer-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+  align-items: stretch;
+}
+.receipt-undo-pill {
+  border: 1.5px solid rgba(217, 119, 6, 0.32);
+  background: var(--gold-tint);
+  color: #92400e;
+  border-radius: 99px;
+  padding: 0 16px;
+  height: 46px;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-smooth);
+}
+.receipt-undo-pill:active {
+  transform: scale(0.95);
+}
+.receipt-newbill-pill {
+  border: none;
+  border-radius: 99px;
+  height: 46px;
+  padding: 0 18px;
+  background: linear-gradient(135deg, #10b981 0%, var(--emerald) 100%);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(5, 150, 105, 0.32);
+  transition: transform 0.13s var(--ease-smooth), box-shadow 0.15s var(--ease-smooth);
+}
+.receipt-newbill-pill:active {
+  transform: scale(0.96);
+  box-shadow: 0 5px 12px rgba(5, 150, 105, 0.22);
+}
+
 .chart-box {
   background: var(--surface-soft);
   border: 1px solid var(--border);
@@ -4414,6 +4670,21 @@ body.calc-spotlight-open .spotlight-dark-layer {
   letter-spacing: -0.4px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
+.calc-display-left {
+  text-align: left;
+  justify-content: space-between;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+}
+.calc-display-left span {
+  text-align: left;
+}
+.calc-display-left small {
+  text-align: right;
+  font-size: 13px;
+  color: #94a3b8;
+}
 .calc-display small {
   font-size: 12px;
   color: #94a3b8;
@@ -4452,6 +4723,40 @@ body.calc-spotlight-open .spotlight-dark-layer {
 .num-key.op { background: var(--royal-tint); color: var(--royal-deep); border-color: rgba(37, 99, 235, 0.16); }
 .num-key.plus-add { background: #fef3c7; color: #92400e; border-color: rgba(217, 119, 6, 0.28); font-size: 14px; }
 .num-key.ok-done { background: var(--emerald); color: #ffffff; border-color: var(--emerald); font-size: 14px; }
+
+/* Premium Capsule Action Row for Spotlight Calculator: Left Black "Done" | Right Green "+ Add" */
+.calc-capsule-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 10px;
+  margin-top: 2px;
+}
+.calc-capsule-btn {
+  height: 48px;
+  border-radius: 99px;
+  border: none;
+  font-size: 14.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: transform 0.13s var(--ease-smooth), box-shadow 0.15s var(--ease-smooth);
+}
+.calc-capsule-btn:active {
+  transform: scale(0.95);
+}
+.calc-capsule-btn.done {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.26);
+}
+.calc-capsule-btn.add {
+  background: linear-gradient(135deg, #10b981 0%, var(--emerald) 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 22px rgba(5, 150, 105, 0.34);
+}
 
 .full-btn {
   width: 100%;
