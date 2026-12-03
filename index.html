@@ -16,24 +16,37 @@
   <!-- Smooth Transition & Freeze-Safe Backdrop Layer -->
   <div id="motionBackdropGuard" class="motion-backdrop-guard" aria-hidden="true"></div>
 
-  <!-- Unified Malik (4-Digit PIN) & Staff (6-Digit Daily Code) Lock Screen -->
+  <!-- Modern Minimal Unified Malik (4-Digit PIN) & Staff (6-Digit Daily Code) Lock Screen -->
   <div id="pinLockOverlay" class="pin-lock-overlay" style="display:none;">
-    <div class="pin-lock-card motion-pop">
-      <div id="pinLockLogo" class="store-logo-box" style="width:52px; height:52px; font-size:20px; margin:0 auto;">DS</div>
-      <h3 id="pinLockShopName" style="margin-top:8px;">Sharma Kirana Store</h3>
-
-      <div class="lock-mode-switch" role="tablist" aria-label="Login Mode">
-        <button type="button" id="lockModeOwnerBtn" class="lock-mode-opt active" onclick="setPinLockMode('OWNER')">🔑 Malik (4-PIN)</button>
-        <button type="button" id="lockModeStaffBtn" class="lock-mode-opt" onclick="setPinLockMode('STAFF')">👷 Staff (6-Code)</button>
+    <div class="pin-lock-card pin-lock-modern motion-pop">
+      <div class="pin-brand-head">
+        <div id="pinLockLogo" class="store-logo-box pin-logo-modern">DS</div>
+        <h3 id="pinLockShopName" class="pin-shop-title">Sharma Kirana Store</h3>
+        <p id="pinLockSubtitle" class="pin-shop-sub">Malik ka 4-Digit PIN daalein</p>
       </div>
 
-      <p id="pinLockSubtitle" style="font-size:12.5px; color:var(--ink-soft); margin-top:6px;">4-Digit PIN daal kar dukaan kholein</p>
+      <div class="lock-mode-switch" role="tablist" aria-label="Login Mode">
+        <button type="button" id="lockModeOwnerBtn" class="lock-mode-opt active" onclick="setPinLockMode('OWNER')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Malik PIN</span>
+        </button>
+        <button type="button" id="lockModeStaffBtn" class="lock-mode-opt" onclick="setPinLockMode('STAFF')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span>Staff Code</span>
+        </button>
+      </div>
 
       <div class="pin-dots-row" id="pinDotsDisplay">
         <span></span><span></span><span></span><span></span>
       </div>
 
-      <div class="pin-keypad-3">
+      <div class="pin-keypad-3 pin-keypad-modern">
         <button type="button" class="pin-key" onclick="pressPinKey('1')">1</button>
         <button type="button" class="pin-key" onclick="pressPinKey('2')">2</button>
         <button type="button" class="pin-key" onclick="pressPinKey('3')">3</button>
@@ -43,10 +56,18 @@
         <button type="button" class="pin-key" onclick="pressPinKey('7')">7</button>
         <button type="button" class="pin-key" onclick="pressPinKey('8')">8</button>
         <button type="button" class="pin-key" onclick="pressPinKey('9')">9</button>
-        <button type="button" class="pin-key clr" onclick="clearPinInput()">C</button>
+        <button type="button" class="pin-key util" onclick="clearPinInput()">Clear</button>
         <button type="button" class="pin-key" onclick="pressPinKey('0')">0</button>
-        <button type="button" class="pin-key" style="font-size:12px; font-weight:800; color:var(--royal);" onclick="openOnboardingWizard()">OTP / Naya</button>
+        <button type="button" class="pin-key util" onclick="backspacePinKey()" aria-label="Backspace">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+            <line x1="18" y1="9" x2="12" y2="15"></line>
+            <line x1="12" y1="9" x2="18" y2="15"></line>
+          </svg>
+        </button>
       </div>
+
+      <button type="button" class="pin-footer-link" onclick="openOnboardingWizard()">OTP Login / Naya Store Banayein</button>
     </div>
   </div>
 
@@ -99,7 +120,7 @@
       </button>
     </div>
 
-    <!-- Header Right Controls (Minimal pills; Orders badge shown ONLY when Online Order ON & >=1 order) -->
+    <!-- Header Right Controls -->
     <div id="headerRightPills" class="header-pills">
       <button type="button" class="stat-pill" onclick="switchBottomTab('sales'); switchSalesSubTab('SHEET');" title="Aaj Ke Bills">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -140,7 +161,6 @@
 
   <!-- ==================== 1. MY SHOP VIEW (MODERN MINIMAL CATALOG + THUMB DOCK) ==================== -->
   <main id="view-shop" class="view active motion-view shop-view-modern">
-    <!-- Top Section Row: My Shop Title + Count Badge | Poster & Parcha Only (No + Add here) -->
     <div class="shop-page-head">
       <div class="shop-title-group">
         <h1 class="shop-heading">My Shop</h1>
@@ -167,7 +187,7 @@
       </div>
     </div>
 
-    <!-- Clean Minimal Search Capsule (Search + Clear X + Voice Mic Only) -->
+    <!-- Clean Minimal Search Capsule -->
     <div class="search-bar shop-search-capsule">
       <svg class="search-lead-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="8"></circle>
@@ -185,7 +205,7 @@
       </button>
     </div>
 
-    <!-- Sleek Horizontal Filter Pill Strip (All | New | Sale | Low Stock | Saaf Demo) -->
+    <!-- Horizontal Filter Pill Strip -->
     <div class="shop-filter-strip" role="tablist" aria-label="Filter Products">
       <button type="button" id="shopTagAll" class="filter-pill active" onclick="setShopTagFilter('ALL')">All</button>
       <button type="button" id="shopTagNew" class="filter-pill" onclick="setShopTagFilter('NEW')">New</button>
@@ -197,10 +217,10 @@
       <button type="button" id="clearDemoItemsBtn" class="filter-pill demo-wipe-pill" onclick="clearSampleDemoItems()">🧹 Saaf Demo</button>
     </div>
 
-    <!-- Modern Minimal Product Grid (Crisp Photo Top + Name & Price Below) -->
+    <!-- Modern 4-Column A–Z Product Grid -->
     <div id="shopCatalogGrid" class="shop-modern-grid"></div>
 
-    <!-- Thumb-Zone Floating Action Dock (Scan + Direct Add — Zero Top Reach Needed) -->
+    <!-- Thumb-Zone Floating Action Dock -->
     <div id="shopThumbDock" class="shop-thumb-dock" aria-label="Quick Shop Actions">
       <button type="button" class="fab-scan-pill" onclick="openHybridScanner('BARCODE', 'SHOP')" title="Barcode ya AI Scan Karein">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -224,9 +244,8 @@
     </div>
   </main>
 
-  <!-- ==================== 2. MAKE BILL VIEW (TOP SPLIT SCANNER + LIVE PARCHI + DUAL KACHCHA/GST) ==================== -->
+  <!-- ==================== 2. MAKE BILL VIEW ==================== -->
   <section id="view-billing" class="view motion-view" style="padding-bottom: 122px;">
-    <!-- Top Split-Screen Live Barcode Scanner -->
     <div id="topSplitScannerBox" class="top-split-scanner" style="display:none;">
       <div id="topInlineQrReader"></div>
       <div class="scan-reticle-overlay">
@@ -246,7 +265,6 @@
       </div>
     </div>
 
-    <!-- Live Direct Voice Listening Strip -->
     <div id="liveVoiceStrip" class="live-voice-strip">
       <div style="display:flex; align-items:center; gap:8px;">
         <span>🎙️</span>
@@ -255,10 +273,8 @@
       <button type="button" onclick="stopDirectVoiceBilling()" style="background:#ef4444; color:#fff; border:none; padding:4px 9px; border-radius:7px; font-weight:800; font-size:11px; cursor:pointer;">Stop</button>
     </div>
 
-    <!-- Live Parchi -->
     <div id="parchiBox" class="parchi-box"></div>
 
-    <!-- 1-Tap Loose Weight Quick Patti -->
     <div id="looseWeightQuickBar" class="loose-weight-bar" style="display:none;">
       <span id="looseQuickItemLabel" style="font-size:11.5px; font-weight:800; color:#92400e;">🌾 1 Kg:</span>
       <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
@@ -269,7 +285,6 @@
       </div>
     </div>
 
-    <!-- Single-Line Search + Clear + Voice Search + Loose + Add Item -->
     <div id="billingInlineBar" class="billing-inline-bar">
       <div class="search-bar">
         <span>🔍</span>
@@ -281,10 +296,8 @@
       <button type="button" class="pill-mini-action add" onclick="openProductModal(null)">+ Item</button>
     </div>
 
-    <!-- Fast Photo Grid -->
     <div id="billingPhotoGrid" class="photo-grid"></div>
 
-    <!-- Thumb-Zone 3-Button Billing Tools -->
     <div id="billingToolsRow" class="billing-tools-3">
       <button type="button" id="toggleTopScannerBtn" class="tool-btn hub" onclick="toggleTopSplitScanner()">
         <span style="font-size:20px;">📷</span>
@@ -313,7 +326,7 @@
     </div>
   </div>
 
-  <!-- Sticky 3-Way Checkout Bar (Visible ONLY when cart has >= 1 item!) -->
+  <!-- Sticky 3-Way Checkout Bar -->
   <div id="billingCheckoutBar" class="checkout-bar">
     <div class="checkout-total" onclick="openBargainModal()" title="Discount / Final Amount Badlein">
       <small>TOTAL ✏️ <span id="checkoutTaxHint" style="color:#94a3b8;">(Chhoot)</span></small>
@@ -330,7 +343,7 @@
     </div>
   </div>
 
-  <!-- ==================== 3. MY SALES VIEW (SHEET + UNIFIED CUSTOMERS + GALLA) ==================== -->
+  <!-- ==================== 3. MY SALES VIEW ==================== -->
   <section id="view-sales" class="view motion-view">
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
       <button type="button" id="salesTabSheet" class="del-opt active" onclick="switchSalesSubTab('SHEET')">📊 Bikri Sheet</button>
@@ -338,7 +351,7 @@
       <button type="button" id="salesTabGalla" class="del-opt" onclick="switchSalesSubTab('GALLA')">💰 Galla Match</button>
     </div>
 
-    <!-- SUB-TAB A: COMPLETE PAYMENT DATA SHEET, TIJORI & GST CA REPORT -->
+    <!-- SUB-TAB A: PAYMENT DATA SHEET -->
     <div id="salesPaneSheet" style="display:flex; flex-direction:column; gap:10px;">
       <div class="sheet-grid-3">
         <div class="sheet-cell" style="background:var(--gold-tint);">
@@ -382,7 +395,7 @@
       <div id="billHistoryList" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
 
-    <!-- SUB-TAB B: UNIFIED CUSTOMERS DIRECTORY (ALL | UDHAAR + VAADA | WHOLESALER + .VCF) -->
+    <!-- SUB-TAB B: UNIFIED CUSTOMERS -->
     <div id="salesPaneCustomers" style="display:none; flex-direction:column; gap:10px;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
         <div style="display:flex; gap:5px;">
@@ -412,7 +425,7 @@
       <div id="unifiedCustomerList" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
 
-    <!-- SUB-TAB C: SINGLE-SCREEN COMPACT GALLA MATCH (NOTES + CHILLAR/COINS) -->
+    <!-- SUB-TAB C: GALLA MATCH -->
     <div id="salesPaneGalla" style="display:none; flex-direction:column; gap:8px;">
       <div class="sub-header">
         <button type="button" class="back-btn" onclick="switchSalesSubTab('SHEET')" title="Back">←</button>
@@ -533,7 +546,7 @@
 
 <!-- ==================== MODALS / DRAWERS ==================== -->
 
-<!-- A. ONBOARDING WIZARD (MOBILE + OTP + 4-DIGIT PIN + 8 BUSINESS CATEGORIES) -->
+<!-- A. ONBOARDING WIZARD -->
 <div id="onboardingModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -572,7 +585,7 @@
   </div>
 </div>
 
-<!-- B. 2-WAY CLEAN STORE ADD HUB (1. BARCODE/QR SCAN | 2. MANUAL / PHOTO ADD) -->
+<!-- B. 2-WAY CLEAN STORE ADD HUB -->
 <div id="shopSmartAddModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -602,15 +615,24 @@
   </div>
 </div>
 
-
-<!-- B2. FULL-SCREEN NATIVE-CAMERA HYBRID SCANNER (BARCODE + LIVE AI SCAN, 100% ONE-HAND THUMB UI) -->
+<!-- B2. FULL-SCREEN NATIVE-CAMERA HYBRID SCANNER (BARCODE + AI SCAN + IN-APP QUICK PHOTO SNAP) -->
 <div id="shopQrScannerModal" class="modal-backdrop fullscreen-scanner-modal">
   <div class="fullscreen-scanner-shell">
-    <!-- Top Floating Live Status Pill -->
+    <!-- Top Floating HUD: Status Pill + Locked Barcode Chip (shown in Quick Photo Snap mode) -->
     <div class="scanner-top-hud">
       <div id="scannerLiveStatusPill" class="scanner-status-pill">
         <span class="scanner-live-dot"></span>
         <span id="shopScanStatusText">HD Camera chalu ho raha hai...</span>
+      </div>
+      <div id="scannerLockedBarcodePill" class="scanner-locked-chip" style="display:none;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 5v14"></path>
+          <path d="M8 5v14"></path>
+          <path d="M12 5v14"></path>
+          <path d="M17 5v14"></path>
+          <path d="M21 5v14"></path>
+        </svg>
+        <span id="scannerLockedCodeText">890...</span>
       </div>
     </div>
 
@@ -628,7 +650,7 @@
         </div>
       </div>
 
-      <!-- AI VISUAL PRODUCT RECOGNITION PANE -->
+      <!-- AI SCAN & IN-APP QUICK PHOTO SNAP PANE -->
       <div id="scannerPaneVisual" class="scanner-full-pane" style="display:none;">
         <video id="liveVisualVideo" class="scanner-full-video" autoplay playsinline muted></video>
         <canvas id="liveVisualCanvas" width="224" height="224" style="display:none;"></canvas>
@@ -641,12 +663,12 @@
       </div>
     </div>
 
-    <!-- Bottom Thumb-Zone Camera Controls Dock (Zero Hand Stretch) -->
+    <!-- Bottom Thumb-Zone Camera Controls Dock -->
     <div class="scanner-bottom-dock" onclick="event.stopPropagation()">
-      <!-- Floating AI Match Cards (Appears ONLY when a confident match is detected) -->
+      <!-- Floating AI Match Cards -->
       <div id="liveVisualMatchesBox" class="fs-visual-matches" style="display:none;"></div>
 
-      <!-- Thumb-Reachable Zoom Pills (Centered above shutter) -->
+      <!-- Thumb-Reachable Zoom Pills -->
       <div id="barcodeZoomGroup" class="fs-zoom-bar">
         <button type="button" id="barZoom1Btn" class="zoom-chip" onclick="setScannerZoomLevel('BARCODE', 1)">1x</button>
         <button type="button" id="barZoom2Btn" class="zoom-chip active" onclick="setScannerZoomLevel('BARCODE', 2)">2x</button>
@@ -657,7 +679,7 @@
         <button type="button" id="visZoom2Btn" class="zoom-chip" onclick="setScannerZoomLevel('VISUAL', 2)">2x</button>
       </div>
 
-      <!-- Native-Camera Action Row: Torch (Left) | Round Shutter "Click to Add" (Center) | Close X (Right) -->
+      <!-- Native-Camera Action Row: Torch (Left) | Round Shutter (Center) | Close X (Right) -->
       <div class="fs-shutter-row">
         <button type="button" id="scannerTorchBtn" class="fs-glass-circle" onclick="toggleActiveHybridTorch()" title="Flash Light" aria-label="Toggle Flashlight">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -666,10 +688,10 @@
         </button>
 
         <div id="visualShutterWrap" class="fs-shutter-center" style="visibility:hidden;">
-          <button type="button" id="visualAddNewFromFrameBtn" class="fs-shutter-btn" onclick="addNewProductFromLiveVisualFrame()" title="Photo Click Karke Naya Product Jodein" aria-label="Click to Add New Product">
+          <button type="button" id="visualAddNewFromFrameBtn" class="fs-shutter-btn" onclick="onScannerShutterClick()" title="Photo Click Karein" aria-label="Click Photo">
             <span class="fs-shutter-core">
-              <span>Click to</span>
-              <strong>Add</strong>
+              <span id="shutterTopLabel">Click to</span>
+              <strong id="shutterMainLabel">Add</strong>
             </span>
           </button>
         </div>
@@ -682,8 +704,8 @@
         </button>
       </div>
 
-      <!-- Sleek Bottom Dark-Glass Mode Switcher -->
-      <div class="fs-mode-switch" role="tablist" aria-label="Scanner Mode">
+      <!-- Bottom Mode Switcher (Hidden during Quick Photo Snap) -->
+      <div id="scannerModeSwitchBar" class="fs-mode-switch" role="tablist" aria-label="Scanner Mode">
         <button type="button" id="scannerTabBarcode" class="fs-mode-opt active" onclick="switchHybridScannerMode('BARCODE', true)">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="4" y1="6" x2="4" y2="18"></line>
@@ -701,11 +723,16 @@
           <span>AI Scan</span>
         </button>
       </div>
+
+      <!-- Quick Snap Skip Footer (Shown ONLY when taking photo for a scanned unknown barcode) -->
+      <div id="scannerQuickSnapFooter" class="fs-quicksnap-footer" style="display:none;">
+        <button type="button" class="fs-skip-photo-btn" onclick="skipQuickSnapToProductForm()">Bina Photo Aage Badhein →</button>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- C. FEATURE INFO & VOICE GUIDE POPUP (FOR GST / LOYALTY) -->
+<!-- C. FEATURE INFO & VOICE GUIDE POPUP -->
 <div id="featureInfoModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -718,7 +745,7 @@
   </div>
 </div>
 
-<!-- D. SUBSCRIPTION PLAN DETAILS POPUP (SHOWN ON PLAN TAP) -->
+<!-- D. SUBSCRIPTION PLAN DETAILS POPUP -->
 <div id="planDetailsModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -828,7 +855,7 @@
   </div>
 </div>
 
-<!-- 5. MODERN MINIMAL PRODUCT DETAIL SHEET + PIN-PROTECTED DELETE -->
+<!-- 5. MODERN MINIMAL PRODUCT DETAIL SHEET (MASKED BUY PRICE + 1-TAP +STOCK + LEFT EDIT ICON / RIGHT ADD) -->
 <div id="shopItemQuickModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet quick-sheet-modern">
     <div class="drawer-handle"></div>
@@ -848,7 +875,26 @@
     <div id="quickItemSummaryCard" class="quick-item-hero"></div>
     <div id="quickItemStatsGrid" class="quick-stats-grid"></div>
 
-    <div class="quick-actions-modern">
+    <!-- 1-Tap Quick + Stock Strip -->
+    <div id="quickRestockStrip" class="quick-restock-strip">
+      <span class="quick-restock-label">+ Stock</span>
+      <div class="quick-restock-chips">
+        <button type="button" class="restock-chip" onclick="quickRestockActiveItem(1)">+1</button>
+        <button type="button" class="restock-chip" onclick="quickRestockActiveItem(5)">+5</button>
+        <button type="button" class="restock-chip" onclick="quickRestockActiveItem(10)">+10</button>
+        <button type="button" class="restock-chip" onclick="quickRestockActiveItem(20)">+20</button>
+        <button type="button" class="restock-chip custom" onclick="promptCustomRestockActiveItem()" title="Custom Stock Jodein">+ Qty</button>
+      </div>
+    </div>
+
+    <!-- Minimal Bottom Row: Left Edit Icon | Right Add to Bill Button (Delete safely moved inside Edit) -->
+    <div class="quick-actions-minimal">
+      <button type="button" class="quick-edit-icon-btn" onclick="editQuickItemFromShop()" title="Product Edit Karein" aria-label="Edit Product">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+        </svg>
+      </button>
       <button type="button" class="quick-primary-bill-btn" onclick="addQuickItemToBill()">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="10"></circle>
@@ -857,36 +903,16 @@
         </svg>
         <span>Bill Mein Jodein</span>
       </button>
-
-      <div id="quickSecondaryActionsRow" class="quick-secondary-row">
-        <button type="button" class="quick-sec-btn edit" onclick="editQuickItemFromShop()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 20h9"></path>
-            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-          </svg>
-          <span>Edit</span>
-        </button>
-
-        <button type="button" id="quickItemDeleteBtn" class="quick-sec-btn delete" onclick="requestDeleteQuickItem()" title="Item Delete Karein">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-            <path d="M10 11v6"></path>
-            <path d="M14 11v6"></path>
-          </svg>
-          <span>Delete</span>
-        </button>
-      </div>
     </div>
   </div>
 </div>
 
-<!-- 5B. 4-DIGIT OWNER PIN CONFIRM MODAL (FOR PRODUCT DELETE PROTECTION) -->
+<!-- 5B. MODERN MINIMAL 4-DIGIT OWNER PIN CONFIRM MODAL (FOR DELETE PROTECTION) -->
 <div id="deletePinModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet delete-pin-sheet">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <div style="display:flex; align-items:center; gap:7px;">
+      <div style="display:flex; align-items:center; gap:8px;">
         <span class="pin-shield-icon" aria-hidden="true">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
@@ -902,11 +928,14 @@
         </svg>
       </button>
     </div>
+
     <p id="deletePinSubtitle" class="delete-pin-sub">Item delete karne ke liye 4-Digit Malik PIN daalein</p>
-    <div class="pin-dots-row" id="deletePinDotsDisplay" style="margin:8px 0 10px 0;">
+
+    <div class="pin-dots-row" id="deletePinDotsDisplay" style="margin:6px 0 10px 0;">
       <span></span><span></span><span></span><span></span>
     </div>
-    <div class="pin-keypad-3">
+
+    <div class="pin-keypad-3 pin-keypad-modern">
       <button type="button" class="pin-key" onclick="pressDeletePinKey('1')">1</button>
       <button type="button" class="pin-key" onclick="pressDeletePinKey('2')">2</button>
       <button type="button" class="pin-key" onclick="pressDeletePinKey('3')">3</button>
@@ -916,14 +945,20 @@
       <button type="button" class="pin-key" onclick="pressDeletePinKey('7')">7</button>
       <button type="button" class="pin-key" onclick="pressDeletePinKey('8')">8</button>
       <button type="button" class="pin-key" onclick="pressDeletePinKey('9')">9</button>
-      <button type="button" class="pin-key clr" onclick="clearDeletePinInput()">C</button>
+      <button type="button" class="pin-key util" onclick="clearDeletePinInput()">Clear</button>
       <button type="button" class="pin-key" onclick="pressDeletePinKey('0')">0</button>
-      <button type="button" class="pin-key" style="font-size:12.5px; color:var(--ink-soft);" onclick="closeModal('deletePinModal')">Cancel</button>
+      <button type="button" class="pin-key util" onclick="backspaceDeletePinKey()" aria-label="Backspace">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+          <line x1="18" y1="9" x2="12" y2="15"></line>
+          <line x1="12" y1="9" x2="18" y2="15"></line>
+        </svg>
+      </button>
     </div>
   </div>
 </div>
 
-<!-- 6. COMPACT SMART CAMERA HUB (PHOTO MATCH & LOOSE ITEM) -->
+<!-- 6. COMPACT SMART CAMERA HUB -->
 <div id="smartCameraHubModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -994,7 +1029,7 @@
   </div>
 </div>
 
-<!-- 7. SPOTLIGHT KACHCHA CALCULATOR (CLOSES ONLY VIA X) -->
+<!-- 7. SPOTLIGHT KACHCHA CALCULATOR -->
 <div id="calcModal" class="modal-backdrop spotlight-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -1038,7 +1073,7 @@
   </div>
 </div>
 
-<!-- 8. MODERN MINIMAL ADD / EDIT PRODUCT MODAL (INSTANT-OPEN, CLEAN SVG MIC, OPTIONAL BUY PRICE) -->
+<!-- 8. MODERN MINIMAL ADD / EDIT PRODUCT MODAL (SAFE SEPARATED DELETE ZONE IN EDIT MODE) -->
 <div id="productModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
@@ -1089,7 +1124,7 @@
         </div>
       </div>
 
-      <!-- 2-Column Price Row (Selling Price + Optional Buying Price) -->
+      <!-- 2-Column Price Row -->
       <div id="prodPriceGrid" class="form-grid-2">
         <div class="compact-field-card highlight-sell">
           <label for="prodSellInput">Selling Price (₹)</label>
@@ -1101,7 +1136,7 @@
         </div>
       </div>
 
-      <!-- Always-Open Compact Details (Stock, Offer Tag, Conditional GST, Barcode) -->
+      <!-- Always-Open Compact Details -->
       <div id="prodExtraDetailsDrawer" class="prod-all-details-open">
         <div id="prodStockTagGrid" class="form-grid-2">
           <div class="compact-field-card">
@@ -1151,7 +1186,7 @@
         </div>
       </div>
 
-      <!-- Modern Balanced Save Buttons: Left Secondary (+ Save & Next) | Right Primary (Save Item) -->
+      <!-- Balanced Save Buttons -->
       <div id="prodSaveActionsRow" class="prod-save-actions">
         <button type="button" id="prodSaveNextBtn" class="prod-btn-secondary" onclick="saveProductForm(true)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1165,6 +1200,19 @@
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
           <span id="prodSaveDoneLabel">Save Item</span>
+        </button>
+      </div>
+
+      <!-- Safe Separated Delete Zone (Shown ONLY in Edit Mode for Owner, away from Save button) -->
+      <div id="prodEditDangerZone" class="prod-danger-zone" style="display:none;">
+        <button type="button" class="prod-delete-safe-btn" onclick="requestDeleteEditingProduct()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+          </svg>
+          <span>Is Product Ko Delete Karein</span>
         </button>
       </div>
     </div>
@@ -1196,7 +1244,7 @@
   </div>
 </div>
 
-<!-- 10. MODERN MINIMAL MY PROFILE (HERO + MY PLAN + SETTINGS + STAFF LOCK) -->
+<!-- 10. MODERN MINIMAL MY PROFILE -->
 <div id="profileModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet profile-sheet-modern">
     <div class="drawer-handle"></div>
@@ -1210,7 +1258,6 @@
       </button>
     </div>
 
-    <!-- Store Identity Hero Card -->
     <div class="profile-hero-modern">
       <label class="profile-avatar-modern" title="Store Logo Badlein">
         <input type="file" accept="image/*" style="display:none;" onchange="handleStoreLogoUpload(event)" />
@@ -1256,14 +1303,13 @@
       </div>
     </div>
 
-    <!-- Modern Segmented 3-Tab Switch -->
     <div class="profile-seg-tabs" role="tablist" aria-label="Profile Sections">
       <button type="button" id="profTabPlan" class="profile-seg-opt active" onclick="switchProfileTab('PLAN')">My Plan</button>
       <button type="button" id="profTabSettings" class="profile-seg-opt" onclick="switchProfileTab('SETTINGS')">Settings</button>
       <button type="button" id="profTabStaff" class="profile-seg-opt" onclick="switchProfileTab('STAFF')">Staff Lock</button>
     </div>
 
-    <!-- TAB 1: MODERN MY PLAN -->
+    <!-- TAB 1: MY PLAN -->
     <div id="profPanePlan" class="profile-pane-modern">
       <div class="plan-status-modern">
         <div class="plan-status-left">
@@ -1303,10 +1349,9 @@
       </div>
     </div>
 
-    <!-- TAB 2: MODERN MINIMAL SETTINGS -->
+    <!-- TAB 2: SETTINGS -->
     <div id="profPaneSettings" class="profile-pane-modern" style="display:none;">
       <div class="settings-group-modern">
-        <!-- Sound Row -->
         <div class="setting-row-modern">
           <div class="setting-row-left">
             <span class="setting-icon-badge">
@@ -1320,7 +1365,6 @@
           <button type="button" id="soundMuteIconBtn" class="dark-icon-toggle" onclick="toggleSoundMuteMinimal()" title="Sound Mute / Unmute">🔊</button>
         </div>
 
-        <!-- Online Order Row -->
         <div class="setting-row-modern" id="onlineOrderStrip">
           <div class="setting-row-left">
             <span class="setting-icon-badge">
@@ -1335,7 +1379,6 @@
           <button type="button" id="onlineOrderToggleBtn" class="state-pill-toggle" onclick="toggleOnlineOrderMinimal()">OFF</button>
         </div>
 
-        <!-- Billing Type Row -->
         <div class="setting-row-modern stacked">
           <div class="setting-row-top">
             <div class="setting-row-left">
@@ -1372,7 +1415,6 @@
           </div>
         </div>
 
-        <!-- Loyalty Points Row -->
         <div class="setting-row-modern stacked">
           <div class="setting-row-top">
             <div class="setting-row-left">
@@ -1403,7 +1445,6 @@
           </div>
         </div>
 
-        <!-- UPI & 4-Digit PIN Row -->
         <div class="setting-row-modern stacked">
           <div class="setting-row-top" style="cursor:pointer;" onclick="toggleUpiPinEditor()">
             <div class="setting-row-left">
@@ -1428,7 +1469,6 @@
           </div>
         </div>
 
-        <!-- Cloud & Backup Row -->
         <div class="setting-row-modern stacked">
           <div class="setting-row-top" style="cursor:pointer;" onclick="toggleCloudBackupEditor()">
             <div class="setting-row-left">
@@ -1453,7 +1493,7 @@
       </div>
     </div>
 
-    <!-- TAB 3: MODERN STAFF LOCK -->
+    <!-- TAB 3: STAFF LOCK -->
     <div id="profPaneStaff" class="profile-pane-modern" style="display:none;">
       <div class="staff-card-modern">
         <div class="staff-card-head">
@@ -1490,7 +1530,7 @@
   </div>
 </div>
 
-<!-- 11. QUICK 1-LINE UDHAAR CHECKOUT WITH VAADA TARIKH CHIPS -->
+<!-- 11. QUICK UDHAAR CHECKOUT -->
 <div id="udhaarPickModal" class="modal-backdrop">
   <div class="modal-sheet motion-sheet">
     <div class="drawer-handle"></div>
@@ -1653,7 +1693,7 @@
   </div>
 </div>
 
-<!-- Core Firebase SDK + Lazy-Loaded Heavy Scanner/Barcode/OCR Engine + Main App Logic -->
+<!-- Core Firebase SDK + Main App Logic -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="app.js"></script>
