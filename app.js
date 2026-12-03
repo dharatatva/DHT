@@ -1155,6 +1155,23 @@ function restoreHeldBill(idx) {
   playAddChime();
 }
 
+let billingAiPrewarmStarted = false;
+function prewarmBillingAiVision() {
+  if (billingAiPrewarmStarted || !navigator.onLine) return;
+  const hasPhotoProducts = (getShop().products || []).some(p => !!p.photo);
+  if (!hasPhotoProducts) return;
+  billingAiPrewarmStarted = true;
+  ensureAiVisionModelLoaded().then(async (model) => {
+    if (model) {
+      await backfillProductVisualEmbeddings();
+    } else {
+      billingAiPrewarmStarted = false;
+    }
+  }).catch(() => {
+    billingAiPrewarmStarted = false;
+  });
+}
+
 function switchBottomTab(tabName) {
   tapHaptic();
   playUiTick();
@@ -1173,12 +1190,16 @@ function switchBottomTab(tabName) {
   document.getElementById("navTabSales").className = "nav-tab" + (tabName === "sales" ? " active" : "");
   const bottomNav = document.getElementById("mainBottomNav");
   const billDock = document.getElementById("billingBottomDock");
+  const billFab = document.getElementById("billingFloatingTools");
   if (tabName === "billing") {
     bottomNav.classList.add("hidden");
     if (billDock) billDock.style.display = "flex";
+    if (billFab) billFab.style.display = "flex";
+    prewarmBillingAiVision();
   } else {
     bottomNav.classList.remove("hidden");
     if (billDock) billDock.style.display = "none";
+    if (billFab) billFab.style.display = "none";
   }
   renderAll();
 }
@@ -2644,7 +2665,7 @@ function downloadOfferPoster() {
   playSuccessChord();
 }
 
-/* ==================== 8. INLINE TOP SPLIT-SCREEN HYBRID SCANNER (BARCODE + CONTINUOUS AI SCAN) + EXPRESS BARCODE ==================== */
+/* ==================== 8. INLINE TOP SPLIT-SCREEN HYBRID SCANNER (3s AUTO-SWITCH + AI AUTO-ADD + 4s STICKY SUGGESTION) ==================== */
 let topInlineScanner = null;
 let topScannerRunning = false;
 let topNativeWatcher = null;
@@ -2658,6 +2679,12 @@ let topBillVisualLoopTimer = null;
 let topBillVisualBusy = false;
 let topBillLastVisualId = null;
 let topScanFlashTimer = null;
+let topBillAutoSwitchTimer = null;
+let topBillAutoSwitchDone = false;
+let topBillAiStreakId = null;
+let topBillAiStreakCount = 0;
+let topBillAiCooldowns = {};
+let topBillStickyMatchesUntil = 0;
 
 function setTopBillHudStatus(text, isMatchFlash = false) {
   const el = document.getElementById("topScanStatusText");
@@ -2671,9 +2698,9 @@ function setTopBillHudStatus(text, isMatchFlash = false) {
       if (topScannerRunning) {
         el.innerText = topBillScannerMode === "BARCODE"
           ? `${topBillBarZoom}x Zoom • Agla barcode dikhayein`
-          : `${topBillVisZoom}x Zoom • Product dikhayein`;
+          : `${topBillVisZoom}x Zoom • Product dikhayein (Auto-Add)`;
       }
-    }, 1150);
+    }, 1250);
   } else {
     el.classList.remove("match-flash");
   }
@@ -2706,7 +2733,7 @@ async function setTopBillZoomLevel(mode, level) {
     const ok = await applySmartTrackFocusAndZoom(track, level);
     if (ok) {
       setTopBillHudStatus(
-        mode === "BARCODE" ? `${level}x Zoom • Barcode dikhayein` : `${level}x Zoom • Product dikhayein`
+        mode === "BARCODE" ? `${level}x Zoom • Barcode dikhayein` : `${level}x Zoom • Product dikhayein (Auto-Add)`
       );
     }
   }
@@ -2736,7 +2763,7 @@ async function triggerTopBillScannerTapFocus() {
         setTopBillHudStatus(
           topBillScannerMode === "BARCODE"
             ? `${topBillBarZoom}x Zoom • Barcode dikhayein`
-            : `${topBillVisZoom}x Zoom • Product dikhayein`
+            : `${topBillVisZoom}x Zoom • Product dikhayein (Auto-Add)`
         );
       }
     }, 850);
@@ -2752,17 +2779,33 @@ function toggleTopSplitScanner() {
 
 function openTopSplitScanner(initialMode = "BARCODE") {
   closeHybridScanner();
+  prewarmBillingAiVision();
   const box = document.getElementById("topSplitScannerBox");
   const btn = document.getElementById("toggleTopScannerBtn");
   if (box) box.style.display = "flex";
   if (btn) btn.classList.add("scanning-active");
   topScannerRunning = true;
-  switchTopBillScannerMode(initialMode === "VISUAL" ? "VISUAL" : "BARCODE", true);
+  topBillAutoSwitchDone = (initialMode === "VISUAL");
+  topBillAiStreakId = null;
+  topBillAiStreakCount = 0;
+  topBillStickyMatchesUntil = 0;
+  switchTopBillScannerMode(initialMode === "VISUAL" ? "VISUAL" : "BARCODE", true, false);
 }
 
-async function switchTopBillScannerMode(mode, skipTick = false) {
+async function switchTopBillScannerMode(mode, skipTick = false, isManualTap = false) {
   if (!skipTick) playUiTick();
   topBillScannerMode = mode === "VISUAL" ? "VISUAL" : "BARCODE";
+
+  // If user manually switches back to Barcode, don't force auto-switch again during this scan session
+  if (isManualTap && topBillScannerMode === "BARCODE") {
+    topBillAutoSwitchDone = true;
+  }
+
+  clearTimeout(topBillAutoSwitchTimer);
+  topBillAutoSwitchTimer = null;
+  topBillAiStreakId = null;
+  topBillAiStreakCount = 0;
+  topBillStickyMatchesUntil = 0;
 
   const paneBar = document.getElementById("topScannerPaneBarcode");
   const paneVis = document.getElementById("topScannerPaneVisual");
@@ -2817,6 +2860,8 @@ async function startTopBillBarcodeEngine() {
     if (!topScannerRunning || topBillScannerMode !== "BARCODE" || now - topScanCooldown < 1250) return;
     if (!isReliableScannedCode(decodedText)) return;
     topScanCooldown = now;
+    clearTimeout(topBillAutoSwitchTimer);
+    topBillAutoSwitchTimer = null;
     handleTopBarcodeScanned(decodedText);
   };
 
@@ -2831,6 +2876,18 @@ async function startTopBillBarcodeEngine() {
     setTopBillHudStatus(`${topBillBarZoom}x Zoom • Barcode dikhayein`);
     clearInterval(topNativeWatcher);
     topNativeWatcher = startNativeVideoBarcodeWatcher("topInlineQrReader", onDecoded);
+
+    // 3-Second Silent Auto-Switch to AI Photo Scan if no barcode is detected (only when photo products exist)
+    clearTimeout(topBillAutoSwitchTimer);
+    const hasPhotoItems = (getShop().products || []).some(p => !!p.photo);
+    if (!topBillAutoSwitchDone && hasPhotoItems) {
+      topBillAutoSwitchTimer = setTimeout(() => {
+        if (topScannerRunning && topBillScannerMode === "BARCODE" && !topBillAutoSwitchDone) {
+          topBillAutoSwitchDone = true;
+          switchTopBillScannerMode("VISUAL", true, false);
+        }
+      }, 3000);
+    }
   } catch (e) {
     topInlineScanner = null;
     const errText = String(e && (e.name || e.message || e) || "");
@@ -2843,6 +2900,8 @@ async function startTopBillBarcodeEngine() {
 }
 
 function stopTopBillBarcodeEngineOnly() {
+  clearTimeout(topBillAutoSwitchTimer);
+  topBillAutoSwitchTimer = null;
   if (topNativeWatcher) {
     clearInterval(topNativeWatcher);
     topNativeWatcher = null;
@@ -2858,13 +2917,17 @@ async function startTopBillVisualEngine() {
   stopTopBillVisualEngineOnly();
   updateTopBillZoomUI("VISUAL", topBillVisZoom || 1);
   topBillLastVisualId = null;
+  topBillAiStreakId = null;
+  topBillAiStreakCount = 0;
+  topBillStickyMatchesUntil = 0;
+
   const videoEl = document.getElementById("topBillVisualVideo");
   const matchesStrip = document.getElementById("topBillVisualMatches");
   if (matchesStrip) {
     matchesStrip.style.display = "none";
     matchesStrip.innerHTML = "";
   }
-  setTopBillHudStatus("AI Camera chalu ho raha hai...");
+  setTopBillHudStatus("AI Scan chalu ho raha hai...");
 
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -2899,18 +2962,31 @@ async function startTopBillVisualEngine() {
     return;
   }
 
-  setTopBillHudStatus(`${topBillVisZoom}x Zoom • Product dikhayein`);
+  setTopBillHudStatus(
+    aiVisionModel
+      ? `${topBillVisZoom}x Zoom • Product dikhayein (Auto-Add)`
+      : `${topBillVisZoom}x Zoom • AI ready ho raha hai...`
+  );
+
   ensureAiVisionModelLoaded().then(async (model) => {
-    if (model) await backfillProductVisualEmbeddings();
+    if (model) {
+      await backfillProductVisualEmbeddings();
+      if (topScannerRunning && topBillScannerMode === "VISUAL") {
+        setTopBillHudStatus(`${topBillVisZoom}x Zoom • Product dikhayein (Auto-Add)`);
+      }
+    }
   });
   backfillProductVisualEmbeddings();
 
   clearInterval(topBillVisualLoopTimer);
-  topBillVisualLoopTimer = setInterval(scanTopBillVisualFrame, 800);
+  topBillVisualLoopTimer = setInterval(scanTopBillVisualFrame, 600);
 }
 
 function stopTopBillVisualEngineOnly() {
   topBillVisualBusy = false;
+  topBillAiStreakId = null;
+  topBillAiStreakCount = 0;
+  topBillStickyMatchesUntil = 0;
   if (topBillVisualLoopTimer) {
     clearInterval(topBillVisualLoopTimer);
     topBillVisualLoopTimer = null;
@@ -2950,9 +3026,16 @@ async function scanTopBillVisualFrame() {
   canvas.height = 224;
   canvas.getContext("2d").drawImage(videoEl, (vw - cropSide) / 2, (vh - cropSide) / 2, cropSide, cropSide, 0, 0, 224, 224);
 
+  const now = Date.now();
   if (!hasEnoughVisualContrast(canvas)) {
-    topBillLastVisualId = null;
-    if (matchesStrip) { matchesStrip.style.display = "none"; matchesStrip.innerHTML = ""; }
+    topBillAiStreakId = null;
+    topBillAiStreakCount = 0;
+    // Keep sticky suggestions visible for full 4 seconds even if phone moves/shakes!
+    if (matchesStrip && now > topBillStickyMatchesUntil) {
+      topBillLastVisualId = null;
+      matchesStrip.style.display = "none";
+      matchesStrip.innerHTML = "";
+    }
     return;
   }
 
@@ -2978,24 +3061,60 @@ async function scanTopBillVisualFrame() {
     scored.sort((a, b) => b.score - a.score);
     const best = scored[0];
     const second = scored[1];
-    let matches = [];
-    if (best) {
-      const margin = second ? (best.score - second.score) : 99;
-      const passesStrict = best.usedAi
-        ? (best.score >= 83 && best.aiScore >= 81 && (margin >= 5 || best.score >= 90))
-        : (best.score >= 85 && (margin >= 6 || best.score >= 92));
-      if (passesStrict) {
-        matches = scored.filter((m, idx) => idx === 0 || (m.score >= 79 && (best.score - m.score) <= 7)).slice(0, 3);
+    const margin = (best && second) ? (best.score - second.score) : 99;
+
+    // 1. Check High-Confidence Instant Auto-Add (>=86% AI or >=88% visual, 2 consecutive steady frames ~1.1s)
+    const isHighConfidence = best && (best.usedAi
+      ? (best.score >= 86 && best.aiScore >= 84 && (margin >= 5 || best.score >= 92))
+      : (best.score >= 88 && (margin >= 6 || best.score >= 93)));
+
+    if (isHighConfidence) {
+      if (topBillAiStreakId === best.p.id) {
+        topBillAiStreakCount++;
+      } else {
+        topBillAiStreakId = best.p.id;
+        topBillAiStreakCount = 1;
       }
+
+      const lastAddedAt = topBillAiCooldowns[best.p.id] || 0;
+      if (topBillAiStreakCount >= 2 && (now - lastAddedAt) >= 3000) {
+        topBillAiCooldowns[best.p.id] = now;
+        topBillAiStreakId = null;
+        topBillAiStreakCount = 0;
+        topBillStickyMatchesUntil = 0;
+        addProductToCart(best.p.id, 1, { isScan: true });
+        setTopBillHudStatus(`Auto-Added: +1 ${best.p.name} • ₹${best.p.sell}`, true);
+        if (matchesStrip) {
+          matchesStrip.style.display = "none";
+          matchesStrip.innerHTML = "";
+        }
+        return;
+      }
+    } else {
+      topBillAiStreakId = null;
+      topBillAiStreakCount = 0;
     }
 
+    // 2. Medium-Confidence 4-Second Sticky Suggestions (stays locked even if phone shakes while tapping)
+    const isMediumConfidence = best && (best.usedAi
+      ? (best.score >= 75 && best.aiScore >= 73)
+      : (best.score >= 78));
+
     if (!matchesStrip) return;
-    if (!matches.length) {
-      topBillLastVisualId = null;
-      matchesStrip.style.display = "none";
-      matchesStrip.innerHTML = "";
+    if (!isMediumConfidence) {
+      if (now > topBillStickyMatchesUntil) {
+        topBillLastVisualId = null;
+        matchesStrip.style.display = "none";
+        matchesStrip.innerHTML = "";
+      }
       return;
     }
+
+    const matches = scored
+      .filter((m, idx) => idx === 0 || (m.score >= 74 && (best.score - m.score) <= 9))
+      .slice(0, 3);
+
+    topBillStickyMatchesUntil = now + 4000;
 
     if (best.p.id !== topBillLastVisualId) {
       topBillLastVisualId = best.p.id;
@@ -3021,14 +3140,25 @@ async function scanTopBillVisualFrame() {
 function quickAddTopBillAiMatch(prodId) {
   const prod = getShop().products.find(p => p.id === prodId);
   if (!prod) return;
+  topBillAiCooldowns[prodId] = Date.now();
+  topBillAiStreakId = null;
+  topBillAiStreakCount = 0;
+  topBillStickyMatchesUntil = 0;
   addProductToCart(prod.id, 1, { isScan: true });
   setTopBillHudStatus(`+1 ${prod.name} • ₹${prod.sell}`, true);
+  const matchesStrip = document.getElementById("topBillVisualMatches");
+  if (matchesStrip) {
+    matchesStrip.style.display = "none";
+    matchesStrip.innerHTML = "";
+  }
 }
 
 function closeTopSplitScanner() {
   topScannerRunning = false;
   topTorchOn = false;
   clearTimeout(topScanFlashTimer);
+  clearTimeout(topBillAutoSwitchTimer);
+  topBillAutoSwitchTimer = null;
   stopTopBillBarcodeEngineOnly();
   stopTopBillVisualEngineOnly();
   const box = document.getElementById("topSplitScannerBox");
@@ -3751,6 +3881,8 @@ function openKachchaCalc(isDirect) {
   document.getElementById("calcDisplay").innerText = "₹ 0";
   const pad = document.getElementById("slipCalcPad");
   if (pad) pad.style.display = "grid";
+  const actRow = document.getElementById("calcActionRow");
+  if (actRow) actRow.style.display = isDirect ? "none" : "grid";
   document.getElementById("directKachchaPayRow").style.display = isDirect ? "grid" : "none";
   const titleEl = document.getElementById("calcModalTitle");
   if (titleEl) titleEl.innerText = isDirect ? "Direct Kachcha Bill" : "Quick Amount (+ ₹)";
@@ -3853,6 +3985,7 @@ function toggleLoyaltyDrawerStrip() {
 function insertItemAtTopOfCart(item) {
   tapHaptic();
   playAddChime();
+  if (item.origSell === undefined) item.origSell = item.sell;
   newlyAddedUid = item.uid;
   cart.unshift(item);
   renderBilling();
@@ -3890,7 +4023,7 @@ function addProductToCart(prodId, qtyToAdd = 1, opts = {}) {
     cart.unshift({
       uid, id: prod.id, name: prod.name, emoji: prod.emoji,
       photo: prod.photo || "", unit: prod.unit || "Pcs",
-      buy: prod.buy || 0, sell: prod.sell, qty: qtyToAdd,
+      buy: prod.buy || 0, sell: prod.sell, origSell: prod.sell, qty: qtyToAdd,
       gstRate: prod.gstRate !== undefined ? prod.gstRate : (shop.defaultGstRate || 5),
       isExchange: false
     });
@@ -3955,12 +4088,19 @@ function renderBilling() {
   const loyaltyStrip = document.getElementById("loyaltyCheckoutStrip");
   const ptsBtn = document.getElementById("checkoutPtsToggleBtn");
   const billDock = document.getElementById("billingBottomDock");
+  const billFab = document.getElementById("billingFloatingTools");
 
   renderTopHeader();
 
+  const isLoyOpen = !!(cart.length > 0 && shop.loyaltyEnabled && isLoyaltyDrawerOpen);
   if (billDock) {
     billDock.style.display = activeViewName === "billing" ? "flex" : "none";
     billDock.classList.toggle("has-cart", cart.length > 0);
+  }
+  if (billFab) {
+    billFab.style.display = activeViewName === "billing" ? "flex" : "none";
+    billFab.classList.toggle("has-cart", cart.length > 0);
+    billFab.classList.toggle("has-loyalty", isLoyOpen);
   }
 
   const bMode = shop.billingTypeMode || "KACHCHA";
@@ -3976,13 +4116,13 @@ function renderBilling() {
     cartDiscount = 0;
     isLoyaltyRedeemed = false;
     isLoyaltyDrawerOpen = false;
-    parchi.innerHTML = `<div class="parchi-empty">Parchi khali hai.<br/>Item tap karein, ya neeche <b>Scan</b> / <b>Bol Kar</b> / <b>Calc</b> dabayein.</div>`;
+    parchi.innerHTML = `<div class="parchi-empty">Parchi khali hai.<br/>Item tap karein, ya right se <b>Scan</b> / <b>Bol Kar</b> / <b>Calc</b> dabayein.</div>`;
     checkoutBar.classList.remove("show");
     loyaltyStrip.classList.remove("show");
   } else {
     if (activeViewName === "billing") {
       checkoutBar.classList.add("show");
-      ptsBtn.style.display = shop.loyaltyEnabled ? "inline-block" : "none";
+      ptsBtn.style.display = shop.loyaltyEnabled ? "inline-flex" : "none";
       ptsBtn.className = "pts-mini-pill" + (isLoyaltyDrawerOpen ? " active" : "");
       loyaltyStrip.classList.toggle("show", !!(shop.loyaltyEnabled && isLoyaltyDrawerOpen));
     }
@@ -4037,9 +4177,10 @@ function renderBilling() {
     }
   }
 
+  const origSubtotal = Math.round(cart.reduce((s, i) => s + (i.origSell !== undefined ? i.origSell : i.sell) * i.qty, 0) * 10) / 10;
   document.getElementById("cartTotalDisplay").innerText = "₹ " + finalTotal;
   const origEl = document.getElementById("cartOrigTotalDisplay");
-  if (subtotal > finalTotal) { origEl.style.display = "inline"; origEl.innerText = "₹ " + subtotal; }
+  if (origSubtotal > finalTotal) { origEl.style.display = "inline"; origEl.innerText = "₹ " + origSubtotal; }
   else origEl.style.display = "none";
 
   const rawQ = document.getElementById("billingGridSearchInput").value || "";
@@ -4099,6 +4240,7 @@ function saveCartItemEdit() {
   it.qty = qty;
   it.isExchange = isEx;
   it.sell = isEx ? -Math.abs(rt) : Math.abs(rt);
+  it.origSell = it.sell;
   if (document.getElementById("updateMasterRateCheck").checked && !isEx) {
     const p = getShop().products.find(x => x.id === it.id);
     if (p) { if (nm) p.name = nm; p.sell = Math.abs(rt); saveState(); }
@@ -4108,25 +4250,96 @@ function saveCartItemEdit() {
   playAddChime();
 }
 
+function getCartOriginalSubtotal() {
+  return Math.round(cart.reduce((s, i) => s + (i.origSell !== undefined ? i.origSell : i.sell) * i.qty, 0) * 10) / 10;
+}
+
 function openBargainModal() {
   if (!cart.length) return;
-  const sub = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0));
-  document.getElementById("bargainOrigLabel").innerText = "₹ " + sub;
-  document.getElementById("bargainFinalInput").value = Math.max(0, sub - cartDiscount);
+  cart.forEach(i => { if (i.origSell === undefined) i.origSell = i.sell; });
+  const origSub = getCartOriginalSubtotal();
+  const currSub = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
+  document.getElementById("bargainOrigLabel").innerText = "₹ " + origSub;
+  document.getElementById("bargainFinalInput").value = Math.max(0, Math.round((currSub - cartDiscount) * 10) / 10);
+  const hint = document.getElementById("bargainRatioHint");
+  if (hint) hint.innerText = "Har item ratio mein adjust hoga";
   openModal("bargainModal");
 }
+
 function applyQuickBargain(m) {
-  const sub = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0));
+  playUiTick();
+  const origSub = getCartOriginalSubtotal();
   const inp = document.getElementById("bargainFinalInput");
-  const c = Number(inp.value) || sub;
-  inp.value = m === "RESET" ? sub : m === "ROUND" ? Math.floor(c / 10) * 10 : Math.max(0, c - m);
+  const c = parseFloat(inp.value);
+  const base = isNaN(c) ? origSub : c;
+  if (m === "RESET") {
+    inp.value = origSub;
+  } else if (m === "ROUND") {
+    inp.value = Math.floor(base / 10) * 10;
+  } else {
+    inp.value = Math.max(0, Math.round((base - m) * 10) / 10);
+  }
 }
+
 function confirmBargainTotal() {
-  const sub = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0));
-  const f = parseFloat(document.getElementById("bargainFinalInput").value);
-  if (!isNaN(f) && f >= 0) cartDiscount = Math.max(0, sub - f);
+  if (!cart.length) { closeModal("bargainModal"); return; }
+  cart.forEach(i => { if (i.origSell === undefined) i.origSell = i.sell; });
+  const origSub = getCartOriginalSubtotal();
+  const target = parseFloat(document.getElementById("bargainFinalInput").value);
+  if (isNaN(target) || target < 0) {
+    closeModal("bargainModal");
+    return;
+  }
+
+  // Exact reset back to original item rates
+  if (Math.abs(target - origSub) < 0.01) {
+    cart.forEach(i => { i.sell = i.origSell; });
+    cartDiscount = 0;
+    closeModal("bargainModal");
+    renderBilling();
+    playUiTick();
+    return;
+  }
+
+  // Distribute target total proportionally across all positive items by original line value ratio
+  const posItems = cart.filter(i => !i.isExchange && i.origSell > 0 && i.qty > 0);
+  const exchangeTotal = cart
+    .filter(i => i.isExchange || i.origSell <= 0)
+    .reduce((s, i) => s + i.origSell * i.qty, 0);
+  const origPosTotal = posItems.reduce((s, i) => s + i.origSell * i.qty, 0);
+
+  if (posItems.length > 0 && origPosTotal > 0) {
+    const posTarget = Math.max(0, target - exchangeTotal);
+    const ratio = posTarget / origPosTotal;
+
+    let largestItem = posItems[0];
+    let largestOrigLine = posItems[0].origSell * posItems[0].qty;
+
+    posItems.forEach(item => {
+      const origLine = item.origSell * item.qty;
+      if (origLine > largestOrigLine) {
+        largestOrigLine = origLine;
+        largestItem = item;
+      }
+      const scaledLine = origLine * ratio;
+      item.sell = Math.max(0, Math.round((scaledLine / item.qty) * 100) / 100);
+    });
+
+    // Absorb any minor rounding penny diff onto the largest item so grand total matches target cleanly
+    const actualSum = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 100) / 100;
+    const diff = Math.round((target - actualSum) * 100) / 100;
+    if (Math.abs(diff) >= 0.01 && largestItem && largestItem.qty > 0) {
+      const adjustedLine = Math.max(0, largestItem.sell * largestItem.qty + diff);
+      largestItem.sell = Math.round((adjustedLine / largestItem.qty) * 100) / 100;
+    }
+    cartDiscount = 0;
+  } else {
+    cartDiscount = Math.max(0, origSub - target);
+  }
+
   closeModal("bargainModal");
   renderBilling();
+  playAddChime();
 }
 
 /* ==================== 12. PRODUCT SAVE (AUTO-EXPAND ON EDIT + SAVE & NEXT + AI EMBEDDING) ==================== */
@@ -4140,6 +4353,36 @@ function setProdModalUnit(u) {
   const kgBtn = document.getElementById("prodUnitKiloBtn");
   if (pcsBtn) pcsBtn.className = "prod-unit-opt" + (u === "Pcs" ? " active" : "");
   if (kgBtn) kgBtn.className = "prod-unit-opt" + (u === "Kg" ? " active" : "");
+  syncProdKgQuickWrap();
+}
+
+function syncProdKgQuickWrap() {
+  const kgWrap = document.getElementById("prodKgQuickWrap");
+  const sellLbl = document.querySelector('label[for="prodSellInput"]');
+  if (sellLbl) {
+    sellLbl.innerText = prodModalUnit === "Kg" ? "Rate / Kg (₹)" : "Selling Price (₹)";
+  }
+  const showKgBillHelper = !editingProdId && prodModalUnit === "Kg" && (activeViewName === "billing" || productAddOrigin === "BILL_ADD");
+  if (kgWrap) {
+    kgWrap.style.display = showKgBillHelper ? "flex" : "none";
+  }
+  if (showKgBillHelper) updateProdKgBillPreview();
+}
+
+function setProdBillKgQty(kgVal) {
+  playUiTick();
+  const inp = document.getElementById("prodBillQtyInput");
+  if (inp) inp.value = kgVal;
+  updateProdKgBillPreview();
+}
+
+function updateProdKgBillPreview() {
+  const previewEl = document.getElementById("prodKgBillPreview");
+  if (!previewEl) return;
+  const sell = parseFloat(document.getElementById("prodSellInput")?.value) || 0;
+  const qty = parseFloat(document.getElementById("prodBillQtyInput")?.value) || 0;
+  const total = Math.round(sell * qty * 10) / 10;
+  previewEl.innerText = `₹ ${total}`;
 }
 
 function syncProdModalExtraFields() {
@@ -4229,6 +4472,8 @@ function openProductModal(id = null, code = "", scanMeta = null) {
     document.getElementById("prodSellInput").value = (scanMeta && scanMeta.autoSell) ? scanMeta.autoSell : "";
     document.getElementById("prodBuyInput").value = "";
     document.getElementById("prodStockInput").value = "20";
+    const billQtyInp = document.getElementById("prodBillQtyInput");
+    if (billQtyInp) billQtyInp.value = "1";
     setProdModalUnit((scanMeta && scanMeta.autoUnit === "Kg") ? "Kg" : "Pcs");
     document.getElementById("prodTagInput").value = "NONE";
     document.getElementById("prodGstSlabInput").value = "";
@@ -4395,7 +4640,12 @@ function saveProductForm(continueNext = false) {
     };
     shop.products.unshift(np);
     savedProdRef = np;
-    if (activeViewName === "billing") addProductToCart(np.id, 1);
+    if (activeViewName === "billing") {
+      const billQty = prodModalUnit === "Kg"
+        ? (parseFloat(document.getElementById("prodBillQtyInput")?.value) || 1)
+        : 1;
+      addProductToCart(np.id, billQty > 0 ? billQty : 1);
+    }
   }
 
   // If AI model is already loaded and item has photo without aiEmb, compute asynchronously
@@ -4468,6 +4718,8 @@ function finalizeSale(mode, customerId = null) {
     const bMode = shop.billingTypeMode || "KACHCHA";
     const isGstBill = (bMode === "ONLY_GST") || (bMode === "BOTH" && shop.currentBillMode === "GST");
     const subtotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
+    const origSubtotal = Math.round(cart.reduce((s, i) => s + (i.origSell !== undefined ? i.origSell : i.sell) * i.qty, 0) * 10) / 10;
+    const ratioSavings = Math.max(0, Math.round((origSubtotal - subtotal) * 10) / 10);
     const discount = Math.min(subtotal, cartDiscount);
     const afterDisc = Math.max(0, subtotal - discount);
     const loy = getLoyaltyCalculation(afterDisc);
@@ -4535,7 +4787,9 @@ function finalizeSale(mode, customerId = null) {
       gstBreakdown,
       time: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }) + " " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
       total,
-      origTotal: subtotal,
+      subtotal,
+      origTotal: origSubtotal,
+      ratioSavings,
       discount,
       profit,
       mode,
@@ -4560,12 +4814,8 @@ function finalizeSale(mode, customerId = null) {
     renderAll();
     playSuccessChord();
 
-    if (mode === "CASH") {
-      showQuickCashToast(billObj);
-    } else {
-      openThermalReceiptModal(billObj);
-      showUndoToast(billObj);
-    }
+    // Show full Bill Receipt immediately for CASH, ONLINE, and UDHAAR (with Share / New Bill / Undo)
+    openThermalReceiptModal(billObj);
     speak(`${total} rupaye ${mode.toLowerCase()} bill ban gaya.`);
   } finally {
     setTimeout(() => { isCheckoutProcessing = false; }, 250);
@@ -4588,10 +4838,17 @@ function reopenLastBillReceipt() {
 
 function openThermalReceiptModal(b) {
   const shop = getShop();
-  document.getElementById("receiptModalHeading").innerText = b.isGst ? "🏛️ GST Tax Invoice" : "🧾 Retail Invoice";
+  document.getElementById("receiptModalHeading").innerText = b.isGst ? "GST Tax Invoice" : "Retail Invoice";
+  const modePill = document.getElementById("receiptModePill");
+  if (modePill) {
+    modePill.innerText = b.mode || "CASH";
+    modePill.className = "quick-tag-chip " + (b.mode === "UDHAAR" ? "sale" : "new");
+  }
   document.getElementById("walkinSharePhone").value = b.customerPhone || "";
-  const rows = b.items.map(i => `<div class="inv-table-row"><div style="font-weight:700;">${i.isExchange ? '🔄 ' : ''}${i.name}</div><div style="text-align:center;">${i.qty}</div><div style="text-align:right;">₹${Math.abs(i.sell)}</div><div style="text-align:right; font-weight:800;">${i.isExchange ? '-₹' : '₹'}${Math.abs(Math.round(i.sell * i.qty * 10) / 10)}</div></div>`).join("");
-  const sub = b.origTotal || b.total, disc = b.discount || 0;
+  const rows = b.items.map(i => `<div class="inv-table-row"><div style="font-weight:700;">${i.isExchange ? '↩ ' : ''}${i.name}</div><div style="text-align:center;">${i.qty}</div><div style="text-align:right;">₹${Math.abs(i.sell)}</div><div style="text-align:right; font-weight:800;">${i.isExchange ? '-₹' : '₹'}${Math.abs(Math.round(i.sell * i.qty * 10) / 10)}</div></div>`).join("");
+  const sub = b.subtotal !== undefined ? b.subtotal : (b.origTotal || b.total);
+  const disc = b.discount || 0;
+  const ratioSaved = b.ratioSavings || 0;
 
   const gstHeaderHtml = b.isGst ? `<div style="font-size:10px; font-weight:800; color:#1e40af; margin-top:2px;">GSTIN: ${shop.gstin || 'UNREGISTERED'}</div>` : "";
   const gstSplitHtml = (b.isGst && b.gstBreakdown) ? `
@@ -4610,6 +4867,7 @@ function openThermalReceiptModal(b) {
     ${rows}
     <div style="margin-top:6px; padding-top:5px; border-top:1.5px dashed #0f172a;">
       <div class="inv-summary-line"><span>Items: ${b.items.length}</span><span>Subtotal: ₹${sub}</span></div>
+      ${ratioSaved > 0 ? `<div class="inv-summary-line" style="color:#059669; font-weight:700;"><span>Total Bachat</span><span>₹${ratioSaved}</span></div>` : ''}
       ${disc > 0 ? `<div class="inv-summary-line" style="color:#059669; font-weight:700;"><span>Chhoot</span><span>- ₹${disc}</span></div>` : ''}
       ${b.pointsRedeemed > 0 ? `<div class="inv-summary-line" style="color:#d97706; font-weight:700;"><span>🎁 Pts Redeemed</span><span>- ₹${b.pointsRedeemed}</span></div>` : ''}
       ${gstSplitHtml}
@@ -5471,6 +5729,7 @@ function openCustomerStorePreview() {
   document.getElementById("ownerTopbar").style.display = "none";
   document.getElementById("mainBottomNav").classList.add("hidden");
   const bd = document.getElementById("billingBottomDock"); if (bd) bd.style.display = "none";
+  const bf = document.getElementById("billingFloatingTools"); if (bf) bf.style.display = "none";
   document.getElementById("previewExitBanner").style.display = "flex";
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.getElementById("view-customer-store").classList.add("active");
@@ -5487,6 +5746,7 @@ async function initPublicCustomerStore(ph) {
   document.getElementById("ownerTopbar").style.display = "none";
   document.getElementById("mainBottomNav").classList.add("hidden");
   const bd = document.getElementById("billingBottomDock"); if (bd) bd.style.display = "none";
+  const bf = document.getElementById("billingFloatingTools"); if (bf) bf.style.display = "none";
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.getElementById("view-customer-store").classList.add("active");
   if (db) try { const s = await db.collection("dukaan_backups").doc(ph).get(); if (s.exists && s.data().state?.shop) customerStoreShop = s.data().state.shop; } catch (e) {}
@@ -5544,7 +5804,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v17';
+    const CACHE = 'dukaansathi-modular-v18';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
