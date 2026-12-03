@@ -884,6 +884,13 @@ function clearPinInput() {
   updatePinDots();
 }
 
+function backspacePinKey() {
+  playUiTick();
+  if (!pinBuffer.length) return;
+  pinBuffer = pinBuffer.slice(0, -1);
+  updatePinDots();
+}
+
 function updatePinDots() {
   const spans = document.querySelectorAll("#pinDotsDisplay span");
   spans.forEach((s, idx) => {
@@ -1492,16 +1499,34 @@ let liveVisualTorchOn = false;
 let liveVisualBusy = false;
 let lastVisualBestId = null;
 let currentVisualZoom = 1;
+let isQuickSnapMode = false;
+let quickSnapBarcode = "";
 
 function setScannerHudStatus(text) {
   const el = document.getElementById("shopScanStatusText");
   if (el) el.innerText = text;
 }
 
+function resetQuickSnapUiState() {
+  isQuickSnapMode = false;
+  quickSnapBarcode = "";
+  const lockedPill = document.getElementById("scannerLockedBarcodePill");
+  const modeBar = document.getElementById("scannerModeSwitchBar");
+  const skipFoot = document.getElementById("scannerQuickSnapFooter");
+  const topLbl = document.getElementById("shutterTopLabel");
+  const mainLbl = document.getElementById("shutterMainLabel");
+  if (lockedPill) lockedPill.style.display = "none";
+  if (modeBar) modeBar.style.display = "grid";
+  if (skipFoot) skipFoot.style.display = "none";
+  if (topLbl) topLbl.innerText = "Click to";
+  if (mainLbl) mainLbl.innerText = "Add";
+}
+
 function openHybridScanner(mode = "BARCODE", ctx = "SHOP") {
   tapHaptic();
   playUiTick();
   closeTopSplitScanner();
+  resetQuickSnapUiState();
   hybridScannerContext = ctx === "BILL" ? "BILL" : "SHOP";
   hybridScannerMode = mode === "VISUAL" ? "VISUAL" : "BARCODE";
   barcodeAutoSwitchDone = (hybridScannerMode === "VISUAL");
@@ -1579,6 +1604,7 @@ async function triggerScannerTapFocus(mode) {
 
 async function switchHybridScannerMode(mode, isManualTap = false) {
   playUiTick();
+  resetQuickSnapUiState();
   hybridScannerMode = mode === "VISUAL" ? "VISUAL" : "BARCODE";
 
   // If user manually switches back to Barcode, don't force auto-switch again
@@ -1631,6 +1657,8 @@ function stopHybridScannerEnginesOnly() {
 }
 
 function closeHybridScanner() {
+  activeBarcodeLookupToken++;
+  resetQuickSnapUiState();
   stopHybridScannerEnginesOnly();
   closeModal("shopQrScannerModal");
 }
@@ -1729,10 +1757,10 @@ async function handleShopBarcodeDetected(rawCode) {
   if (!code) return;
   const ctx = hybridScannerContext;
   tapHaptic();
-  closeHybridScanner();
 
   const found = findProductByBarcode(code);
   if (found) {
+    closeHybridScanner();
     playMarimbaScanMatch();
     if (ctx === "BILL") {
       if (activeViewName !== "billing") switchBottomTab("billing");
@@ -1744,60 +1772,119 @@ async function handleShopBarcodeDetected(rawCode) {
     return;
   }
 
-  // Silent soothing chime (NEVER read out 13-digit barcode aloud!) + Instant-Open Add Product Modal
+  // New barcode: keep full-screen camera modal open, lock barcode chip & race universal lookup (NEVER read digits aloud!)
   playAttentionBell();
+  stopShopQrScannerEngineOnly();
   const lookupToken = ++activeBarcodeLookupToken;
 
-  openProductModal(null, code, {
-    scannedCode: code,
-    checkingOnline: true,
-    origin: "BARCODE"
-  });
+  const lockedPill = document.getElementById("scannerLockedBarcodePill");
+  const lockedTxt = document.getElementById("scannerLockedCodeText");
+  if (lockedTxt) lockedTxt.innerText = code;
+  if (lockedPill) lockedPill.style.display = "inline-flex";
+  setScannerHudStatus("Product details check ho rahi hain...");
 
   const universalInfo = await fetchUniversalBarcodeData(code);
-  // Abort UI update if modal closed or another scan started
   if (lookupToken !== activeBarcodeLookupToken) return;
-  const prodModal = document.getElementById("productModal");
-  if (!prodModal || !prodModal.classList.contains("open") || editingProdId) return;
 
-  const scanBanner = document.getElementById("prodScanContextBanner");
-  const nameEl = document.getElementById("prodNameInput");
-  const sellEl = document.getElementById("prodSellInput");
-  const photoLabel = document.getElementById("prodPhotoThumbLabel");
+  const scannerModal = document.getElementById("shopQrScannerModal");
+  if (!scannerModal || !scannerModal.classList.contains("open")) return;
 
   if (universalInfo && universalInfo.name) {
+    // Universal data found -> Close scanner and open pre-filled Add Product form
+    closeHybridScanner();
     playAddChime();
-    if (nameEl && !nameEl.value.trim()) nameEl.value = universalInfo.name;
-    if (universalInfo.price && sellEl && !sellEl.value.trim()) sellEl.value = universalInfo.price;
-    if (universalInfo.unit === "Kg") setProdModalUnit("Kg");
-    if (universalInfo.imageUrl && !tempProdPhoto) {
-      tempProdPhoto = universalInfo.imageUrl;
-      document.getElementById("prodPhotoPreview").innerHTML = `<img src="${universalInfo.imageUrl}" />`;
-    }
-    if (scanBanner) {
-      scanBanner.className = "prod-scan-banner show found";
-      scanBanner.innerHTML = `<span>✅ Barcode auto-filled • Selling Price daalein</span>`;
-    }
-    if (photoLabel) photoLabel.classList.remove("pulse-photo");
-    if (sellEl) setTimeout(() => sellEl.focus(), 80);
+    openProductModal(null, code, {
+      scannedCode: code,
+      autoName: universalInfo.name,
+      autoSell: universalInfo.price || "",
+      autoUnit: universalInfo.unit || "Pcs",
+      autoImageUrl: universalInfo.imageUrl || "",
+      dataFound: true,
+      origin: "BARCODE"
+    });
   } else {
-    if (scanBanner) {
-      scanBanner.className = "prod-scan-banner show manual";
-      scanBanner.innerHTML = `
-        <span>Online data nahi mila — Photo click karein</span>
-        <button type="button" class="mini-btn wa" style="padding:5px 9px; font-size:11px; white-space:nowrap;" onclick="triggerProductModalCamera()">📸 Camera</button>
-      `;
-    }
-    if (photoLabel && !tempProdPhoto) photoLabel.classList.add("pulse-photo");
-    // Attempt auto-camera when user hasn't typed/captured yet; 1-tap Camera button + pulsing photo box stay ready as seamless backup
-    if (!tempProdPhoto && (!nameEl || !nameEl.value.trim())) {
-      setTimeout(() => {
-        if (lookupToken === activeBarcodeLookupToken && !tempProdPhoto) {
-          triggerProductModalCamera();
-        }
-      }, 120);
-    }
+    // Unknown barcode -> Instant In-App Quick Photo Snap (Zero browser camera block, zero tab reload!)
+    enterQuickPhotoSnapForBarcode(code);
   }
+}
+
+async function enterQuickPhotoSnapForBarcode(code) {
+  isQuickSnapMode = true;
+  quickSnapBarcode = code;
+  hybridScannerMode = "VISUAL";
+  barcodeAutoSwitchDone = true;
+
+  const paneBar = document.getElementById("scannerPaneBarcode");
+  const paneVis = document.getElementById("scannerPaneVisual");
+  const barZoom = document.getElementById("barcodeZoomGroup");
+  const visZoom = document.getElementById("visualZoomGroup");
+  const shutterWrap = document.getElementById("visualShutterWrap");
+  const matchesBox = document.getElementById("liveVisualMatchesBox");
+  const modeBar = document.getElementById("scannerModeSwitchBar");
+  const skipFoot = document.getElementById("scannerQuickSnapFooter");
+  const lockedPill = document.getElementById("scannerLockedBarcodePill");
+  const lockedTxt = document.getElementById("scannerLockedCodeText");
+  const topLbl = document.getElementById("shutterTopLabel");
+  const mainLbl = document.getElementById("shutterMainLabel");
+
+  if (paneBar) paneBar.style.display = "none";
+  if (paneVis) paneVis.style.display = "block";
+  if (barZoom) barZoom.style.display = "none";
+  if (visZoom) visZoom.style.display = "inline-flex";
+  if (shutterWrap) shutterWrap.style.visibility = "visible";
+  if (matchesBox) {
+    matchesBox.style.display = "none";
+    matchesBox.innerHTML = "";
+  }
+  if (modeBar) modeBar.style.display = "none";
+  if (skipFoot) skipFoot.style.display = "flex";
+  if (lockedTxt) lockedTxt.innerText = code;
+  if (lockedPill) lockedPill.style.display = "inline-flex";
+  if (topLbl) topLbl.innerText = "Click";
+  if (mainLbl) mainLbl.innerText = "Photo";
+
+  await new Promise(r => setTimeout(r, 90));
+  startLiveVisualScannerEngine(true);
+}
+
+function onScannerShutterClick() {
+  if (isQuickSnapMode && quickSnapBarcode) {
+    tapHaptic();
+    playAddChime();
+    const lockedCode = quickSnapBarcode;
+    const canvas = captureCenterCropFromLiveVideo(160);
+    let capturedUrl = "";
+    let capturedVis = null;
+    let capturedEmb = null;
+    if (canvas) {
+      capturedUrl = canvas.toDataURL("image/jpeg", 0.65);
+      capturedVis = computeVisualSignatureFromSource(canvas);
+      capturedEmb = aiVisionModel ? extractAiEmbeddingFromElement(canvas) : null;
+    }
+    closeHybridScanner();
+    openProductModal(null, lockedCode, {
+      scannedCode: lockedCode,
+      autoImageUrl: capturedUrl,
+      autoVisSig: capturedVis,
+      autoAiEmb: capturedEmb,
+      photoCaptured: !!capturedUrl,
+      origin: "BARCODE"
+    });
+    return;
+  }
+  addNewProductFromLiveVisualFrame();
+}
+
+function skipQuickSnapToProductForm() {
+  tapHaptic();
+  playUiTick();
+  const lockedCode = quickSnapBarcode;
+  closeHybridScanner();
+  openProductModal(null, lockedCode, {
+    scannedCode: lockedCode,
+    dataFound: false,
+    origin: "BARCODE"
+  });
 }
 
 /* ==================== LIVE AI VISUAL PRODUCT RECOGNITION ENGINE (STRICT FALSE-MATCH GUARD) ==================== */
@@ -1827,14 +1914,14 @@ function hasEnoughVisualContrast(canvas) {
   }
 }
 
-async function startLiveVisualScannerEngine() {
+async function startLiveVisualScannerEngine(skipAiMatching = false) {
   stopLiveVisualScannerEngineOnly();
   const matchesBox = document.getElementById("liveVisualMatchesBox");
   const videoEl = document.getElementById("liveVisualVideo");
   lastVisualBestId = null;
   updateZoomPillUI("VISUAL", 1);
 
-  setScannerHudStatus("AI Scan chalu ho raha hai...");
+  setScannerHudStatus(skipAiMatching ? "Camera taiyaar ho raha hai..." : "AI Scan chalu ho raha hai...");
   if (matchesBox) {
     matchesBox.style.display = "none";
     matchesBox.innerHTML = "";
@@ -1873,6 +1960,11 @@ async function startLiveVisualScannerEngine() {
     return;
   }
 
+  if (skipAiMatching) {
+    setScannerHudStatus("Barcode locked • Product ka photo click karein");
+    return;
+  }
+
   setScannerHudStatus(
     aiVisionModel
       ? "AI Scan Active • Product dikhayein ya Click to Add"
@@ -1882,7 +1974,7 @@ async function startLiveVisualScannerEngine() {
   ensureAiVisionModelLoaded().then(async (model) => {
     if (model) {
       await backfillProductVisualEmbeddings();
-      if (liveVisualStream && hybridScannerMode === "VISUAL") {
+      if (liveVisualStream && hybridScannerMode === "VISUAL" && !isQuickSnapMode) {
         setScannerHudStatus("AI Scan Active • Product dikhayein ya Click to Add");
       }
     }
@@ -2167,18 +2259,61 @@ function renderMyShopCatalog() {
 }
 
 let activeQuickItemId = null;
+let isQuickBuyPriceVisible = false;
 let deletePinBuffer = "";
 let pendingDeleteProdId = null;
 
 const BARCODE_MINI_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"></path><path d="M8 5v14"></path><path d="M12 5v14"></path><path d="M17 5v14"></path><path d="M21 5v14"></path></svg>`;
+const MINI_EYE_OPEN_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+const MINI_EYE_OFF_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+
+function renderQuickItemStatsGrid(p) {
+  const statsGrid = document.getElementById("quickItemStatsGrid");
+  if (!statsGrid || !p) return;
+
+  const isLow = p.stock <= (p.alertLimit || 5);
+  const actualBuy = (p.buy && p.buy > 0) ? `₹${p.buy}` : "—";
+  const buyDisplay = isQuickBuyPriceVisible ? actualBuy : "****";
+
+  if (isStaffMode) {
+    statsGrid.className = "quick-stats-grid two-col";
+    statsGrid.innerHTML = `
+      <div class="quick-stat-box rate-box"><small>Selling Rate</small><strong>₹${p.sell}/${p.unit}</strong></div>
+      <div class="quick-stat-box ${isLow ? 'low-box' : ''}"><small>Stock</small><strong>${p.stock} ${p.unit}</strong></div>
+    `;
+  } else {
+    statsGrid.className = "quick-stats-grid";
+    statsGrid.innerHTML = `
+      <div class="quick-stat-box rate-box"><small>Rate</small><strong>₹${p.sell}/${p.unit}</strong></div>
+      <div class="quick-stat-box ${isLow ? 'low-box' : ''}"><small>Stock</small><strong>${p.stock} ${p.unit}</strong></div>
+      <div class="quick-stat-box buy-box buy-stat-box" onclick="toggleQuickBuyPriceReveal(event)" title="Buy Price Dekhein / Chhupayein">
+        <div class="quick-buy-head buy-stat-head">
+          <small>Buy Price</small>
+          <button type="button" class="quick-buy-eye-btn buy-eye-btn" onclick="toggleQuickBuyPriceReveal(event)" aria-label="Toggle Buy Price">
+            ${isQuickBuyPriceVisible ? MINI_EYE_OFF_SVG : MINI_EYE_OPEN_SVG}
+          </button>
+        </div>
+        <strong>${buyDisplay}</strong>
+      </div>
+    `;
+  }
+}
+
+function toggleQuickBuyPriceReveal(ev) {
+  if (ev) ev.stopPropagation();
+  playUiTick();
+  isQuickBuyPriceVisible = !isQuickBuyPriceVisible;
+  const p = getShop().products.find(item => item.id === activeQuickItemId);
+  if (p) renderQuickItemStatsGrid(p);
+}
 
 function openShopItemQuickModal(prodId) {
   playUiTick();
   activeQuickItemId = prodId;
+  isQuickBuyPriceVisible = false;
   const p = getShop().products.find(item => item.id === prodId);
   if (!p) return;
 
-  // Clean header title (no duplicate product name — product name shines in the hero card below)
   const titleEl = document.getElementById("quickItemTitle");
   if (titleEl) titleEl.innerText = "Product Details";
 
@@ -2215,32 +2350,32 @@ function openShopItemQuickModal(prodId) {
     </div>
   `;
 
-  const isLow = p.stock <= (p.alertLimit || 5);
-  const buyDisplay = (p.buy && p.buy > 0) ? `₹${p.buy}` : "—";
-  const statsGrid = document.getElementById("quickItemStatsGrid");
-  if (statsGrid) {
-    if (isStaffMode) {
-      statsGrid.className = "quick-stats-grid two-col";
-      statsGrid.innerHTML = `
-        <div class="quick-stat-box rate-box"><small>Selling Rate</small><strong>₹${p.sell}/${p.unit}</strong></div>
-        <div class="quick-stat-box ${isLow ? 'low-box' : ''}"><small>Stock</small><strong>${p.stock} ${p.unit}</strong></div>
-      `;
-    } else {
-      statsGrid.className = "quick-stats-grid";
-      statsGrid.innerHTML = `
-        <div class="quick-stat-box rate-box"><small>Rate</small><strong>₹${p.sell}/${p.unit}</strong></div>
-        <div class="quick-stat-box ${isLow ? 'low-box' : ''}"><small>Stock</small><strong>${p.stock} ${p.unit}</strong></div>
-        <div class="quick-stat-box"><small>Buy Price</small><strong>${buyDisplay}</strong></div>
-      `;
-    }
-  }
-
-  const delBtn = document.getElementById("quickItemDeleteBtn");
-  const secRow = document.getElementById("quickSecondaryActionsRow");
-  if (delBtn) delBtn.style.display = isStaffMode ? "none" : "inline-flex";
-  if (secRow) secRow.className = "quick-secondary-row" + (isStaffMode ? " single-col" : "");
-
+  renderQuickItemStatsGrid(p);
   openModal("shopItemQuickModal");
+}
+
+function quickRestockActiveItem(delta) {
+  if (!activeQuickItemId || !delta || delta <= 0) return;
+  const p = getShop().products.find(item => item.id === activeQuickItemId);
+  if (!p) return;
+  tapHaptic();
+  playAddChime();
+  p.stock = Math.round(((Number(p.stock) || 0) + Number(delta)) * 100) / 100;
+  saveState();
+  renderQuickItemStatsGrid(p);
+  renderAll();
+}
+
+function promptCustomRestockActiveItem() {
+  if (!activeQuickItemId) return;
+  const p = getShop().products.find(item => item.id === activeQuickItemId);
+  if (!p) return;
+  const raw = prompt(`${p.name} mein kitna stock jodna hai (${p.unit})?`, "10");
+  if (raw === null) return;
+  const val = parseFloat(raw);
+  if (!isNaN(val) && val > 0) {
+    quickRestockActiveItem(val);
+  }
 }
 
 function addQuickItemToBill() {
@@ -2252,6 +2387,13 @@ function addQuickItemToBill() {
 function editQuickItemFromShop() {
   closeModal("shopItemQuickModal");
   openProductModal(activeQuickItemId);
+}
+
+function requestDeleteEditingProduct() {
+  if (isStaffMode || !editingProdId) return;
+  activeQuickItemId = editingProdId;
+  pendingDeleteProdId = editingProdId;
+  requestDeleteQuickItem();
 }
 
 function requestDeleteQuickItem() {
@@ -2305,6 +2447,13 @@ function clearDeletePinInput() {
   updateDeletePinDots();
 }
 
+function backspaceDeletePinKey() {
+  playUiTick();
+  if (!deletePinBuffer.length) return;
+  deletePinBuffer = deletePinBuffer.slice(0, -1);
+  updateDeletePinDots();
+}
+
 function updateDeletePinDots() {
   const spans = document.querySelectorAll("#deletePinDotsDisplay span");
   spans.forEach((s, idx) => {
@@ -2323,6 +2472,7 @@ function executeDeleteQuickItem() {
   const item = shop.products[idx];
   shop.products.splice(idx, 1);
   saveState();
+  closeModal("productModal");
   closeModal("shopItemQuickModal");
   renderAll();
   playUndoTone();
@@ -3547,7 +3697,11 @@ function openProductModal(id = null, code = "", scanMeta = null) {
     if (actionsRow) actionsRow.className = "prod-save-actions single-col";
     if (saveNextBtn) saveNextBtn.style.display = "none";
     if (saveDoneLbl) saveDoneLbl.innerText = "Update Item";
+    const dangerZone = document.getElementById("prodEditDangerZone");
+    if (dangerZone) dangerZone.style.display = isStaffMode ? "none" : "flex";
   } else {
+    const dangerZone = document.getElementById("prodEditDangerZone");
+    if (dangerZone) dangerZone.style.display = "none";
     document.getElementById("prodModalHeading").innerText = "Add Product";
     document.getElementById("prodNameInput").value = (scanMeta && scanMeta.autoName) ? scanMeta.autoName : "";
     document.getElementById("prodSellInput").value = (scanMeta && scanMeta.autoSell) ? scanMeta.autoSell : "";
@@ -3574,11 +3728,14 @@ function openProductModal(id = null, code = "", scanMeta = null) {
       if (scanMeta.dataFound) {
         scanBanner.className = "prod-scan-banner show found";
         scanBanner.innerHTML = `<span>✅ Barcode auto-filled • Selling Price daalein</span>`;
+      } else if (scanMeta.photoCaptured) {
+        scanBanner.className = "prod-scan-banner show found";
+        scanBanner.innerHTML = `<span>✅ Photo &amp; Barcode locked • Naam aur Rate daalein</span>`;
       } else {
         scanBanner.className = "prod-scan-banner show manual";
         scanBanner.innerHTML = `
-          <span>Online data nahi mila — Photo click karein</span>
-          <button type="button" class="mini-btn wa" style="padding:5px 9px; font-size:11px; white-space:nowrap;" onclick="triggerProductModalCamera()">📸 Camera</button>
+          <span>Barcode locked • Photo optional hai</span>
+          <button type="button" class="mini-btn wa" style="padding:5px 9px; font-size:11px; white-space:nowrap;" onclick="triggerProductModalCamera()">📸 Photo</button>
         `;
       }
     } else if (scanMeta && scanMeta.origin === "VISUAL" && scanMeta.autoImageUrl && scanBanner) {
@@ -4863,7 +5020,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v15';
+    const CACHE = 'dukaansathi-modular-v16';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
