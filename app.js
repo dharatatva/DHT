@@ -1551,13 +1551,17 @@ async function fetchUniversalBarcodeData(code) {
   });
 }
 
-// ==================== SINGLE UNIFIED FULL-SCREEN CAMERA (ZERO SWITCH LAG, SIMULTANEOUS BARCODE + AI MATCH + ALWAYS-READY SHUTTER) ====================
+// ==================== SINGLE UNIFIED FULL-SCREEN CAMERA (DUAL-ENGINE BARCODE + SWEET-SPOT AI + NAYA ITEM HINT) ====================
 let unifiedStream = null;
 let unifiedScannerRunning = false;
 let unifiedBarcodeTimer = null;
+let unifiedZxingTimer = null;
 let unifiedVisualTimer = null;
 let unifiedBarcodeBusy = false;
+let unifiedZxingBusy = false;
 let unifiedVisualBusy = false;
+let unifiedNativeTick = 0;
+let unifiedZxingTick = 0;
 let unifiedTorchOn = false;
 let unifiedZoomLevel = 1;
 let unifiedScanCooldown = 0;
@@ -1565,16 +1569,20 @@ let lastVisualBestId = null;
 let unifiedStickyMatchesUntil = 0;
 let lastRenderedUnifiedMatchIds = "";
 let unifiedScoreHistory = {};
+let unifiedVisualStreakId = null;
+let unifiedVisualStreakCount = 0;
+let unifiedUnmatchedSince = 0;
 let isQuickSnapMode = false;
 let quickSnapBarcode = "";
 let activeBarcodeLookupToken = 0;
 let unifiedNativeDetector = null;
 let unifiedFallbackQr = null;
 let unifiedFallbackDiv = null;
+let unifiedBarcodeCanvas = null;
 
 function setScannerHudStatus(text) {
   const el = document.getElementById("shopScanStatusText");
-  if (el) el.innerText = text;
+  if (el && el.innerText !== text) el.innerText = text;
 }
 
 function resetQuickSnapUiState() {
@@ -1726,15 +1734,23 @@ function clearUnifiedVisualMatchesUI(resetHud = false) {
 function stopHybridScannerEnginesOnly() {
   unifiedScannerRunning = false;
   unifiedBarcodeBusy = false;
+  unifiedZxingBusy = false;
   unifiedVisualBusy = false;
   unifiedTorchOn = false;
   unifiedStickyMatchesUntil = 0;
   lastRenderedUnifiedMatchIds = "";
   unifiedScoreHistory = {};
+  unifiedVisualStreakId = null;
+  unifiedVisualStreakCount = 0;
+  unifiedUnmatchedSince = 0;
 
   if (unifiedBarcodeTimer) {
     clearInterval(unifiedBarcodeTimer);
     unifiedBarcodeTimer = null;
+  }
+  if (unifiedZxingTimer) {
+    clearInterval(unifiedZxingTimer);
+    unifiedZxingTimer = null;
   }
   if (unifiedVisualTimer) {
     clearInterval(unifiedVisualTimer);
@@ -1794,11 +1810,67 @@ async function getUnifiedFallbackQrScanner() {
     document.body.appendChild(unifiedFallbackDiv);
   }
   try {
-    unifiedFallbackQr = new Html5Qrcode("unifiedScratchQrDiv", getHighAccuracyScannerConfig());
+    // Force pure ZXing decoder here (useBarCodeDetectorIfSupported: false) so we get genuine Dual-Engine diversity alongside Native BarcodeDetector!
+    const zxingCfg = {
+      verbose: false,
+      experimentalFeatures: { useBarCodeDetectorIfSupported: false }
+    };
+    if (typeof Html5QrcodeSupportedFormats !== "undefined") {
+      zxingCfg.formatsToSupport = [
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.QR_CODE
+      ];
+    }
+    unifiedFallbackQr = new Html5Qrcode("unifiedScratchQrDiv", zxingCfg);
     return unifiedFallbackQr;
   } catch (e) {
     return null;
   }
+}
+
+// High-contrast B/W center-band enhancer for slim, curved & glossy 1D barcodes (e.g. pens, tubes, small sachets)
+function buildContrastBarcodeCanvas(videoEl, cropWFrac = 0.84, cropHFrac = 0.46, maxOutW = 720) {
+  const vw = videoEl.videoWidth, vh = videoEl.videoHeight;
+  if (!vw || !vh) return null;
+  const cropW = Math.min(vw, Math.round(vw * cropWFrac));
+  const cropH = Math.min(vh, Math.round(vh * cropHFrac));
+  const sx = Math.round((vw - cropW) / 2);
+  const sy = Math.round((vh - cropH) / 2);
+
+  if (!unifiedBarcodeCanvas) unifiedBarcodeCanvas = document.createElement("canvas");
+  const outW = Math.min(maxOutW, cropW);
+  const outH = Math.max(48, Math.round(outW * (cropH / cropW)));
+  unifiedBarcodeCanvas.width = outW;
+  unifiedBarcodeCanvas.height = outH;
+
+  const ctx = unifiedBarcodeCanvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(videoEl, sx, sy, cropW, cropH, 0, 0, outW, outH);
+
+  // Fast grayscale + percentile contrast stretch to punch black bars sharply out of glossy/curved sticker glare
+  const imgData = ctx.getImageData(0, 0, outW, outH);
+  const d = imgData.data;
+  let lumMin = 255, lumMax = 0;
+  for (let i = 0; i < d.length; i += 16) {
+    const l = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+    if (l < lumMin) lumMin = l;
+    if (l > lumMax) lumMax = l;
+  }
+  const range = Math.max(32, lumMax - lumMin);
+  const gain = 255 / range;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+    let stretched = (l - lumMin) * gain;
+    // Slight S-curve contrast boost around midpoint for crisp 1D bar edges
+    stretched = (stretched - 128) * 1.45 + 128;
+    const v = stretched < 0 ? 0 : (stretched > 255 ? 255 : stretched);
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return unifiedBarcodeCanvas;
 }
 
 async function startUnifiedCameraEngine(initialZoom = 1) {
@@ -1808,6 +1880,11 @@ async function startUnifiedCameraEngine(initialZoom = 1) {
   unifiedStickyMatchesUntil = 0;
   lastRenderedUnifiedMatchIds = "";
   unifiedScoreHistory = {};
+  unifiedVisualStreakId = null;
+  unifiedVisualStreakCount = 0;
+  unifiedUnmatchedSince = 0;
+  unifiedNativeTick = 0;
+  unifiedZxingTick = 0;
   updateUnifiedZoomUI(initialZoom);
 
   const isFormBarcode = hybridScannerContext === "FORM_BARCODE";
@@ -1859,19 +1936,19 @@ async function startUnifiedCameraEngine(initialZoom = 1) {
     setScannerHudStatus(`${initialZoom}x Zoom • Barcode dikhayein ya Click Photo`);
   }
 
-  // 1. Start simultaneous barcode detection on the SAME single live video stream
+  // 1A. Dual-Engine Barcode Detection: Native BarcodeDetector (raw + contrast-boosted crop alternating)
   const nativeDet = getUnifiedBarcodeDetector();
   if (nativeDet) {
-    unifiedBarcodeTimer = setInterval(scanUnifiedBarcodeNativeFrame, 160);
-  } else {
-    // Fallback for browsers without native BarcodeDetector (runs on same <video> stream, zero second camera!)
-    getUnifiedFallbackQrScanner().then((qr) => {
-      if (qr && unifiedScannerRunning) {
-        clearInterval(unifiedBarcodeTimer);
-        unifiedBarcodeTimer = setInterval(scanUnifiedBarcodeFallbackFrame, 420);
-      }
-    });
+    unifiedBarcodeTimer = setInterval(scanUnifiedBarcodeNativeFrame, 170);
   }
+
+  // 1B. Parallel ZXing 1D/2D Engine on the SAME camera stream (catches slim/curved pen barcodes native misses!)
+  getUnifiedFallbackQrScanner().then((qr) => {
+    if (qr && unifiedScannerRunning) {
+      clearInterval(unifiedZxingTimer);
+      unifiedZxingTimer = setInterval(scanUnifiedBarcodeFallbackFrame, nativeDet ? 500 : 340);
+    }
+  });
 
   // 2. Simultaneously pre-warm AI Vision & match existing products (skip only in FORM_BARCODE mode)
   if (!isFormBarcode) {
@@ -1894,7 +1971,13 @@ async function scanUnifiedBarcodeNativeFrame() {
 
   unifiedBarcodeBusy = true;
   try {
-    const results = await det.detect(videoEl);
+    unifiedNativeTick++;
+    // Alternate between fast raw video frame and contrast-boosted B/W center band for glossy/curved stickers
+    const target = (unifiedNativeTick % 2 === 1)
+      ? videoEl
+      : (buildContrastBarcodeCanvas(videoEl, 0.84, 0.48, 720) || videoEl);
+
+    const results = await det.detect(target);
     if (results && results.length > 0 && results[0].rawValue && isReliableScannedCode(results[0].rawValue)) {
       const now = Date.now();
       if (now - unifiedScanCooldown >= 1300) {
@@ -1907,23 +1990,26 @@ async function scanUnifiedBarcodeNativeFrame() {
 }
 
 async function scanUnifiedBarcodeFallbackFrame() {
-  if (unifiedBarcodeBusy || !unifiedScannerRunning || !unifiedStream || isQuickSnapMode || !unifiedFallbackQr) return;
+  if (unifiedZxingBusy || !unifiedScannerRunning || !unifiedStream || isQuickSnapMode || !unifiedFallbackQr) return;
   const videoEl = document.getElementById("unifiedScannerVideo");
   if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return;
 
-  unifiedBarcodeBusy = true;
+  unifiedZxingBusy = true;
   try {
-    const vw = videoEl.videoWidth, vh = videoEl.videoHeight;
-    const cropW = Math.min(vw, Math.round(vw * 0.85));
-    const cropH = Math.min(vh, Math.round(vh * 0.52));
-    const off = document.createElement("canvas");
-    off.width = Math.min(720, cropW);
-    off.height = Math.round(off.width * (cropH / cropW));
-    off.getContext("2d").drawImage(videoEl, (vw - cropW) / 2, (vh - cropH) / 2, cropW, cropH, 0, 0, off.width, off.height);
+    unifiedZxingTick++;
+    // Alternate between wide 1D center band (great for pens/sachets) and centered square crop (angled/QR codes)
+    const isBand = (unifiedZxingTick % 2 === 1);
+    const enhanced = buildContrastBarcodeCanvas(
+      videoEl,
+      isBand ? 0.86 : 0.72,
+      isBand ? 0.44 : 0.72,
+      720
+    );
+    if (!enhanced) return;
 
-    const blob = await new Promise(res => off.toBlob(res, "image/jpeg", 0.78));
+    const blob = await new Promise(res => enhanced.toBlob(res, "image/jpeg", 0.82));
     if (blob && unifiedScannerRunning && !isQuickSnapMode) {
-      const file = new File([blob], "frame.jpg", { type: "image/jpeg" });
+      const file = new File([blob], "barcode.jpg", { type: "image/jpeg" });
       const decoded = await unifiedFallbackQr.scanFile(file, false);
       if (decoded && isReliableScannedCode(decoded)) {
         const now = Date.now();
@@ -1935,8 +2021,9 @@ async function scanUnifiedBarcodeFallbackFrame() {
     }
   } catch (e) {
     // No barcode in this frame — expected, ignore silently
+  } finally {
+    unifiedZxingBusy = false;
   }
-  unifiedBarcodeBusy = false;
 }
 
 async function handleShopBarcodeDetected(rawCode) {
@@ -1980,6 +2067,7 @@ async function handleShopBarcodeDetected(rawCode) {
   playAttentionBell();
   isQuickSnapMode = true;
   quickSnapBarcode = code;
+  unifiedUnmatchedSince = 0;
 
   const lookupToken = ++activeBarcodeLookupToken;
   const lockedPill = document.getElementById("scannerLockedBarcodePill");
@@ -2028,7 +2116,7 @@ async function handleShopBarcodeDetected(rawCode) {
   }
 }
 
-function captureCenterCropFromLiveVideo(outSize = 224, cropRatio = 0.68) {
+function captureCenterCropFromLiveVideo(outSize = 224, cropRatio = 0.64) {
   const videoEl = document.getElementById("unifiedScannerVideo");
   const canvas = document.getElementById("unifiedScannerCanvas");
   if (!videoEl || !canvas || videoEl.readyState < 2 || !videoEl.videoWidth) return null;
@@ -2055,8 +2143,8 @@ async function onScannerShutterClick() {
   activeBarcodeLookupToken++;
   const lockedCode = isQuickSnapMode ? quickSnapBarcode : "";
 
-  // Capture crisp 224x224 center-square crop (0.68 framing) for clean thumbnail + async AI embedding
-  const aiCanvas = captureCenterCropFromLiveVideo(224, 0.68);
+  // Capture crisp 224x224 center-square crop (0.64 framing — less desk background, better future AI matching!)
+  const aiCanvas = captureCenterCropFromLiveVideo(224, 0.64);
   let capturedUrl = "";
   let capturedVis = null;
   let capturedEmb = null;
@@ -2096,7 +2184,7 @@ function skipQuickSnapToProductForm() {
   });
 }
 
-/* ==================== LIVE AI VISUAL PRODUCT RECOGNITION ENGINE (ZERO-LAG ASYNC + STICKY + SMART MULTI-MATCH) ==================== */
+/* ==================== LIVE AI VISUAL PRODUCT RECOGNITION ENGINE (SWEET-SPOT 83% + 2-FRAME STEADY + STRICT 2ND CARD) ==================== */
 function hasEnoughVisualContrast(canvas) {
   try {
     const tmp = document.createElement("canvas");
@@ -2117,8 +2205,8 @@ function hasEnoughVisualContrast(canvas) {
     const mean = sum / n;
     const std = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
     const avgSat = satSum / n;
-    // Balanced threshold so slim products (e.g. pens) on plain mats are never falsely dropped
-    return std >= 16 || avgSat >= 20;
+    // Balanced threshold so empty plain mats are rejected while slim objects (e.g. pens) still pass
+    return std >= 18 || avgSat >= 22;
   } catch (e) {
     return true;
   }
@@ -2134,13 +2222,16 @@ async function scanUnifiedVisualFrame() {
     return;
   }
 
-  // Tighter 0.56 center crop reduces desk/mat background so small items like pens match steadily
-  const canvas = captureCenterCropFromLiveVideo(224, 0.56);
+  // Tighter 0.50 center crop minimizes desk/table mat background so unknown objects don't inherit mat baseline score
+  const canvas = captureCenterCropFromLiveVideo(224, 0.50);
   if (!canvas) return;
 
   const now = Date.now();
   if (!hasEnoughVisualContrast(canvas)) {
     unifiedScoreHistory = {};
+    unifiedVisualStreakId = null;
+    unifiedVisualStreakCount = 0;
+    unifiedUnmatchedSince = 0;
     if (now > unifiedStickyMatchesUntil) {
       clearUnifiedVisualMatchesUI(true);
     }
@@ -2165,7 +2256,7 @@ async function scanUnifiedVisualFrame() {
 
       if (frameAiEmb && p.aiEmb && p.aiEmb.length === frameAiEmb.length) {
         aiScore = cosineSimilarityIntVec(p.aiEmb, frameAiEmb);
-        rawScore = Math.round(aiScore * 0.78 + colorScore * 0.22);
+        rawScore = Math.round(aiScore * 0.80 + colorScore * 0.20);
         usedAi = true;
       }
 
@@ -2183,29 +2274,53 @@ async function scanUnifiedVisualFrame() {
     scored.sort((a, b) => b.score - a.score);
     const best = scored[0];
 
-    // Smart Multi-Match Logic: NEVER cancel similar products against each other!
-    let confidentMatches = [];
-    if (best) {
-      const passesSmart = best.usedAi
-        ? (best.score >= 79 && best.aiScore >= 76)
-        : (best.score >= 82);
+    // Sweet-Spot AI Cutoff (>= 83% combined & >= 82% AI) blocks 77%-81% background mat false matches completely!
+    const passesBest = best && (best.usedAi
+      ? (best.score >= 83 && best.aiScore >= 82)
+      : (best.score >= 86));
 
-      if (passesSmart) {
+    let confidentMatches = [];
+    if (passesBest) {
+      if (unifiedVisualStreakId === best.p.id) {
+        unifiedVisualStreakCount++;
+      } else {
+        unifiedVisualStreakId = best.p.id;
+        unifiedVisualStreakCount = 1;
+      }
+
+      // Require 2 consecutive steady frames (~1.1s) before locking a NEW match (already-locked item updates smoothly)
+      const isAlreadyLocked = best.p.id === lastVisualBestId;
+      if (isAlreadyLocked || unifiedVisualStreakCount >= 2) {
+        // Strict 2nd-Card Rule: only show a 2nd card if it's genuinely near-identical (>= 82% & within 4% gap)
         confidentMatches = scored
-          .filter((m, idx) => idx === 0 || (m.score >= 77 && (best.score - m.score) <= 8))
+          .filter((m, idx) => idx === 0 || (
+            m.score >= 82 &&
+            (best.score - m.score) <= 4 &&
+            (!m.usedAi || m.aiScore >= 81)
+          ))
           .slice(0, 2);
       }
+    } else {
+      unifiedVisualStreakId = null;
+      unifiedVisualStreakCount = 0;
     }
 
     if (!matchesBox) return;
     if (!confidentMatches.length) {
-      // 3.5-Second Sticky Hold: keep current card steady while hand moves, then auto-reset HUD cleanly
+      // 3.5-Second Sticky Hold if an existing match was recently shown; once expired, show clean "Naya item" hint after 2.5s
       if (now > unifiedStickyMatchesUntil) {
-        clearUnifiedVisualMatchesUI(true);
+        clearUnifiedVisualMatchesUI(false);
+        if (!unifiedUnmatchedSince) unifiedUnmatchedSince = now;
+        if (now - unifiedUnmatchedSince >= 2500) {
+          setScannerHudStatus("Naya item lagta hai • Click Photo dabayein");
+        } else {
+          setScannerHudStatus(`${unifiedZoomLevel}x Zoom • Barcode dikhayein ya Click Photo`);
+        }
       }
       return;
     }
 
+    unifiedUnmatchedSince = 0;
     unifiedStickyMatchesUntil = now + 3500;
 
     if (best.p.id !== lastVisualBestId) {
@@ -2222,7 +2337,7 @@ async function scanUnifiedVisualFrame() {
       confidentMatches.forEach((m, idx) => {
         const card = matchesBox.children[idx];
         if (!card) return;
-        const isStrong = idx === 0 && m.score >= 84;
+        const isStrong = idx === 0 && m.score >= 85;
         card.className = "visual-match-card" + (isStrong ? " best-match" : "");
         const badge = card.querySelector(".visual-match-score");
         if (badge) {
@@ -2236,7 +2351,7 @@ async function scanUnifiedVisualFrame() {
     lastRenderedUnifiedMatchIds = idsKey;
     const actionText = hybridScannerContext === "BILL" ? "+ Bill" : "Dekhein →";
     matchesBox.innerHTML = confidentMatches.map((m, idx) => {
-      const isStrong = idx === 0 && m.score >= 84;
+      const isStrong = idx === 0 && m.score >= 85;
       return `
         <div class="visual-match-card ${isStrong ? 'best-match' : ''}" onclick="onLiveVisualMatchSelected('${m.p.id}')">
           <div class="avatar-circle" style="border-radius:10px; width:40px; height:40px;">${renderProductVisual(m.p, false)}</div>
@@ -5922,7 +6037,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v20';
+    const CACHE = 'dukaansathi-modular-v21';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
