@@ -4053,8 +4053,81 @@ function parseAndAddVoiceItems(raw) {
 
 let activeProdVoiceRec = null;
 let activeProdVoiceCleanup = null;
+let prodVoiceHintFadeTimer = null;
 
-function stopProdNameVoice() {
+function getOrCreateProdVoiceHintEl() {
+  let el = document.getElementById("prodVoiceLiveGuideHint");
+  if (el) return el;
+  const form = document.querySelector("#productModal .prod-form-modern");
+  const topRow = form ? form.querySelector(".prod-top-row") : null;
+  if (!form || !topRow) return null;
+  el = document.createElement("div");
+  el.id = "prodVoiceLiveGuideHint";
+  el.style.cssText = [
+    "display:none",
+    "align-items:center",
+    "gap:6px",
+    "padding:7px 10px",
+    "border-radius:10px",
+    "font-size:11.5px",
+    "font-weight:800",
+    "line-height:1.35",
+    "transition:opacity 0.2s ease, background-color 0.2s ease"
+  ].join(";");
+  topRow.insertAdjacentElement("afterend", el);
+  return el;
+}
+
+function showProdVoiceGuideHint(text, mode = "listening") {
+  clearTimeout(prodVoiceHintFadeTimer);
+  const el = getOrCreateProdVoiceHintEl();
+  if (!el) return;
+  if (mode === "done") {
+    el.style.background = "var(--emerald-tint)";
+    el.style.color = "var(--emerald-deep)";
+    el.style.border = "1px solid rgba(5, 150, 105, 0.28)";
+  } else {
+    el.style.background = "#fef2f2";
+    el.style.color = "#991b1b";
+    el.style.border = "1px solid rgba(220, 38, 38, 0.24)";
+  }
+  el.innerText = text;
+  el.style.display = "flex";
+  el.style.opacity = "1";
+}
+
+function hideProdVoiceGuideHint(delayMs = 0) {
+  clearTimeout(prodVoiceHintFadeTimer);
+  const el = document.getElementById("prodVoiceLiveGuideHint");
+  if (!el) return;
+  if (delayMs > 0) {
+    prodVoiceHintFadeTimer = setTimeout(() => {
+      el.style.opacity = "0";
+      setTimeout(() => { el.style.display = "none"; }, 180);
+    }, delayMs);
+  } else {
+    el.style.display = "none";
+    el.style.opacity = "0";
+  }
+}
+
+function flashVoiceFilledField(targetEl) {
+  if (!targetEl) return;
+  const host = targetEl.closest(".compact-field-card, .prod-name-capsule, .prod-unit-seg") || targetEl;
+  const prevBoxShadow = host.style.boxShadow;
+  const prevBorderColor = host.style.borderColor;
+  const prevTransition = host.style.transition;
+  host.style.transition = "box-shadow 0.22s ease, border-color 0.22s ease";
+  host.style.borderColor = "#10b981";
+  host.style.boxShadow = "0 0 0 3px rgba(16, 185, 129, 0.24)";
+  setTimeout(() => {
+    host.style.boxShadow = prevBoxShadow;
+    host.style.borderColor = prevBorderColor;
+    host.style.transition = prevTransition;
+  }, 1150);
+}
+
+function stopProdNameVoice(keepDoneHint = false) {
   if (activeProdVoiceRec) {
     const r = activeProdVoiceRec;
     activeProdVoiceRec = null;
@@ -4063,7 +4136,7 @@ function stopProdNameVoice() {
   if (activeProdVoiceCleanup) {
     const fn = activeProdVoiceCleanup;
     activeProdVoiceCleanup = null;
-    fn();
+    fn(keepDoneHint);
   }
 }
 
@@ -4099,7 +4172,232 @@ function voiceFillField(id) {
   }
 }
 
-// Single-Voice Product Name + Rate + Unit Parser (en-IN keeps English words accurate & Indian words clean Hinglish)
+// Smart Single-Voice Multi-Field Product Parser (Name + Selling Price + Optional Buy Price + Optional Stock + Kg Unit)
+const PROD_VOICE_DEVANAGARI_MAP = {
+  "खरीदी": "kharid", "खरीदा": "kharid", "खरीदने": "kharid", "खरीद": "kharid",
+  "लागत": "cost", "कॉस्ट": "cost", "आया": "aaya", "पड़ा": "pada", "पडा": "pada",
+  "सेलिंग": "selling", "प्राइस": "price", "रेट": "rate", "दाम": "rate", "कीमत": "rate",
+  "बेचना": "selling", "बेचने": "selling", "बेच": "selling", "एमआरपी": "mrp",
+  "स्टॉक": "stock", "मात्रा": "stock", "नग": "nag", "पीसेस": "pieces", "पीस": "piece",
+  "किलोग्राम": "kg", "किलो": "kilo", "ग्राम": "gram", "लीटर": "litre", "लिटर": "litre",
+  "रुपये": "rupaye", "रुपए": "rupaye", "रुपया": "rupaye",
+  "चीनी": "Chini", "तेल": "Tel", "नमक": "Namak", "पारले": "Parle", "आटा": "Aata",
+  "दूध": "Doodh", "साबुन": "Sabun", "चाय": "Chai", "आलू": "Aalu", "प्याज": "Pyaz",
+  "टमाटर": "Tamatar", "चावल": "Chawal", "दाल": "Daal", "घी": "Ghee", "गुड़": "Gur",
+  "हल्दी": "Haldi", "मिर्च": "Mirch", "धनिया": "Dhaniya", "जीरा": "Jeera",
+  "बिस्कुट": "Biscuit", "मसाला": "Masala", "पानी": "Pani", "बोतल": "Bottle"
+};
+
+const PROD_VOICE_SPOKEN_NUMS = {
+  "ek": "1", "one": "1", "do": "2", "two": "2", "teen": "3", "three": "3",
+  "char": "4", "chaar": "4", "four": "4", "panch": "5", "paanch": "5", "five": "5",
+  "chhe": "6", "six": "6", "saat": "7", "seven": "7", "aath": "8", "eight": "8",
+  "nau": "9", "nine": "9", "das": "10", "ten": "10", "bees": "20", "pachis": "25",
+  "tees": "30", "chalis": "40", "pachas": "50", "saath": "60", "sattar": "70",
+  "assi": "80", "nabbe": "90", "sau": "100"
+};
+
+function isPrecededByDigit(str, idx) {
+  const before = str.slice(0, idx).replace(/\s+$/, "");
+  return /\d$/.test(before);
+}
+
+function parseSmartProductVoice(rawInput) {
+  let text = String(rawInput || "")
+    .replace(/[०-९]/g, ch => String(ch.charCodeAt(0) - 0x0966))
+    .replace(/₹/g, " rs ")
+    .replace(/,/g, " ")
+    .replace(/\brs\.?\s*/gi, " rs ");
+
+  Object.keys(PROD_VOICE_DEVANAGARI_MAP).forEach(k => {
+    if (text.includes(k)) {
+      text = text.split(k).join(" " + PROD_VOICE_DEVANAGARI_MAP[k] + " ");
+    }
+  });
+  text = text.replace(/\s+/g, " ").trim();
+
+  // Convert spoken Hindi/English number words only right after explicit field trigger keywords
+  const numWordKeys = Object.keys(PROD_VOICE_SPOKEN_NUMS).join("|");
+  const kwNumRe = new RegExp(
+    "\\b(kharid\\w*|buy(?:ing)?(?:\\s+(?:price|rate))?|cost(?:\\s+price)?|purchase(?:\\s+(?:price|rate))?|aaya|pada|rate|sell(?:ing)?(?:\\s+(?:price|rate))?|price|mrp|bech\\w*|stock|qty|quantity|nag|pieces?|pcs)\\s+(?:rs\\s+|ka\\s+|ki\\s+|ke\\s+|hai\\s+|mein\\s+|me\\s+)?(" + numWordKeys + ")\\b",
+    "gi"
+  );
+  text = text.replace(kwNumRe, (_, kw, w) => `${kw} ${PROD_VOICE_SPOKEN_NUMS[w.toLowerCase()] || w}`);
+
+  let sell = null;
+  let buy = null;
+  let stock = null;
+  let unit = null;
+  let working = text;
+
+  // 1. Extract BUY price (explicit trigger words: kharid / buy / cost / purchase / aaya / pada / laagat)
+  const buyPatterns = [
+    /\b(?:kharid(?:i|a|ne)?|buy(?:ing)?(?:\s+(?:price|rate))?|cost(?:\s+price)?|purchase(?:\s+(?:price|rate))?|aaya|pada|laagat)\s*(?:rs|rupaye|rupees?|ka|ki|ke|hai|mein|me|:|-)?\s*(\d+(?:\.\d+)?)\b/i,
+    /\b(\d+(?:\.\d+)?)\s*(?:rupaye|rupees?|rs)?\s*(?:mein|me|ka|ki)?\s*(?:kharid(?:a|i)?|aaya|pada)\b/i
+  ];
+  for (const pat of buyPatterns) {
+    const m = working.match(pat);
+    if (m) {
+      buy = parseFloat(m[1]);
+      working = working.slice(0, m.index) + " " + working.slice(m.index + m[0].length);
+      break;
+    }
+  }
+
+  // 2. Extract STOCK (explicit trigger words: stock / qty / quantity / nag / piece / pcs)
+  const stockPatterns = [
+    /\b(?:stock|qty|quantity|nag|available|maal)\s*(?:hai|mein|me|ka|ki|ke|:|-)?\s*(\d+(?:\.\d+)?)\s*(?:pieces?|pcs|nag|kg|kilo|packets?|pkt)?\b/i,
+    /\b(?:pieces?|pcs)\s*(?:hai|:|-)?\s*(\d+(?:\.\d+)?)\b/i,
+    /\b(\d+(?:\.\d+)?)\s*(?:stock|nag)\b/i
+  ];
+  for (const pat of stockPatterns) {
+    const m = working.match(pat);
+    if (m) {
+      stock = parseFloat(m[1]);
+      working = working.slice(0, m.index) + " " + working.slice(m.index + m[0].length);
+      break;
+    }
+  }
+
+  // 3. Extract explicit SELL price (rate / sell / selling / price / mrp / bechna)
+  const sellMatch = working.match(
+    /\b(?:sell(?:ing)?(?:\s+(?:price|rate))?|rate|price|mrp|bech(?:na|ne)?|daam|kimat)\s*(?:rs|rupaye|rupees?|ka|ki|ke|hai|:|-)?\s*(\d+(?:\.\d+)?)\s*(?:rupaye|rupees?|rs)?\b/i
+  );
+  if (sellMatch) {
+    sell = parseFloat(sellMatch[1]);
+    working = working.slice(0, sellMatch.index) + " " + working.slice(sellMatch.index + sellMatch[0].length);
+  }
+
+  working = working.replace(/\s+/g, " ").trim();
+
+  // 4. Smart implicit SELL price & loose Kg detection (protects pack sizes like "5 kg", "1 litre", "100 gram", "650 mg")
+  const mKiloPrice = working.match(/\b(\d+(?:\.\d+)?)\s*(?:rupaye|rupees?|rs)?\s*(?:per|ka|ki|\/)?\s*(?:kilo|kg|kilogram)\b/i);
+  let mKiloBeforePrice = working.match(/\b(?:kilo|kg|kilogram)\s*(?:rs|rupaye|rupees?|ka|ki)?\s*(\d+(?:\.\d+)?)\b/i);
+  if (mKiloBeforePrice && isPrecededByDigit(working, mKiloBeforePrice.index)) {
+    mKiloBeforePrice = null;
+  }
+
+  const allNums = [];
+  const numFinder = /\b(\d+(?:\.\d+)?)\b/g;
+  let nm;
+  while ((nm = numFinder.exec(working)) !== null) {
+    allNums.push({ val: nm[1], start: nm.index, end: nm.index + nm[0].length });
+  }
+
+  if (sell === null) {
+    if (mKiloBeforePrice) {
+      unit = "Kg";
+      sell = parseFloat(mKiloBeforePrice[1]);
+      working = working.slice(0, mKiloBeforePrice.index) + " " + working.slice(mKiloBeforePrice.index + mKiloBeforePrice[0].length);
+    } else if (mKiloPrice && allNums.length === 1) {
+      unit = "Kg";
+      sell = parseFloat(mKiloPrice[1]);
+      working = working.slice(0, mKiloPrice.index) + " " + working.slice(mKiloPrice.index + mKiloPrice[0].length);
+    } else if (allNums.length > 0) {
+      const packUnitAfterRe = /^\s*(?:gm|gms|grams?|g|ml|mg|ltr|litres?|liters?|l|kg|kilo|kilogram|pack|pkt)\b/i;
+      let chosen = null;
+      for (let i = allNums.length - 1; i >= 0; i--) {
+        const cand = allNums[i];
+        const after = working.slice(cand.end);
+        if (!packUnitAfterRe.test(after)) {
+          chosen = cand;
+          break;
+        }
+      }
+      if (chosen) {
+        sell = parseFloat(chosen.val);
+        const beforeClean = working.slice(0, chosen.start).replace(/\b(?:rs|rupaye|rupees?|ka|ki|ke)\s*$/i, "");
+        const afterClean = working.slice(chosen.end).replace(/^\s*(?:rupaye|rupees?|rs|ka|ki|ke)\b/i, "");
+        working = beforeClean + " " + afterClean;
+      }
+    }
+  } else {
+    const mLooseK = working.match(/\b(?:per\s+)?(?:kilo|kilogram|kg)\b/i);
+    if (mLooseK && !isPrecededByDigit(working, mLooseK.index)) {
+      unit = "Kg";
+      working = working.slice(0, mLooseK.index) + " " + working.slice(mLooseK.index + mLooseK[0].length);
+    }
+  }
+
+  if (unit === null) {
+    const mTailK = working.match(/\b(?:per\s+kilo|per\s+kg|rupaye\s+kilo|ka\s+kilo)\b/i);
+    if (mTailK && !isPrecededByDigit(working, mTailK.index)) {
+      unit = "Kg";
+      working = working.slice(0, mTailK.index) + " " + working.slice(mTailK.index + mTailK[0].length);
+    } else {
+      const mEndK = working.match(/\b(?:kilo|kilogram)\s*$/i);
+      if (mEndK && !isPrecededByDigit(working, mEndK.index)) {
+        unit = "Kg";
+        working = working.slice(0, mEndK.index);
+      }
+    }
+  }
+
+  let cleanedName = working
+    .replace(/\b(?:rs|rupaye|rupees?|rupee|per|ka|ki|ke|hai|mein|me|aur|and|plus)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s\-:,./]+|[\s\-:,./]+$/g, "");
+
+  cleanedName = cleanedName ? toHinglishText(cleanedName) : "";
+
+  const fmtVal = (v) => (v === null || isNaN(v)) ? null : (Math.round(v * 100) / 100);
+  return {
+    name: cleanedName,
+    sell: fmtVal(sell),
+    buy: fmtVal(buy),
+    stock: fmtVal(stock),
+    unit
+  };
+}
+
+function applyParsedProductVoice(rawTranscript) {
+  const parsed = parseSmartProductVoice(rawTranscript);
+  const nameInp = document.getElementById("prodNameInput");
+  const sellInp = document.getElementById("prodSellInput");
+  const buyInp = document.getElementById("prodBuyInput");
+  const stockInp = document.getElementById("prodStockInput");
+  const unitSeg = document.querySelector("#productModal .prod-unit-seg");
+
+  const filledTags = [];
+
+  if (parsed.name && nameInp) {
+    nameInp.value = parsed.name;
+    flashVoiceFilledField(nameInp);
+    filledTags.push(parsed.name);
+  }
+  if (parsed.sell !== null && parsed.sell > 0 && sellInp) {
+    sellInp.value = parsed.sell;
+    flashVoiceFilledField(sellInp);
+    filledTags.push(`Sell ₹${parsed.sell}`);
+  }
+  if (!isStaffMode && parsed.buy !== null && parsed.buy > 0 && buyInp) {
+    buyInp.value = parsed.buy;
+    flashVoiceFilledField(buyInp);
+    filledTags.push(`Buy ₹${parsed.buy}`);
+  }
+  if (parsed.stock !== null && parsed.stock >= 0 && stockInp) {
+    stockInp.value = parsed.stock;
+    flashVoiceFilledField(stockInp);
+    filledTags.push(`Stock ${parsed.stock}`);
+  }
+  if (parsed.unit === "Kg") {
+    setProdModalUnit("Kg");
+    if (unitSeg) flashVoiceFilledField(unitSeg);
+    filledTags.push("Kg");
+  }
+
+  updateProdKgBillPreview();
+
+  if (filledTags.length > 0) {
+    playAddChime();
+    showProdVoiceGuideHint(`✅ Bhara gaya: ${filledTags.join(" • ")}`, "done");
+    hideProdVoiceGuideHint(2600);
+  } else {
+    hideProdVoiceGuideHint(0);
+  }
+}
+
+// Single-Voice Multi-Field Entry (Name + Rate + Optional Buy + Optional Stock + Kg Unit — Never Auto-Saves!)
 function voiceFillProductNameAndRate() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
@@ -4111,59 +4409,80 @@ function voiceFillProductNameAndRate() {
   if (activeProdVoiceRec) {
     tapHaptic();
     playUiTick();
-    stopProdNameVoice();
+    stopProdNameVoice(false);
     return;
   }
 
   const nameInp = document.getElementById("prodNameInput");
-  const sellInp = document.getElementById("prodSellInput");
   const micBtn = document.getElementById("prodNameMicBtn");
   const capsule = nameInp ? nameInp.closest(".prod-name-capsule") : null;
   const origPh = nameInp ? nameInp.placeholder : "";
+  const defaultTip = isStaffMode
+    ? '🎙️ Bolein: "Chini 45 stock 50" (ya sirf naam)'
+    : '🎙️ Bolein: "Chini 45 kharid 40 stock 50" (sirf jitna bolna ho)';
 
   tapHaptic();
   playUiTick();
 
-  if (nameInp) nameInp.placeholder = "Sun raha hoon... naam + rate bolein";
+  if (nameInp) nameInp.placeholder = "Sun raha hoon... bolte rahein";
   if (micBtn) micBtn.classList.add("voice-active");
   if (capsule) capsule.classList.add("voice-listening-bar");
+  showProdVoiceGuideHint(defaultTip, "listening");
 
-  activeProdVoiceCleanup = () => {
+  activeProdVoiceCleanup = (keepDoneHint = false) => {
     if (nameInp) nameInp.placeholder = origPh;
     if (micBtn) micBtn.classList.remove("voice-active");
     if (capsule) capsule.classList.remove("voice-listening-bar");
+    if (!keepDoneHint) hideProdVoiceGuideHint(0);
   };
+
+  let lastHeard = "";
+  let finalized = false;
 
   try {
     const rec = new SR();
     activeProdVoiceRec = rec;
     rec.lang = "en-IN";
-    rec.interimResults = false;
+    rec.interimResults = true;
+    rec.continuous = false;
+
     rec.onresult = (e) => {
-      const raw = (e.results[0][0].transcript || "").trim();
-      stopProdNameVoice();
-      const norm = normalizeHindiVoice(raw);
-      const numMatch = norm.match(/(\d+(?:\.\d+)?)/);
-      if (numMatch && sellInp) {
-        sellInp.value = numMatch[1];
+      let fullText = "";
+      let hasFinal = false;
+      for (let i = 0; i < e.results.length; i++) {
+        fullText += e.results[i][0].transcript + " ";
+        if (e.results[i].isFinal) hasFinal = true;
       }
-      if (/\b(kilo|kg|kilogram)\b/i.test(norm)) {
-        setProdModalUnit("Kg");
+      fullText = fullText.trim();
+      if (!fullText) return;
+      lastHeard = fullText;
+
+      if (hasFinal && !finalized) {
+        finalized = true;
+        stopProdNameVoice(true);
+        applyParsedProductVoice(fullText);
+      } else {
+        showProdVoiceGuideHint(`🎙️ ${fullText}`, "listening");
       }
-      const cleanedNameRaw = raw
-        .replace(/\d+(?:\.\d+)?/g, "")
-        .replace(/(रुपये|रुपए|रुपया|किलो|का|की|के|\brupaye\b|\brupees\b|\brupee\b|\brs\b|\bkilo\b|\bkg\b|\bka\b|\bki\b|\bke\b)/gi, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      const finalName = toHinglishText(cleanedNameRaw || raw);
-      if (nameInp && finalName) nameInp.value = finalName;
-      playAddChime();
     };
-    rec.onerror = () => stopProdNameVoice();
-    rec.onend = () => stopProdNameVoice();
+
+    rec.onerror = () => {
+      if (!finalized) stopProdNameVoice(false);
+    };
+
+    rec.onend = () => {
+      if (!finalized && lastHeard) {
+        finalized = true;
+        stopProdNameVoice(true);
+        applyParsedProductVoice(lastHeard);
+      } else if (!finalized) {
+        stopProdNameVoice(false);
+      }
+    };
+
     rec.start();
   } catch (e) {
-    stopProdNameVoice();
+    stopProdNameVoice(false);
   }
 }
 
@@ -6513,7 +6832,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v22';
+    const CACHE = 'dukaansathi-modular-v23';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
