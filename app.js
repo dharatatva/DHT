@@ -9,6 +9,7 @@ const firebaseConfig = {
   appId: "1:381595168245:web:2430df859224f5d9f704bc"
 };
 
+
 let db = null;
 if (firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YAHAN_APNA") && typeof firebase !== "undefined") {
   try {
@@ -4054,6 +4055,7 @@ function parseAndAddVoiceItems(raw) {
 let activeProdVoiceRec = null;
 let activeProdVoiceCleanup = null;
 let prodVoiceHintFadeTimer = null;
+let prodVoiceSession = null;
 
 function getOrCreateProdVoiceHintEl() {
   let el = document.getElementById("prodVoiceLiveGuideHint");
@@ -4066,9 +4068,10 @@ function getOrCreateProdVoiceHintEl() {
   el.style.cssText = [
     "display:none",
     "align-items:center",
-    "gap:6px",
+    "justify-content:space-between",
+    "gap:8px",
     "padding:7px 10px",
-    "border-radius:10px",
+    "border-radius:11px",
     "font-size:11.5px",
     "font-weight:800",
     "line-height:1.35",
@@ -4082,6 +4085,13 @@ function showProdVoiceGuideHint(text, mode = "listening") {
   clearTimeout(prodVoiceHintFadeTimer);
   const el = getOrCreateProdVoiceHintEl();
   if (!el) return;
+  el.innerHTML = "";
+
+  const msgSpan = document.createElement("span");
+  msgSpan.style.cssText = "flex:1; min-width:0; word-break:break-word;";
+  msgSpan.innerText = text;
+  el.appendChild(msgSpan);
+
   if (mode === "done") {
     el.style.background = "var(--emerald-tint)";
     el.style.color = "var(--emerald-deep)";
@@ -4090,8 +4100,30 @@ function showProdVoiceGuideHint(text, mode = "listening") {
     el.style.background = "#fef2f2";
     el.style.color = "#991b1b";
     el.style.border = "1px solid rgba(220, 38, 38, 0.24)";
+
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.innerText = "Done ✓";
+    doneBtn.style.cssText = [
+      "border:none",
+      "background:#dc2626",
+      "color:#ffffff",
+      "padding:4px 10px",
+      "border-radius:99px",
+      "font-size:11px",
+      "font-weight:800",
+      "cursor:pointer",
+      "flex-shrink:0",
+      "white-space:nowrap"
+    ].join(";");
+    doneBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      tapHaptic();
+      finishProdVoiceSession(true);
+    };
+    el.appendChild(doneBtn);
   }
-  el.innerText = text;
+
   el.style.display = "flex";
   el.style.opacity = "1";
 }
@@ -4124,14 +4156,21 @@ function flashVoiceFilledField(targetEl) {
     host.style.boxShadow = prevBoxShadow;
     host.style.borderColor = prevBorderColor;
     host.style.transition = prevTransition;
-  }, 1150);
+  }, 1050);
 }
 
 function stopProdNameVoice(keepDoneHint = false) {
+  if (prodVoiceSession) {
+    prodVoiceSession.active = false;
+    clearTimeout(prodVoiceSession.silenceTimer);
+    clearTimeout(prodVoiceSession.maxSessionTimer);
+    clearTimeout(prodVoiceSession.restartTimer);
+    prodVoiceSession = null;
+  }
   if (activeProdVoiceRec) {
     const r = activeProdVoiceRec;
     activeProdVoiceRec = null;
-    try { r.stop(); } catch (e) {}
+    try { r.onresult = null; r.onerror = null; r.onend = null; r.stop(); } catch (e) {}
   }
   if (activeProdVoiceCleanup) {
     const fn = activeProdVoiceCleanup;
@@ -4172,34 +4211,65 @@ function voiceFillField(id) {
   }
 }
 
-// Smart Single-Voice Multi-Field Product Parser (Name + Selling Price + Optional Buy Price + Optional Stock + Kg Unit)
+// Smart Single-Voice Multi-Field Product Parser (Fuzzy Hinglish + Android ASR Typos + Self-Correction + Stop Words)
 const PROD_VOICE_DEVANAGARI_MAP = {
-  "खरीदी": "kharid", "खरीदा": "kharid", "खरीदने": "kharid", "खरीद": "kharid",
+  "खरीदी": "kharid", "खरीदा": "kharid", "खरीदने": "kharid", "खरीदना": "kharid", "खरीद": "kharid",
   "लागत": "cost", "कॉस्ट": "cost", "आया": "aaya", "पड़ा": "pada", "पडा": "pada",
   "सेलिंग": "selling", "प्राइस": "price", "रेट": "rate", "दाम": "rate", "कीमत": "rate",
   "बेचना": "selling", "बेचने": "selling", "बेच": "selling", "एमआरपी": "mrp",
-  "स्टॉक": "stock", "मात्रा": "stock", "नग": "nag", "पीसेस": "pieces", "पीस": "piece",
+  "स्टॉक": "stock", "मात्रा": "stock", "नग": "nag", "पीसेस": "pieces", "पीस": "piece", "गिनती": "stock",
   "किलोग्राम": "kg", "किलो": "kilo", "ग्राम": "gram", "लीटर": "litre", "लिटर": "litre",
   "रुपये": "rupaye", "रुपए": "rupaye", "रुपया": "rupaye",
+  "बस": "bas", "हो गया": "done", "खत्म": "done", "डन": "done",
   "चीनी": "Chini", "तेल": "Tel", "नमक": "Namak", "पारले": "Parle", "आटा": "Aata",
   "दूध": "Doodh", "साबुन": "Sabun", "चाय": "Chai", "आलू": "Aalu", "प्याज": "Pyaz",
   "टमाटर": "Tamatar", "चावल": "Chawal", "दाल": "Daal", "घी": "Ghee", "गुड़": "Gur",
   "हल्दी": "Haldi", "मिर्च": "Mirch", "धनिया": "Dhaniya", "जीरा": "Jeera",
-  "बिस्कुट": "Biscuit", "मसाला": "Masala", "पानी": "Pani", "बोतल": "Bottle"
+  "बिस्कुट": "Biscuit", "मसाला": "Masala", "पानी": "Pani", "बोतल": "Bottle", "चम्मच": "Spoon"
 };
 
 const PROD_VOICE_SPOKEN_NUMS = {
   "ek": "1", "one": "1", "do": "2", "two": "2", "teen": "3", "three": "3",
   "char": "4", "chaar": "4", "four": "4", "panch": "5", "paanch": "5", "five": "5",
   "chhe": "6", "six": "6", "saat": "7", "seven": "7", "aath": "8", "eight": "8",
-  "nau": "9", "nine": "9", "das": "10", "ten": "10", "bees": "20", "pachis": "25",
-  "tees": "30", "chalis": "40", "pachas": "50", "saath": "60", "sattar": "70",
-  "assi": "80", "nabbe": "90", "sau": "100"
+  "nau": "9", "nine": "9", "das": "10", "ten": "10", "gyarah": "11", "barah": "12",
+  "pandrah": "15", "bees": "20", "pachis": "25", "pachees": "25",
+  "tees": "30", "paitis": "35", "chalis": "40", "pachas": "50",
+  "saath": "60", "sattar": "70", "assi": "80", "nabbe": "90", "sau": "100"
 };
+
+const PROD_VOICE_BUY_KW = "(?:khar(?:i|ee|e)?d(?:i|a|na|ne)?|khard(?:i|a)?|kar(?:i|ee)d(?:i|a)?|buy(?:ing)?(?:\\s+(?:price|rate))?|cost(?:\\s+price)?|purchase(?:\\s+(?:price|rate))?|parches|aaya|aya|pada|pda|laagat|lagat|cp)";
+const PROD_VOICE_STOCK_KW = "(?:stock|stok|stak|stoc|qty|quantity|nag|available|maal|ginti|count)";
+const PROD_VOICE_PIECE_KW = "(?:pieces?|pcs|pices?|peices?)";
+const PROD_VOICE_SELL_KW = "(?:sell(?:ing)?(?:\\s+(?:price|rate))?|seling(?:\\s+(?:price|rate))?|rate|price|prais|mrp|bech(?:na|ne|a)?|daam|dam|kimat|keemat|sp)";
+const PROD_VOICE_STOP_RE = /\b(?:ok\s+done|ho\s+gaya|hogaya|theek\s+hai|thik\s+hai|done|bas|finish|stop)\b[\s.!]*$/i;
 
 function isPrecededByDigit(str, idx) {
   const before = str.slice(0, idx).replace(/\s+$/, "");
   return /\d$/.test(before);
+}
+
+function mergeSpeechSegments(segments) {
+  const out = [];
+  for (const raw of segments) {
+    const s = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!s) continue;
+    if (!out.length) {
+      out.push(s);
+      continue;
+    }
+    const prev = out[out.length - 1];
+    const sLow = s.toLowerCase();
+    const prevLow = prev.toLowerCase();
+    if (sLow === prevLow) continue;
+    if (sLow.startsWith(prevLow + " ")) {
+      out[out.length - 1] = s;
+      continue;
+    }
+    if (prevLow.endsWith(" " + sLow)) continue;
+    out.push(s);
+  }
+  return out.join(" ").trim();
 }
 
 function parseSmartProductVoice(rawInput) {
@@ -4216,10 +4286,15 @@ function parseSmartProductVoice(rawInput) {
   });
   text = text.replace(/\s+/g, " ").trim();
 
+  const stopRequested = PROD_VOICE_STOP_RE.test(text);
+  if (stopRequested) {
+    text = text.replace(PROD_VOICE_STOP_RE, "").trim();
+  }
+
   // Convert spoken Hindi/English number words only right after explicit field trigger keywords
   const numWordKeys = Object.keys(PROD_VOICE_SPOKEN_NUMS).join("|");
   const kwNumRe = new RegExp(
-    "\\b(kharid\\w*|buy(?:ing)?(?:\\s+(?:price|rate))?|cost(?:\\s+price)?|purchase(?:\\s+(?:price|rate))?|aaya|pada|rate|sell(?:ing)?(?:\\s+(?:price|rate))?|price|mrp|bech\\w*|stock|qty|quantity|nag|pieces?|pcs)\\s+(?:rs\\s+|ka\\s+|ki\\s+|ke\\s+|hai\\s+|mein\\s+|me\\s+)?(" + numWordKeys + ")\\b",
+    "\\b(" + PROD_VOICE_BUY_KW + "|" + PROD_VOICE_SELL_KW + "|" + PROD_VOICE_STOCK_KW + "|" + PROD_VOICE_PIECE_KW + ")\\s+(?:rs\\s+|ka\\s+|ki\\s+|ke\\s+|hai\\s+|mein\\s+|me\\s+)?(" + numWordKeys + ")\\b",
     "gi"
   );
   text = text.replace(kwNumRe, (_, kw, w) => `${kw} ${PROD_VOICE_SPOKEN_NUMS[w.toLowerCase()] || w}`);
@@ -4230,42 +4305,45 @@ function parseSmartProductVoice(rawInput) {
   let unit = null;
   let working = text;
 
-  // 1. Extract BUY price (explicit trigger words: kharid / buy / cost / purchase / aaya / pada / laagat)
+  // 1. Extract ALL BUY occurrences (last spoken wins for easy self-correction; reversed pattern requires mein/me/ka/ki so "Spoon 25 khardi" never steals 25!)
   const buyPatterns = [
-    /\b(?:kharid(?:i|a|ne)?|buy(?:ing)?(?:\s+(?:price|rate))?|cost(?:\s+price)?|purchase(?:\s+(?:price|rate))?|aaya|pada|laagat)\s*(?:rs|rupaye|rupees?|ka|ki|ke|hai|mein|me|:|-)?\s*(\d+(?:\.\d+)?)\b/i,
-    /\b(\d+(?:\.\d+)?)\s*(?:rupaye|rupees?|rs)?\s*(?:mein|me|ka|ki)?\s*(?:kharid(?:a|i)?|aaya|pada)\b/i
+    new RegExp("\\b" + PROD_VOICE_BUY_KW + "\\s*(?:rs|rupaye|rupees?|ka|ki|ke|hai|mein|me|:|-)?\\s*(\\d+(?:\\.\\d+)?)\\b", "i"),
+    /\b(\d+(?:\.\d+)?)\s*(?:rupaye|rupees?|rs)?\s*(?:mein|me|ka|ki)\s*(?:khar(?:i|ee|e)?d(?:i|a)?|khard(?:i|a)?|karid(?:i|a)?|aaya|aya|pada)\b/i
   ];
   for (const pat of buyPatterns) {
-    const m = working.match(pat);
-    if (m) {
+    let m;
+    while ((m = working.match(pat)) !== null) {
       buy = parseFloat(m[1]);
       working = working.slice(0, m.index) + " " + working.slice(m.index + m[0].length);
-      break;
     }
   }
 
-  // 2. Extract STOCK (explicit trigger words: stock / qty / quantity / nag / piece / pcs)
+  // 2. Extract ALL STOCK occurrences (last spoken wins; "Spoon 25 stock" mid-sentence stays safe)
   const stockPatterns = [
-    /\b(?:stock|qty|quantity|nag|available|maal)\s*(?:hai|mein|me|ka|ki|ke|:|-)?\s*(\d+(?:\.\d+)?)\s*(?:pieces?|pcs|nag|kg|kilo|packets?|pkt)?\b/i,
-    /\b(?:pieces?|pcs)\s*(?:hai|:|-)?\s*(\d+(?:\.\d+)?)\b/i,
-    /\b(\d+(?:\.\d+)?)\s*(?:stock|nag)\b/i
+    new RegExp("\\b" + PROD_VOICE_STOCK_KW + "\\s*(?:hai|mein|me|ka|ki|ke|:|-)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:pieces?|pcs|pices?|nag|kg|kilo|packets?|pkt)?\\b", "i"),
+    new RegExp("\\b" + PROD_VOICE_PIECE_KW + "\\s*(?:hai|:|-)?\\s*(\\d+(?:\\.\\d+)?)\\b", "i"),
+    /\b(\d+(?:\.\d+)?)\s*(?:nag)\b/i
   ];
   for (const pat of stockPatterns) {
-    const m = working.match(pat);
-    if (m) {
+    let m;
+    while ((m = working.match(pat)) !== null) {
       stock = parseFloat(m[1]);
       working = working.slice(0, m.index) + " " + working.slice(m.index + m[0].length);
-      break;
     }
   }
 
-  // 3. Extract explicit SELL price (rate / sell / selling / price / mrp / bechna)
-  const sellMatch = working.match(
-    /\b(?:sell(?:ing)?(?:\s+(?:price|rate))?|rate|price|mrp|bech(?:na|ne)?|daam|kimat)\s*(?:rs|rupaye|rupees?|ka|ki|ke|hai|:|-)?\s*(\d+(?:\.\d+)?)\s*(?:rupaye|rupees?|rs)?\b/i
-  );
-  if (sellMatch) {
-    sell = parseFloat(sellMatch[1]);
-    working = working.slice(0, sellMatch.index) + " " + working.slice(sellMatch.index + sellMatch[0].length);
+  // 3. Extract ALL explicit SELL occurrences (last spoken wins)
+  const sellPat = new RegExp("\\b" + PROD_VOICE_SELL_KW + "\\s*(?:rs|rupaye|rupees?|ka|ki|ke|hai|:|-)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:rupaye|rupees?|rs)?\\b", "i");
+  let sm;
+  while ((sm = working.match(sellPat)) !== null) {
+    sell = parseFloat(sm[1]);
+    working = working.slice(0, sm.index) + " " + working.slice(sm.index + sm[0].length);
+  }
+
+  // Strip dangling incomplete trigger keywords at the end while user pauses before saying the number (e.g. "Spoon 25 khardi")
+  const danglingKwRe = new RegExp("\\b(?:" + PROD_VOICE_BUY_KW + "|" + PROD_VOICE_STOCK_KW + "|" + PROD_VOICE_PIECE_KW + "|" + PROD_VOICE_SELL_KW + ")\\b[\\s:.-]*$", "i");
+  while (danglingKwRe.test(working)) {
+    working = working.replace(danglingKwRe, "").trim();
   }
 
   working = working.replace(/\s+/g, " ").trim();
@@ -4346,11 +4424,12 @@ function parseSmartProductVoice(rawInput) {
     sell: fmtVal(sell),
     buy: fmtVal(buy),
     stock: fmtVal(stock),
-    unit
+    unit,
+    stopRequested
   };
 }
 
-function applyParsedProductVoice(rawTranscript) {
+function applyParsedProductVoice(rawTranscript, isLiveUpdate = false, lastApplied = null) {
   const parsed = parseSmartProductVoice(rawTranscript);
   const nameInp = document.getElementById("prodNameInput");
   const sellInp = document.getElementById("prodSellInput");
@@ -4361,43 +4440,83 @@ function applyParsedProductVoice(rawTranscript) {
   const filledTags = [];
 
   if (parsed.name && nameInp) {
+    const changed = !lastApplied || lastApplied.name !== parsed.name;
     nameInp.value = parsed.name;
-    flashVoiceFilledField(nameInp);
+    if (changed) {
+      flashVoiceFilledField(nameInp);
+      if (lastApplied) lastApplied.name = parsed.name;
+    }
     filledTags.push(parsed.name);
   }
   if (parsed.sell !== null && parsed.sell > 0 && sellInp) {
+    const changed = !lastApplied || lastApplied.sell !== parsed.sell;
     sellInp.value = parsed.sell;
-    flashVoiceFilledField(sellInp);
+    if (changed) {
+      flashVoiceFilledField(sellInp);
+      if (lastApplied) lastApplied.sell = parsed.sell;
+    }
     filledTags.push(`Sell ₹${parsed.sell}`);
   }
   if (!isStaffMode && parsed.buy !== null && parsed.buy > 0 && buyInp) {
+    const changed = !lastApplied || lastApplied.buy !== parsed.buy;
     buyInp.value = parsed.buy;
-    flashVoiceFilledField(buyInp);
+    if (changed) {
+      flashVoiceFilledField(buyInp);
+      if (lastApplied) lastApplied.buy = parsed.buy;
+    }
     filledTags.push(`Buy ₹${parsed.buy}`);
   }
   if (parsed.stock !== null && parsed.stock >= 0 && stockInp) {
+    const changed = !lastApplied || lastApplied.stock !== parsed.stock;
     stockInp.value = parsed.stock;
-    flashVoiceFilledField(stockInp);
+    if (changed) {
+      flashVoiceFilledField(stockInp);
+      if (lastApplied) lastApplied.stock = parsed.stock;
+    }
     filledTags.push(`Stock ${parsed.stock}`);
   }
   if (parsed.unit === "Kg") {
+    const changed = !lastApplied || lastApplied.unit !== "Kg";
     setProdModalUnit("Kg");
-    if (unitSeg) flashVoiceFilledField(unitSeg);
+    if (changed) {
+      if (unitSeg) flashVoiceFilledField(unitSeg);
+      if (lastApplied) lastApplied.unit = "Kg";
+    }
     filledTags.push("Kg");
   }
 
   updateProdKgBillPreview();
 
-  if (filledTags.length > 0) {
-    playAddChime();
-    showProdVoiceGuideHint(`✅ Bhara gaya: ${filledTags.join(" • ")}`, "done");
-    hideProdVoiceGuideHint(2600);
+  if (!isLiveUpdate) {
+    if (filledTags.length > 0) {
+      playAddChime();
+      showProdVoiceGuideHint(`✅ Bhara gaya: ${filledTags.join(" • ")}`, "done");
+      hideProdVoiceGuideHint(2800);
+    } else {
+      hideProdVoiceGuideHint(0);
+    }
+  }
+
+  return { parsed, filledTags };
+}
+
+function finishProdVoiceSession(playChimeIfFilled = true) {
+  const sess = prodVoiceSession;
+  if (!sess) {
+    stopProdNameVoice(false);
+    return;
+  }
+  const combined = mergeSpeechSegments([...sess.committedChunks, sess.currentFinal, sess.currentInterim]);
+  stopProdNameVoice(!!combined);
+  if (combined) {
+    applyParsedProductVoice(combined, false, null);
+    if (!playChimeIfFilled) playUiTick();
   } else {
     hideProdVoiceGuideHint(0);
   }
 }
 
-// Single-Voice Multi-Field Entry (Name + Rate + Optional Buy + Optional Stock + Kg Unit — Never Auto-Saves!)
+// Continuous Keep-Alive Single-Voice Multi-Field Entry (Pause-Tolerant 3.8s Silence + Live Field Fill + Fuzzy Keywords + Never Auto-Saves!)
 function voiceFillProductNameAndRate() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
@@ -4405,11 +4524,10 @@ function voiceFillProductNameAndRate() {
     return;
   }
 
-  // Tap active red mic again to stop immediately
-  if (activeProdVoiceRec) {
+  // Tap active red mic again to finish & keep everything heard so far
+  if (prodVoiceSession && prodVoiceSession.active) {
     tapHaptic();
-    playUiTick();
-    stopProdNameVoice(false);
+    finishProdVoiceSession(true);
     return;
   }
 
@@ -4418,13 +4536,13 @@ function voiceFillProductNameAndRate() {
   const capsule = nameInp ? nameInp.closest(".prod-name-capsule") : null;
   const origPh = nameInp ? nameInp.placeholder : "";
   const defaultTip = isStaffMode
-    ? '🎙️ Bolein: "Chini 45 stock 50" (ya sirf naam)'
-    : '🎙️ Bolein: "Chini 45 kharid 40 stock 50" (sirf jitna bolna ho)';
+    ? '🎙️ Ruk kar bhi bol sakte hain: "Spoon ... 25 ... stock 50"'
+    : '🎙️ Ruk kar bhi bol sakte hain: "Spoon ... 25 ... kharid 20 ... stock 50"';
 
   tapHaptic();
   playUiTick();
 
-  if (nameInp) nameInp.placeholder = "Sun raha hoon... bolte rahein";
+  if (nameInp) nameInp.placeholder = "Sun raha hoon... aaram se bolein";
   if (micBtn) micBtn.classList.add("voice-active");
   if (capsule) capsule.classList.add("voice-listening-bar");
   showProdVoiceGuideHint(defaultTip, "listening");
@@ -4436,54 +4554,118 @@ function voiceFillProductNameAndRate() {
     if (!keepDoneHint) hideProdVoiceGuideHint(0);
   };
 
-  let lastHeard = "";
-  let finalized = false;
+  const session = {
+    active: true,
+    committedChunks: [],
+    currentFinal: "",
+    currentInterim: "",
+    lastApplied: { name: null, sell: null, buy: null, stock: null, unit: null },
+    silenceTimer: null,
+    maxSessionTimer: null,
+    restartTimer: null
+  };
+  prodVoiceSession = session;
 
-  try {
-    const rec = new SR();
-    activeProdVoiceRec = rec;
-    rec.lang = "en-IN";
-    rec.interimResults = true;
-    rec.continuous = false;
-
-    rec.onresult = (e) => {
-      let fullText = "";
-      let hasFinal = false;
-      for (let i = 0; i < e.results.length; i++) {
-        fullText += e.results[i][0].transcript + " ";
-        if (e.results[i].isFinal) hasFinal = true;
+  const resetSilenceTimer = (ms) => {
+    clearTimeout(session.silenceTimer);
+    session.silenceTimer = setTimeout(() => {
+      if (prodVoiceSession === session && session.active) {
+        finishProdVoiceSession(true);
       }
-      fullText = fullText.trim();
-      if (!fullText) return;
-      lastHeard = fullText;
+    }, ms);
+  };
 
-      if (hasFinal && !finalized) {
-        finalized = true;
-        stopProdNameVoice(true);
-        applyParsedProductVoice(fullText);
-      } else {
-        showProdVoiceGuideHint(`🎙️ ${fullText}`, "listening");
-      }
-    };
+  // Initial wait: 7 seconds to start speaking; once speaking starts, 3.8s silence auto-finishes cleanly
+  resetSilenceTimer(7000);
+  session.maxSessionTimer = setTimeout(() => {
+    if (prodVoiceSession === session && session.active) {
+      finishProdVoiceSession(true);
+    }
+  }, 30000);
 
-    rec.onerror = () => {
-      if (!finalized) stopProdNameVoice(false);
-    };
+  const launchRecognizer = () => {
+    if (prodVoiceSession !== session || !session.active) return;
+    session.currentFinal = "";
+    session.currentInterim = "";
 
-    rec.onend = () => {
-      if (!finalized && lastHeard) {
-        finalized = true;
-        stopProdNameVoice(true);
-        applyParsedProductVoice(lastHeard);
-      } else if (!finalized) {
-        stopProdNameVoice(false);
-      }
-    };
+    try {
+      const rec = new SR();
+      activeProdVoiceRec = rec;
+      rec.lang = "en-IN";
+      rec.continuous = true;
+      rec.interimResults = true;
 
-    rec.start();
-  } catch (e) {
-    stopProdNameVoice(false);
-  }
+      rec.onresult = (e) => {
+        if (prodVoiceSession !== session || !session.active) return;
+
+        const finals = [];
+        const interims = [];
+        for (let i = 0; i < e.results.length; i++) {
+          const t = (e.results[i][0]?.transcript || "").trim();
+          if (!t) continue;
+          if (e.results[i].isFinal) finals.push(t);
+          else interims.push(t);
+        }
+
+        session.currentFinal = mergeSpeechSegments(finals);
+        session.currentInterim = mergeSpeechSegments(interims);
+
+        const combined = mergeSpeechSegments([
+          ...session.committedChunks,
+          session.currentFinal,
+          session.currentInterim
+        ]);
+        if (!combined) return;
+
+        // Every word heard gives a fresh 3.8-second pause window so user can think comfortably
+        resetSilenceTimer(3800);
+
+        const { parsed } = applyParsedProductVoice(combined, true, session.lastApplied);
+        showProdVoiceGuideHint(`🎙️ ${combined}`, "listening");
+
+        if (parsed.stopRequested) {
+          finishProdVoiceSession(true);
+        }
+      };
+
+      rec.onerror = (ev) => {
+        if (prodVoiceSession !== session || !session.active) return;
+        const err = ev && ev.error ? ev.error : "";
+        // Hard permission / hardware errors abort cleanly; soft Android timeouts ("no-speech"/"aborted") stay alive via onend!
+        if (err === "not-allowed" || err === "service-not-allowed" || err === "audio-capture") {
+          stopProdNameVoice(false);
+          speak("Mic permission allow karein.");
+        }
+      };
+
+      rec.onend = () => {
+        if (prodVoiceSession !== session || !session.active) return;
+        const piece = mergeSpeechSegments([session.currentFinal, session.currentInterim]);
+        if (piece) {
+          const lastChunk = session.committedChunks[session.committedChunks.length - 1] || "";
+          if (piece.toLowerCase() !== lastChunk.toLowerCase()) {
+            session.committedChunks.push(piece);
+          }
+        }
+        session.currentFinal = "";
+        session.currentInterim = "";
+
+        // Android Chrome often drops the recognition socket on a 0.8s pause — silently keep it alive!
+        clearTimeout(session.restartTimer);
+        session.restartTimer = setTimeout(() => {
+          if (prodVoiceSession === session && session.active) {
+            launchRecognizer();
+          }
+        }, 120);
+      };
+
+      rec.start();
+    } catch (e) {
+      finishProdVoiceSession(true);
+    }
+  };
+
+  launchRecognizer();
 }
 
 let hubContext = "BILL", lastSnappedPhotoDataUrl = "", lastSnappedVisSig = null, lastSnappedAiEmb = null;
@@ -6832,7 +7014,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v23';
+    const CACHE = 'dukaansathi-modular-v24';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
