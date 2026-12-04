@@ -165,7 +165,8 @@ html, body {
   .parchi-row.just-added,
   .shop-modern-grid .photo-tile,
   .shop-thumb-dock,
-  .prod-photo-picker.pulse-photo {
+  .prod-photo-picker.pulse-photo,
+  .fs-shutter-btn.pulse-shutter {
     animation: none !important;
     transition: none !important;
   }
@@ -1424,6 +1425,55 @@ body.calc-spotlight-open .spotlight-dark-layer {
 .fs-barcode-reticle .scan-corner {
   width: 22px;
   height: 22px;
+}
+
+/* Single Unified Full-Screen Hybrid Rounded-Square Viewfinder (Barcode + AI Crop) */
+.fs-hybrid-reticle {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 72%;
+  max-width: 256px;
+  aspect-ratio: 1 / 1;
+  border-radius: 24px;
+  box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.34);
+  pointer-events: none;
+  z-index: 12;
+  transition: border-color 0.2s var(--ease-smooth), box-shadow 0.2s var(--ease-smooth);
+}
+.fs-hybrid-reticle .scan-corner {
+  width: 26px;
+  height: 26px;
+  border-color: #34d399;
+  transition: border-color 0.2s var(--ease-smooth);
+}
+.fs-hybrid-reticle.barcode-locked .scan-corner {
+  border-color: #60a5fa;
+}
+.fs-hybrid-reticle.barcode-locked .scan-laser {
+  display: none;
+}
+.fs-hybrid-reticle.barcode-only-mode {
+  width: 82%;
+  max-width: 310px;
+  aspect-ratio: auto;
+  height: 128px;
+  border-radius: 16px;
+}
+.fs-hybrid-reticle .scan-laser {
+  opacity: 0.72;
+}
+
+/* Subtle Shutter Pulse when Barcode is Locked & Prompting for Product Photo */
+.fs-shutter-btn.pulse-shutter {
+  border-color: #34d399;
+  box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.28), 0 10px 26px rgba(0, 0, 0, 0.45);
+  animation: shutterGuidePulse 1.25s infinite ease-in-out;
+}
+@keyframes shutterGuidePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
 }
 
 .scanner-bottom-dock {
@@ -3542,13 +3592,59 @@ body.calc-spotlight-open .spotlight-dark-layer {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   background: var(--surface);
   border: 1px solid #cbd5e1;
   border-radius: 11px;
-  padding: 0 10px;
+  padding: 3px 10px 3px 4px;
   color: var(--ink-muted);
   transition: border-color 0.15s var(--ease-smooth);
+}
+.barcode-scan-inline-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(5, 150, 105, 0.22);
+  background: var(--emerald-tint);
+  color: var(--emerald-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.15s var(--ease-smooth), color 0.15s var(--ease-smooth);
+}
+.barcode-scan-inline-btn:active {
+  transform: scale(0.92);
+  background: var(--emerald);
+  color: #ffffff;
+}
+.prod-barcode-dup-hint {
+  background: var(--gold-tint);
+  border: 1px solid rgba(217, 119, 6, 0.34);
+  color: #92400e;
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  animation: viewFadeSlide 0.16s var(--ease-smooth);
+}
+.prod-barcode-dup-hint button {
+  border: none;
+  background: #ffffff;
+  color: var(--royal-deep);
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
 }
 .prod-barcode-input-wrap:focus-within {
   border-color: var(--emerald);
