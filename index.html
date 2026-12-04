@@ -417,13 +417,13 @@
 
   <!-- ==================== 2. MODERN MINIMAL MAKE BILL VIEW (AUTO-SWITCH HYBRID SCANNER + RIGHT FLOATING THUMB STACK) ==================== -->
   <section id="view-billing" class="view motion-view bill-view-modern">
-    <!-- Inline Top Split-Screen Hybrid Scanner (3s Auto-Switch Barcode -> AI Auto-Add + 4s Sticky Match) -->
+    <!-- Inline Top Split-Screen UNIFIED Scanner (Dual-Engine Barcode + Sweet-Spot AI Auto-Add + 1-Tap Photo, Zero Restart) -->
     <div id="topSplitScannerBox" class="bill-split-scanner" style="display:none;">
       <div class="bill-scanner-stage" onclick="triggerTopBillScannerTapFocus()">
-        <!-- PANE 1: CONTINUOUS BARCODE SCANNER -->
-        <div id="topScannerPaneBarcode" class="bill-scanner-pane">
-          <div id="topInlineQrReader" class="bill-inline-reader"></div>
-          <div class="bill-barcode-reticle">
+        <div id="topScannerPaneUnified" class="bill-scanner-pane">
+          <video id="topBillUnifiedVideo" class="bill-inline-video" autoplay playsinline muted></video>
+          <canvas id="topBillUnifiedCanvas" width="224" height="224" style="display:none;"></canvas>
+          <div id="topBillReticleBox" class="bill-unified-reticle">
             <div class="scan-corner tl"></div>
             <div class="scan-corner tr"></div>
             <div class="scan-corner bl"></div>
@@ -432,70 +432,57 @@
           </div>
         </div>
 
-        <!-- PANE 2: CONTINUOUS INLINE AI PHOTO SCAN (AUTO-ADD + STICKY SUGGESTIONS) -->
-        <div id="topScannerPaneVisual" class="bill-scanner-pane" style="display:none;">
-          <video id="topBillVisualVideo" class="bill-inline-video" autoplay playsinline muted></video>
-          <canvas id="topBillVisualCanvas" width="224" height="224" style="display:none;"></canvas>
-          <div class="bill-visual-reticle">
-            <div class="scan-corner tl"></div>
-            <div class="scan-corner tr"></div>
-            <div class="scan-corner bl"></div>
-            <div class="scan-corner br"></div>
-          </div>
-        </div>
-
-        <!-- Floating Top Status & Hardware Zoom Controls -->
+        <!-- Floating Top Status, Locked Barcode Pill & Hardware Zoom Controls (1x / 2x / 3x) -->
         <div class="bill-scanner-hud-top" onclick="event.stopPropagation()">
-          <span id="topScanStatusText" class="bill-scan-pill">2x Zoom • Barcode dikhayein</span>
-          <div id="topBarcodeZoomGroup" class="bill-zoom-pills">
-            <button type="button" id="topBarZoom1Btn" class="zoom-chip" onclick="setTopBillZoomLevel('BARCODE', 1)">1x</button>
-            <button type="button" id="topBarZoom2Btn" class="zoom-chip active" onclick="setTopBillZoomLevel('BARCODE', 2)">2x</button>
-            <button type="button" id="topBarZoom3Btn" class="zoom-chip" onclick="setTopBillZoomLevel('BARCODE', 3)">3x</button>
+          <div class="bill-scan-hud-left">
+            <span id="topScanStatusText" class="bill-scan-pill">1x Zoom • Barcode ya product dikhayein</span>
+            <span id="topLockedBarcodePill" class="bill-locked-chip" style="display:none;">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 5v14"></path>
+                <path d="M8 5v14"></path>
+                <path d="M12 5v14"></path>
+                <path d="M17 5v14"></path>
+                <path d="M21 5v14"></path>
+              </svg>
+              <span id="topLockedCodeText">890...</span>
+            </span>
           </div>
-          <div id="topVisualZoomGroup" class="bill-zoom-pills" style="display:none;">
-            <button type="button" id="topVisZoom1Btn" class="zoom-chip active" onclick="setTopBillZoomLevel('VISUAL', 1)">1x</button>
-            <button type="button" id="topVisZoom2Btn" class="zoom-chip" onclick="setTopBillZoomLevel('VISUAL', 2)">2x</button>
+          <div id="topUnifiedZoomGroup" class="bill-zoom-pills">
+            <button type="button" id="topUniZoom1Btn" class="zoom-chip active" onclick="setTopBillUnifiedZoom(1)">1x</button>
+            <button type="button" id="topUniZoom2Btn" class="zoom-chip" onclick="setTopBillUnifiedZoom(2)">2x</button>
+            <button type="button" id="topUniZoom3Btn" class="zoom-chip" onclick="setTopBillUnifiedZoom(3)">3x</button>
           </div>
         </div>
       </div>
 
-      <!-- 4-Second Sticky AI Match Strip (Large easy-tap cards — stays locked even if phone shakes) -->
+      <!-- 4-Second Sticky AI Match Strip (Tap to add; high-confidence auto-adds directly to Parchi) -->
       <div id="topBillVisualMatches" class="bill-visual-matches-strip" style="display:none;"></div>
 
-      <!-- Sleek Bottom Scanner Control Strip -->
+      <!-- Sleek Bottom Unified Control Strip (Flash | Click Photo / Skip | Close) -->
       <div class="bill-scanner-bar">
-        <div class="bill-scan-mode-switch" role="tablist" aria-label="Billing Scanner Mode">
-          <button type="button" id="topScanTabBarcode" class="bill-scan-mode-opt active" onclick="switchTopBillScannerMode('BARCODE', false, true)">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="4" y1="6" x2="4" y2="18"></line>
-              <line x1="9" y1="6" x2="9" y2="18"></line>
-              <line x1="14" y1="6" x2="14" y2="18"></line>
-              <line x1="19" y1="6" x2="19" y2="18"></line>
+        <button type="button" id="topTorchBtn" class="bill-scan-icon-btn" onclick="toggleTopScannerTorch()" title="Flash Light" aria-label="Toggle Flashlight">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </button>
+
+        <div class="bill-scanner-center-actions">
+          <button type="button" id="topBillShutterBtn" class="bill-scan-shutter-pill" onclick="onTopBillShutterClick()" title="Naye product ka photo click karein">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
             </svg>
-            <span>Barcode</span>
+            <span id="topBillShutterLabel">Click Photo</span>
           </button>
-          <button type="button" id="topScanTabVisual" class="bill-scan-mode-opt" onclick="switchTopBillScannerMode('VISUAL', false, true)">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-              <circle cx="12" cy="12" r="3"></circle>
-            </svg>
-            <span>AI Scan</span>
-          </button>
+          <button type="button" id="topBillSkipPhotoBtn" class="bill-scan-skip-pill" style="display:none;" onclick="skipTopBillQuickSnap()">Bina Photo →</button>
         </div>
 
-        <div class="bill-scanner-bar-actions">
-          <button type="button" id="topTorchBtn" class="bill-scan-icon-btn" onclick="toggleTopScannerTorch()" title="Flash Light" aria-label="Toggle Flashlight">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-            </svg>
-          </button>
-          <button type="button" class="bill-scan-icon-btn close" onclick="closeTopSplitScanner()" title="Scanner Band Karein" aria-label="Close Scanner">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
+        <button type="button" class="bill-scan-icon-btn close" onclick="closeTopSplitScanner()" title="Scanner Band Karein" aria-label="Close Scanner">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
     </div>
 
@@ -510,6 +497,7 @@
         <button type="button" class="loose-wt-chip" onclick="applyQuickLooseWeight(0.25)">250g</button>
         <button type="button" class="loose-wt-chip" onclick="applyQuickLooseWeight(0.5)">500g</button>
         <button type="button" class="loose-wt-chip" onclick="applyQuickLooseWeight(1)">1Kg</button>
+        <button type="button" class="loose-wt-chip amt-chip" onclick="promptLooseRupeeAmount()">₹ Amt</button>
         <button type="button" class="close-x" style="width:24px; height:24px;" onclick="document.getElementById('looseWeightQuickBar').style.display='none'" aria-label="Close">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -537,12 +525,11 @@
           </svg>
         </button>
       </div>
-      <button type="button" class="bill-unified-add-pill" onclick="openProductModal(null, '', { origin: 'BILL_ADD' })" title="Naya Item ya Khula/Kg Samaan Jodein">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <button type="button" class="bill-round-add-btn" onclick="openProductModal(null, '', { origin: 'BILL_ADD' })" title="Naya Item ya Khula/Kg Samaan Jodein" aria-label="Add New Item">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
-        <span>Add</span>
       </button>
     </div>
 
@@ -550,10 +537,10 @@
     <div id="billingPhotoGrid" class="shop-modern-grid bill-modern-grid"></div>
   </section>
 
-  <!-- RIGHT-SIDE FLOATING FIXED ROUND/CAPSULE THUMB STACK FOR MAKE BILL (Matching My Shop Premium Feel) -->
+  <!-- OPTION A: RIGHT-SIDE UNIFORM ROUND ICON CIRCLES (Scan • Mic • Calc — Zero Staircase, 1-Hand Thumb Friendly) -->
   <div id="billingFloatingTools" class="bill-floating-stack" style="display:none;" aria-label="Quick Billing Tools">
-    <button type="button" id="toggleTopScannerBtn" class="bill-fab-circle scan" onclick="toggleTopSplitScanner()" title="Barcode / AI Scan" aria-label="Scan Product">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button type="button" id="toggleTopScannerBtn" class="bill-fab-round scan" onclick="toggleTopSplitScanner()" title="Unified Barcode / AI Scan" aria-label="Scan Product">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
         <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
         <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
@@ -563,21 +550,19 @@
         <line x1="15" y1="8" x2="15" y2="16"></line>
         <line x1="17" y1="8" x2="17" y2="16"></line>
       </svg>
-      <span>Scan</span>
     </button>
 
-    <button type="button" id="directVoiceMicBtn" class="bill-fab-circle voice" onclick="triggerDirectVoiceBilling()" title="Bol Kar Bill Banayein" aria-label="Voice Billing">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button type="button" id="directVoiceMicBtn" class="bill-fab-round voice" onclick="triggerDirectVoiceBilling()" title="Bol Kar Bill Banayein" aria-label="Voice Billing">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
         <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
         <line x1="12" y1="19" x2="12" y2="23"></line>
         <line x1="8" y1="23" x2="16" y2="23"></line>
       </svg>
-      <span id="directVoiceBtnLabel">Bol Kar</span>
     </button>
 
-    <button type="button" class="bill-fab-circle calc" onclick="openKachchaCalc(false)" title="Calculator (+ ₹)" aria-label="Calculator">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button type="button" class="bill-fab-round calc" onclick="openKachchaCalc(false)" title="Quick Calculator (+ ₹)" aria-label="Calculator">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="4" y="2" width="16" height="20" rx="2"></rect>
         <line x1="8" y1="6" x2="16" y2="6"></line>
         <line x1="8" y1="11" x2="10" y2="11"></line>
@@ -586,7 +571,6 @@
         <line x1="14" y1="15" x2="16" y2="15"></line>
         <line x1="8" y1="19" x2="16" y2="19"></line>
       </svg>
-      <span>Calc</span>
     </button>
   </div>
 
@@ -598,7 +582,7 @@
         <span class="bill-voice-dot"></span>
         <span id="liveVoiceStatusText">Sun raha hoon... bolein (e.g. "2 Parle, aadha kilo Chini")</span>
       </div>
-      <button type="button" class="bill-voice-stop" onclick="stopDirectVoiceBilling()">Stop</button>
+      <button type="button" class="bill-voice-stop" onclick="stopDirectVoiceBilling()">Done ✓</button>
     </div>
 
     <!-- Clean Floating Loyalty Points Glass Card (Opens ONLY on Pts tap) -->
@@ -1368,21 +1352,19 @@
       <button type="button" class="num-key" onclick="pressCalc('2')">2</button>
       <button type="button" class="num-key" onclick="pressCalc('3')">3</button>
       <button type="button" class="num-key clr" onclick="clearCalc()">C</button>
-
-      <button type="button" class="num-key" style="grid-column: span 2;" onclick="pressCalc('0')">0</button>
-      <button type="button" class="num-key" style="grid-column: span 2;" onclick="pressCalc('00')">00</button>
     </div>
 
-    <!-- Premium Capsule Action Row: Left Black "Done" | Right Green "+ Add" (My Shop shadow aesthetic) -->
-    <div id="calcActionRow" class="calc-capsule-actions">
-      <button type="button" class="calc-capsule-btn done" onclick="confirmCalc('DONE')">
+    <!-- Compact Row 4: Left Black "Done" | Center Single "0" | Right Green "+ Add" (Zero 00 bloat!) -->
+    <div id="calcActionRow" class="calc-row4-actions">
+      <button type="button" id="calcDoneBtn" class="calc-capsule-btn done" onclick="confirmCalc('DONE')">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
         <span>Done</span>
       </button>
-      <button type="button" class="calc-capsule-btn add" onclick="confirmCalc('ADD_MORE')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <button type="button" id="calcZeroBtn" class="num-key calc-zero-center" onclick="pressCalc('0')">0</button>
+      <button type="button" id="calcAddBtn" class="calc-capsule-btn add" onclick="confirmCalc('ADD_MORE')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
@@ -1989,26 +1971,56 @@
   </div>
 </div>
 
-<!-- 11. QUICK UDHAAR CHECKOUT -->
+<!-- 11. QUICK UDHAAR CHECKOUT (SEARCH + CLEAN MODERN VAADA CHIPS) -->
 <div id="udhaarPickModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3 class="profile-sheet-title">Udhaar Grahak &amp; Vaada</h3><button type="button" class="close-x" onclick="closeModal('udhaarPickModal')" aria-label="Close">✕</button></div>
-
-    <div style="background:var(--crimson-tint); border:1px solid rgba(225,29,72,0.2); padding:8px; border-radius:12px; display:flex; gap:6px; align-items:center;">
-      <input type="text" id="quickUdhaarName" class="form-input" style="padding:7px 9px; font-size:13px;" placeholder="Naya Grahak Naam" />
-      <input type="tel" id="quickUdhaarPhone" class="form-input" style="padding:7px 9px; font-size:13px; width:115px;" placeholder="Mobile" maxlength="10" />
-      <button type="button" class="mini-btn" style="background:var(--crimson); color:#fff; padding:8px 10px; white-space:nowrap;" onclick="quickCreateAndUdhaar()">+ Add</button>
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <h3 class="profile-sheet-title">Udhaar Grahak</h3>
+        <span id="udhaarBillAmtBadge" class="quick-tag-chip sale">₹ 0</span>
+      </div>
+      <button type="button" class="close-x" onclick="closeModal('udhaarPickModal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
     </div>
 
-    <div class="section-tag">Vaada Tarikh:</div>
-    <div class="chip-row" id="vaadaChipsRow">
-      <button type="button" class="sample-chip active" onclick="selectVaadaChip(this, 1)">Kal</button>
-      <button type="button" class="sample-chip" onclick="selectVaadaChip(this, 7)">Agle Hafte</button>
-      <button type="button" class="sample-chip" onclick="selectVaadaChip(this, 15)">15 Din</button>
-      <button type="button" class="sample-chip" onclick="selectVaadaChip(this, 30)">1 Mahina</button>
+    <div class="search-bar shop-search-capsule">
+      <svg class="search-lead-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" id="udhaarSearchInput" placeholder="Grahak naam ya mobile khojein..." oninput="renderUdhaarPickList()" />
+      <button type="button" class="mic-mini" onclick="voiceFilterInput('udhaarSearchInput', renderUdhaarPickList)" title="Bol Kar Khojein" aria-label="Voice Search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+          <line x1="8" y1="23" x2="16" y2="23"></line>
+        </svg>
+      </button>
     </div>
-    <div id="udhaarPickList" style="display:flex; flex-direction:column; gap:7px;"></div>
+
+    <div class="udhaar-quick-add-box">
+      <input type="text" id="quickUdhaarName" class="form-input" style="padding:8px 10px; font-size:13px;" placeholder="Naya Grahak Naam" />
+      <input type="tel" id="quickUdhaarPhone" class="form-input" style="padding:8px 10px; font-size:13px; width:112px;" placeholder="Mobile" maxlength="10" />
+      <button type="button" class="udhaar-add-pill" onclick="quickCreateAndUdhaar()">+ Add</button>
+    </div>
+
+    <div class="udhaar-vaada-row">
+      <span class="section-tag">Vaada Tarikh</span>
+      <div class="chip-row" id="vaadaChipsRow">
+        <button type="button" class="filter-pill active" onclick="selectVaadaChip(this, 1)">Kal</button>
+        <button type="button" class="filter-pill" onclick="selectVaadaChip(this, 7)">7 Din</button>
+        <button type="button" class="filter-pill" onclick="selectVaadaChip(this, 15)">15 Din</button>
+        <button type="button" class="filter-pill" onclick="selectVaadaChip(this, 30)">1 Mahina</button>
+      </div>
+    </div>
+
+    <div id="udhaarPickList" class="udhaar-pick-scroll"></div>
   </div>
 </div>
 
@@ -2127,7 +2139,7 @@
 </div>
 
 <div id="onlineQrModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
     <div class="modal-head">
       <h3 class="profile-sheet-title">Scan QR to Pay</h3>
@@ -2138,12 +2150,29 @@
         </svg>
       </button>
     </div>
-    <div style="text-align:center; background:var(--surface-soft); padding:14px; border-radius:16px; border:1.5px solid var(--emerald);">
-      <div id="qrPayAmountBig" style="font-size:32px; font-weight:900;">₹ 0</div>
-      <img id="checkoutQrImg" src="" style="width:185px; height:185px; border-radius:12px; margin:8px 0; border:3px solid #fff;" />
-      <div id="checkoutUpiLabel" style="font-size:12px; font-weight:800; color:var(--emerald-deep);"></div>
+
+    <!-- Shown when Store UPI ID is configured -->
+    <div id="onlineQrReadyBox" class="qr-ready-card">
+      <div id="qrPayAmountBig" class="qr-amount-big">₹ 0</div>
+      <img id="checkoutQrImg" src="" alt="UPI Payment QR" class="qr-code-img" />
+      <div class="qr-upi-meta-row">
+        <span id="checkoutUpiLabel" class="qr-upi-text"></span>
+        <button type="button" class="qr-edit-upi-btn" onclick="toggleInlineUpiSetup(true)">Edit UPI</button>
+      </div>
     </div>
-    <button type="button" class="prod-btn-primary" onclick="confirmOnlinePaymentReceived()">Payment Received</button>
+
+    <!-- Shown automatically when UPI ID is NOT set yet (prevents dummy/wrong UPI QR!) -->
+    <div id="onlineQrUpiSetupBox" class="qr-upi-setup-card" style="display:none;">
+      <div class="qr-setup-amount">Bill Amount: <strong id="qrSetupAmountLabel">₹ 0</strong></div>
+      <p class="qr-setup-note">Apna UPI ID save karein taaki seedha aapke bank account ka sahi QR bane.</p>
+      <input type="text" id="inlineUpiSetupInput" class="form-input" placeholder="e.g. yourname@okicici ya 9876543210@ybl" onkeydown="if(event.key==='Enter') saveInlineUpiAndShowQr()" />
+      <div class="prod-save-actions">
+        <button type="button" id="cancelInlineUpiBtn" class="prod-btn-secondary" style="display:none;" onclick="toggleInlineUpiSetup(false)">Cancel</button>
+        <button type="button" class="prod-btn-primary" onclick="saveInlineUpiAndShowQr()">Save UPI &amp; Show QR</button>
+      </div>
+    </div>
+
+    <button type="button" id="confirmOnlineReceivedBtn" class="prod-btn-primary" onclick="confirmOnlinePaymentReceived()">Payment Received</button>
   </div>
 </div>
 
