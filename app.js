@@ -17,13 +17,17 @@ if (firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YAHAN_APNA") && ty
   } catch (e) {}
 }
 
-let OWNER_PHONE = localStorage.getItem("dukaanOwnerPhone") || "9876543210";
+let OWNER_PHONE = localStorage.getItem("dukaanOwnerPhone") || "";
 let isStaffMode = localStorage.getItem("dukaanIsStaffMode") === "true";
 let isAudioMuted = localStorage.getItem("dukaanAudioMuted") === "true";
 let syncTimer = null;
 let lastSyncFingerprint = "";
 let previousModalBeforeOnboarding = null;
 let parentModalStack = [];
+let welcomeAuthTab = "SIGNUP";
+let loginOtpSent = false;
+let generatedLoginOtp = "";
+let appConfirmCallback = null;
 let isStaffCodeRevealed = false;
 let isUpiPinEditorOpen = false;
 let isCloudBackupEditorOpen = false;
@@ -527,12 +531,13 @@ function isDemoSampleProduct(prod) {
 const DEFAULT_SINGLE_STATE = {
   hideProfit: false,
   shop: {
-    name: "Sharma Kirana Store",
+    isRegistered: false,
+    name: "My Store",
     category: "KIRANA",
-    city: "Indore",
+    city: "",
     appPin: "",
     logo: "",
-    upiId: "sharmakirana@upi",
+    upiId: "",
     staffCode: "",
     staffCodeDate: "",
     maxStaffAllowed: 1,
@@ -540,8 +545,8 @@ const DEFAULT_SINGLE_STATE = {
     planTier: "TRIAL",
     planName: "Free trial active",
     daysLeft: 14,
-    demoCleared: false,
-    billSerial: 2,
+    demoCleared: true,
+    billSerial: 1,
     gstSerial: 1,
     billingTypeMode: "KACHCHA",
     gstEnabled: false,
@@ -555,42 +560,39 @@ const DEFAULT_SINGLE_STATE = {
     deliveryOption: "BOTH",
     onlineOrdersCount: 0,
     onlineOrdersList: [],
-    salesToday: 2450,
-    profitToday: 420,
-    cashToday: 1850,
-    onlineToday: 600,
+    salesToday: 0,
+    profitToday: 0,
+    cashToday: 0,
+    onlineToday: 0,
     udhaarToday: 0,
-    sevenDaySales: [
-      { day: "24 Nov", amt: 1800 },
-      { day: "25 Nov", amt: 2150 },
-      { day: "26 Nov", amt: 1620 },
-      { day: "27 Nov", amt: 2890 },
-      { day: "28 Nov", amt: 2340 },
-      { day: "29 Nov", amt: 3100 }
-    ],
-    billsToday: [
-      { id: "b1", billNo: "#001", isGst: false, time: "10:15 AM", total: 175, origTotal: 175, discount: 0, profit: 25, mode: "CASH", customerName: "Cash Grahak", items: [{ name: "Chini (1 Kg)", qty: 1, unit: "Kg", sell: 45, gstRate: 5 }, { name: "Tel (1 Ltr)", qty: 1, unit: "Pcs", sell: 130, gstRate: 5 }] }
-    ],
+    sevenDaySales: [],
+    billsToday: [],
     heldBills: [],
-    products: JSON.parse(JSON.stringify(BUSINESS_CATEGORY_PRESETS.KIRANA.items)),
-    customers: [
-      { id: "c1", name: "Ramesh Kumar", phone: "9876543210", address: "MG Road Gali 2", emoji: "👨", photo: "", balance: 650, vaadaDate: getTodayKey(), points: 24, totalSpend: 1450, visits: 4, pastItems: ["Chini (1 Kg)", "Tel (1 Ltr)"] },
-      { id: "c2", name: "Sunita Devi", phone: "9876543211", address: "Shanti Nagar", emoji: "👩", photo: "", balance: 320, vaadaDate: "", points: 12, totalSpend: 820, visits: 2, pastItems: ["Aata (5 Kg)", "Doodh"] }
-    ],
-    suppliers: [
-      { id: "s1", name: "Mahavir Kirana Agency", phone: "9826012345", balance: 4500 }
-    ]
+    products: [],
+    customers: [],
+    suppliers: []
   }
 };
 
 function loadAndMigrateState() {
-  const raw = JSON.parse(localStorage.getItem("dukaanSathiState"));
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem("dukaanSathiState")); } catch (e) { raw = null; }
   if (!raw) return JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
   const s = raw.shop || (Array.isArray(raw.shops) && raw.shops[0]) || DEFAULT_SINGLE_STATE.shop;
   const base = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE.shop));
   const merged = { ...base, ...s };
+
+  // Preserve existing users who already saved data before v22 without forcing re-signup
+  if (s.isRegistered === undefined) {
+    merged.isRegistered = true;
+  }
+
   if (!Array.isArray(merged.heldBills)) merged.heldBills = [];
-  if (!Array.isArray(merged.suppliers)) merged.suppliers = base.suppliers;
+  if (!Array.isArray(merged.suppliers)) merged.suppliers = [];
+  if (!Array.isArray(merged.customers)) merged.customers = [];
+  if (!Array.isArray(merged.products)) merged.products = [];
+  if (!Array.isArray(merged.billsToday)) merged.billsToday = [];
+  if (!Array.isArray(merged.sevenDaySales)) merged.sevenDaySales = [];
   if (!Array.isArray(merged.activeStaffDevices)) merged.activeStaffDevices = [];
   if (!merged.maxStaffAllowed) merged.maxStaffAllowed = 1;
   if (!merged.planTier) merged.planTier = "TRIAL";
@@ -613,9 +615,9 @@ function loadAndMigrateState() {
 
   // Mark legacy preset demo items cleanly & honor demoCleared flag
   if (merged.demoCleared) {
-    merged.products = (merged.products || []).filter(p => !isDemoSampleProduct(p));
+    merged.products = merged.products.filter(p => !isDemoSampleProduct(p));
   } else {
-    (merged.products || []).forEach(p => {
+    merged.products.forEach(p => {
       if (ALL_PRESET_DEMO_IDS.has(p.id) && p.isDemo === undefined) p.isDemo = true;
     });
   }
@@ -737,11 +739,384 @@ async function linkAndRestorePhone() {
   } catch (e) { setSyncDot("off"); }
 }
 
-/* ==================== 4. UNIFIED MALIK (4-PIN) & STAFF (6-CODE) LOCK SCREEN ==================== */
+/* ==================== 4. REUSABLE IN-APP CONFIRM MODAL + ZERO-PANIC WELCOME AUTH + UNIFIED PIN/STAFF LOCK ==================== */
+function openAppConfirmModal(opts = {}) {
+  const titleEl = document.getElementById("appConfirmTitle");
+  const msgEl = document.getElementById("appConfirmMessage");
+  const inpWrap = document.getElementById("appConfirmInputWrap");
+  const inpEl = document.getElementById("appConfirmInput");
+  const okBtn = document.getElementById("appConfirmOkBtn");
+  const cancelBtn = document.getElementById("appConfirmCancelBtn");
+
+  if (titleEl) titleEl.innerText = opts.title || "Confirm Karein";
+  if (msgEl) msgEl.innerText = opts.message || "Kya aap aage badhna chahte hain?";
+  if (okBtn) {
+    okBtn.innerText = opts.confirmText || "Confirm";
+    okBtn.className = "prod-btn-primary" + (opts.danger ? " danger" : "");
+  }
+  if (cancelBtn) cancelBtn.innerText = opts.cancelText || "Cancel";
+
+  if (inpWrap && inpEl) {
+    if (opts.inputMode) {
+      inpWrap.style.display = "block";
+      inpEl.type = opts.inputType || "text";
+      inpEl.placeholder = opts.placeholder || "";
+      inpEl.value = opts.defaultValue !== undefined ? String(opts.defaultValue) : "";
+      inpEl.onkeydown = (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          runAppConfirmAction();
+        }
+      };
+    } else {
+      inpWrap.style.display = "none";
+      inpEl.value = "";
+      inpEl.onkeydown = null;
+    }
+  }
+
+  appConfirmCallback = typeof opts.onConfirm === "function" ? opts.onConfirm : null;
+  openModal("appConfirmModal");
+
+  if (opts.inputMode && inpEl) {
+    setTimeout(() => {
+      inpEl.focus();
+      try { inpEl.select(); } catch (e) {}
+    }, 140);
+  }
+}
+
+function runAppConfirmAction() {
+  const inpWrap = document.getElementById("appConfirmInputWrap");
+  const inpEl = document.getElementById("appConfirmInput");
+  const val = (inpWrap && inpWrap.style.display !== "none" && inpEl) ? inpEl.value : true;
+  const cb = appConfirmCallback;
+  appConfirmCallback = null;
+  closeModal("appConfirmModal");
+  if (cb) cb(val);
+}
+
+function setWelcomeInlineMsg(id, text, isOk = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!text) {
+    el.style.display = "none";
+    el.innerText = "";
+    el.className = "welcome-inline-err";
+    return;
+  }
+  el.style.display = "block";
+  el.innerText = text;
+  el.className = "welcome-inline-err" + (isOk ? " is-ok" : "");
+}
+
+function openWelcomeAuth(tab = "SIGNUP", allowClose = false) {
+  const overlay = document.getElementById("welcomeAuthOverlay");
+  const pinOv = document.getElementById("pinLockOverlay");
+  if (pinOv) pinOv.style.display = "none";
+
+  const canClose = !!(allowClose && getShop().isRegistered);
+  const closeBtn = document.getElementById("welcomeAuthCloseBtn");
+  if (closeBtn) closeBtn.style.display = canClose ? "inline-flex" : "none";
+
+  // Reset signup & login states cleanly
+  prevOnboardStep(true);
+  loginOtpSent = false;
+  generatedLoginOtp = "";
+  const loginOtpWrap = document.getElementById("loginOtpWrap");
+  const loginBtnTxt = document.getElementById("loginPrimaryBtnText");
+  const loginOtpInp = document.getElementById("loginOtpInput");
+  const staffInp = document.getElementById("welcomeStaffCodeInput");
+  if (loginOtpWrap) loginOtpWrap.style.display = "none";
+  if (loginBtnTxt) loginBtnTxt.innerText = "OTP Bhejein";
+  if (loginOtpInp) loginOtpInp.value = "";
+  if (staffInp) staffInp.value = "";
+
+  setWelcomeInlineMsg("onboardStep1Err", "");
+  setWelcomeInlineMsg("onboardStep2Err", "");
+  setWelcomeInlineMsg("loginStatusHint", "");
+  setWelcomeInlineMsg("welcomeStaffHint", "");
+
+  selectedOnboardCategory = "KIRANA";
+  selectBusinessCategory("KIRANA", true);
+  const sampleChk = document.getElementById("onboardLoadSampleCheck");
+  if (sampleChk) sampleChk.checked = false;
+
+  switchWelcomeAuthTab(tab, true);
+  if (overlay) overlay.style.display = "flex";
+}
+
+function closeWelcomeAuth() {
+  if (!getShop().isRegistered) return;
+  const overlay = document.getElementById("welcomeAuthOverlay");
+  if (overlay) overlay.style.display = "none";
+  const shop = getShop();
+  if (shop.appPin && shop.appPin.length === 4 && !isStaffMode) {
+    showPinOverlay("4-Digit PIN daal kar dukaan kholein", "OWNER");
+  }
+}
+
+function switchWelcomeAuthTab(tab, silent = false) {
+  if (!silent) playUiTick();
+  welcomeAuthTab = (tab === "LOGIN" || tab === "STAFF") ? tab : "SIGNUP";
+
+  const tabs = [
+    { key: "SIGNUP", btn: "authTabSignup", pane: "authPaneSignup" },
+    { key: "LOGIN", btn: "authTabLogin", pane: "authPaneLogin" },
+    { key: "STAFF", btn: "authTabStaff", pane: "authPaneStaff" }
+  ];
+  tabs.forEach(t => {
+    const b = document.getElementById(t.btn);
+    const p = document.getElementById(t.pane);
+    if (b) b.classList.toggle("active", t.key === welcomeAuthTab);
+    if (p) p.style.display = t.key === welcomeAuthTab ? "flex" : "none";
+  });
+
+  setWelcomeInlineMsg("onboardStep1Err", "");
+  setWelcomeInlineMsg("onboardStep2Err", "");
+  setWelcomeInlineMsg("loginStatusHint", "");
+  setWelcomeInlineMsg("welcomeStaffHint", "");
+}
+
+function nextOnboardStep() {
+  playUiTick();
+  const nameRaw = (document.getElementById("onboardShopNameInput")?.value || "").trim();
+  const phRaw = (document.getElementById("onboardPhoneInput")?.value || "").replace(/\D/g, "");
+
+  if (nameRaw.length < 2) {
+    setWelcomeInlineMsg("onboardStep1Err", "Apni dukaan ka naam likhein");
+    document.getElementById("onboardShopNameInput")?.focus();
+    return;
+  }
+  if (phRaw.length !== 10) {
+    setWelcomeInlineMsg("onboardStep1Err", "Sahi 10-digit mobile number daalein");
+    document.getElementById("onboardPhoneInput")?.focus();
+    return;
+  }
+
+  setWelcomeInlineMsg("onboardStep1Err", "");
+  const cleanName = toHinglishText(nameRaw);
+  document.getElementById("onboardShopNameInput").value = cleanName;
+  document.getElementById("onboardPhoneInput").value = phRaw;
+
+  const s1 = document.getElementById("authSignupStep1");
+  const s2 = document.getElementById("authSignupStep2");
+  const lbl = document.getElementById("authStepLabel");
+  const d2 = document.getElementById("authStep2Dot");
+  const sum = document.getElementById("onboardStep2Summary");
+
+  if (s1) s1.style.display = "none";
+  if (s2) s2.style.display = "flex";
+  if (lbl) lbl.innerText = "Step 2 of 2";
+  if (d2) d2.classList.add("active");
+  if (sum) sum.innerText = `${cleanName} • ${phRaw}`;
+
+  sendDemoOtp(true);
+}
+
+function prevOnboardStep(silent = false) {
+  if (!silent) playUiTick();
+  const s1 = document.getElementById("authSignupStep1");
+  const s2 = document.getElementById("authSignupStep2");
+  const lbl = document.getElementById("authStepLabel");
+  const d2 = document.getElementById("authStep2Dot");
+  if (s1) s1.style.display = "flex";
+  if (s2) s2.style.display = "none";
+  if (lbl) lbl.innerText = "Step 1 of 2";
+  if (d2) d2.classList.remove("active");
+  setWelcomeInlineMsg("onboardStep2Err", "");
+}
+
+function sendDemoOtp(silent = false) {
+  const ph = (document.getElementById("onboardPhoneInput")?.value || "").replace(/\D/g, "");
+  if (ph.length < 10) {
+    setWelcomeInlineMsg("onboardStep2Err", "10-digit mobile number zaroori hai");
+    return;
+  }
+  generatedDemoOtp = String(Math.floor(1000 + Math.random() * 9000));
+  const otpInp = document.getElementById("onboardOtpInput");
+  if (otpInp) otpInp.value = generatedDemoOtp;
+  if (!silent) playAddChime();
+  setWelcomeInlineMsg("onboardStep2Err", `OTP ${generatedDemoOtp} verify ke liye taiyaar hai`, true);
+}
+
+function selectBusinessCategory(catKey, silent = false) {
+  if (!silent) playUiTick();
+  selectedOnboardCategory = catKey;
+  document.querySelectorAll("#businessCategoryGrid .cat-choice-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-cat") === catKey);
+  });
+}
+
+function completeStoreOnboarding() {
+  const ph = (document.getElementById("onboardPhoneInput")?.value || "").replace(/\D/g, "");
+  const name = toHinglishText((document.getElementById("onboardShopNameInput")?.value || "").trim());
+  const otp = (document.getElementById("onboardOtpInput")?.value || "").replace(/\D/g, "");
+  const loadSample = !!document.getElementById("onboardLoadSampleCheck")?.checked;
+
+  if (ph.length !== 10 || !name) {
+    prevOnboardStep(true);
+    setWelcomeInlineMsg("onboardStep1Err", "Dukaan ka naam aur 10-digit mobile zaroori hai");
+    return;
+  }
+  if (otp.length !== 4) {
+    setWelcomeInlineMsg("onboardStep2Err", "4-digit OTP daalein ya Send OTP dabayein");
+    document.getElementById("onboardOtpInput")?.focus();
+    return;
+  }
+
+  const preset = BUSINESS_CATEGORY_PRESETS[selectedOnboardCategory] || BUSINESS_CATEGORY_PRESETS.KIRANA;
+  OWNER_PHONE = ph;
+  isStaffMode = false;
+  previousModalBeforeOnboarding = null;
+  parentModalStack = [];
+  localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
+  localStorage.setItem("dukaanIsStaffMode", "false");
+  localStorage.removeItem("dukaanStaffSessionDate");
+
+  const fresh = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
+  fresh.shop.isRegistered = true;
+  fresh.shop.name = name;
+  fresh.shop.category = selectedOnboardCategory;
+  fresh.shop.city = "";
+  fresh.shop.appPin = "";
+  fresh.shop.upiId = "";
+  fresh.shop.defaultGstRate = preset.defaultGst;
+  fresh.shop.planTier = "TRIAL";
+  fresh.shop.planName = "Free trial active";
+  fresh.shop.daysLeft = 14;
+  fresh.shop.demoCleared = !loadSample;
+  fresh.shop.maxStaffAllowed = 1;
+  fresh.shop.activeStaffDevices = [];
+  fresh.shop.products = loadSample ? JSON.parse(JSON.stringify(preset.items)) : [];
+  fresh.shop.billsToday = [];
+  fresh.shop.customers = [];
+  fresh.shop.suppliers = [];
+  fresh.shop.sevenDaySales = [];
+  fresh.shop.billSerial = 1;
+  fresh.shop.gstSerial = 1;
+  fresh.shop.salesToday = 0;
+  fresh.shop.profitToday = 0;
+  fresh.shop.cashToday = 0;
+  fresh.shop.onlineToday = 0;
+  fresh.shop.udhaarToday = 0;
+
+  appState = fresh;
+  cart = [];
+  lastSyncFingerprint = "";
+  saveState();
+
+  const overlay = document.getElementById("welcomeAuthOverlay");
+  if (overlay) overlay.style.display = "none";
+
+  switchBottomTab("shop");
+  renderAll();
+  playSuccessChord();
+  speak(`${name} taiyaar hai! 14 din ka free trial shuru ho gaya.`);
+}
+
+function sendLoginOtp() {
+  const ph = (document.getElementById("loginPhoneInput")?.value || "").replace(/\D/g, "");
+  if (ph.length !== 10) {
+    setWelcomeInlineMsg("loginStatusHint", "Sahi 10-digit registered mobile number daalein");
+    document.getElementById("loginPhoneInput")?.focus();
+    return;
+  }
+  generatedLoginOtp = String(Math.floor(1000 + Math.random() * 9000));
+  loginOtpSent = true;
+  const wrap = document.getElementById("loginOtpWrap");
+  const inp = document.getElementById("loginOtpInput");
+  const btnTxt = document.getElementById("loginPrimaryBtnText");
+  if (wrap) wrap.style.display = "flex";
+  if (inp) inp.value = generatedLoginOtp;
+  if (btnTxt) btnTxt.innerText = "Verify & Login";
+  playAddChime();
+  setWelcomeInlineMsg("loginStatusHint", `OTP ${generatedLoginOtp} bheja gaya hai`, true);
+}
+
+async function handleLoginPrimaryAction() {
+  if (!loginOtpSent) {
+    sendLoginOtp();
+    return;
+  }
+  const ph = (document.getElementById("loginPhoneInput")?.value || "").replace(/\D/g, "");
+  const otp = (document.getElementById("loginOtpInput")?.value || "").replace(/\D/g, "");
+  if (ph.length !== 10) {
+    setWelcomeInlineMsg("loginStatusHint", "10-digit mobile number daalein");
+    return;
+  }
+  if (otp.length !== 4) {
+    setWelcomeInlineMsg("loginStatusHint", "4-digit OTP daalein");
+    document.getElementById("loginOtpInput")?.focus();
+    return;
+  }
+
+  // 1. Try Cloud Firestore restore first
+  if (db && navigator.onLine) {
+    setWelcomeInlineMsg("loginStatusHint", "Cloud se store dhoondha ja raha hai...", true);
+    try {
+      const snap = await db.collection("dukaan_backups").doc(ph).get();
+      if (snap.exists && snap.data().state) {
+        OWNER_PHONE = ph;
+        isStaffMode = false;
+        localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
+        localStorage.setItem("dukaanIsStaffMode", "false");
+        localStorage.setItem("dukaanSathiState", JSON.stringify(snap.data().state));
+        appState = loadAndMigrateState();
+        appState.shop.isRegistered = true;
+        saveState();
+        document.getElementById("welcomeAuthOverlay").style.display = "none";
+        renderAll();
+        playSuccessChord();
+        speak(`${getShop().name} login ho gaya.`);
+        return;
+      }
+    } catch (e) {}
+  }
+
+  // 2. Fallback: Check local device per-phone store snapshot (saved automatically on Logout)
+  try {
+    const cachedRaw = localStorage.getItem("dukaanStoreCache_" + ph);
+    if (cachedRaw) {
+      OWNER_PHONE = ph;
+      isStaffMode = false;
+      localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
+      localStorage.setItem("dukaanIsStaffMode", "false");
+      localStorage.setItem("dukaanSathiState", cachedRaw);
+      appState = loadAndMigrateState();
+      appState.shop.isRegistered = true;
+      saveState();
+      document.getElementById("welcomeAuthOverlay").style.display = "none";
+      renderAll();
+      playSuccessChord();
+      speak(`${getShop().name} wapas khul gaya.`);
+      return;
+    }
+  } catch (e) {}
+
+  playUndoTone();
+  setWelcomeInlineMsg("loginStatusHint", "Is number par koi saved store nahi mila • 'Naya Store' tab se shuru karein");
+}
+
+async function submitWelcomeStaffLogin() {
+  const code = (document.getElementById("welcomeStaffCodeInput")?.value || "").replace(/\D/g, "");
+  if (code.length !== 6) {
+    setWelcomeInlineMsg("welcomeStaffHint", "Malik ka aaj ka 6-digit staff code daalein");
+    document.getElementById("welcomeStaffCodeInput")?.focus();
+    return;
+  }
+  await verifyAndLoginStaffCode(code, false, "welcomeStaffHint");
+}
+
 function checkPinLockOnBoot() {
   const shop = getShop();
   const today = getTodayKey();
   const staffSessionDate = localStorage.getItem("dukaanStaffSessionDate") || "";
+
+  if (!shop.isRegistered && !isStaffMode) {
+    openWelcomeAuth("SIGNUP", false);
+    return;
+  }
 
   if (isStaffMode && staffSessionDate !== today) {
     isStaffMode = false;
@@ -791,11 +1166,12 @@ function showPinOverlay(subtitle = "4-Digit PIN daal kar dukaan kholein", mode =
 function lockAppPinNow() {
   const shop = getShop();
   if (!shop.appPin || shop.appPin.length !== 4) {
-    const setPin = prompt("Pehle Malik ka 4-digit PIN banayein (e.g. 1234):");
-    if (setPin && /^\d{4}$/.test(setPin)) {
-      shop.appPin = setPin;
-      saveState();
-    } else return;
+    isUpiPinEditorOpen = true;
+    renderProfileModal();
+    switchProfileTab("SETTINGS", true);
+    setTimeout(() => document.getElementById("profilePinInput")?.focus(), 100);
+    speak("Pehle 4-digit PIN set karein.");
+    return;
   }
   parentModalStack = [];
   closeModal("profileModal");
@@ -824,7 +1200,7 @@ function pressPinKey(d) {
         playUndoTone();
         pinBuffer = "";
         updatePinDots();
-        document.getElementById("pinLockSubtitle").innerText = "❌ Galat Malik PIN! Dobara try karein";
+        document.getElementById("pinLockSubtitle").innerText = "Galat Malik PIN — Dobara try karein";
       }
     } else {
       verifyAndLoginStaffCode(entered);
@@ -832,12 +1208,17 @@ function pressPinKey(d) {
   }
 }
 
-async function verifyAndLoginStaffCode(code, fromDirectLink = false) {
+async function verifyAndLoginStaffCode(code, fromDirectLink = false, inlineHintId = "") {
   const cleanCode = String(code || "").replace(/\D/g, "");
   if (cleanCode.length !== 6) return;
   const today = getTodayKey();
   const shop = getShop();
   const subEl = document.getElementById("pinLockSubtitle");
+
+  const showErr = (msg) => {
+    if (inlineHintId) setWelcomeInlineMsg(inlineHintId, msg, false);
+    else if (subEl) subEl.innerText = msg;
+  };
 
   // 1. Check same-device / local store code for today
   if (shop.staffCode === cleanCode && shop.staffCodeDate === today) {
@@ -849,8 +1230,8 @@ async function verifyAndLoginStaffCode(code, fromDirectLink = false) {
       playUndoTone();
       pinBuffer = "";
       updatePinDots();
-      const msg = `⚠️ Is plan mein ${maxS} active staff limit poori ho gayi hai.`;
-      if (subEl) subEl.innerText = msg;
+      const msg = `Is plan mein ${maxS} active staff limit poori ho gayi hai.`;
+      showErr(msg);
       speak(msg);
       return;
     }
@@ -860,6 +1241,8 @@ async function verifyAndLoginStaffCode(code, fromDirectLink = false) {
     localStorage.setItem("dukaanStaffSessionDate", today);
     saveState();
     document.getElementById("pinLockOverlay").style.display = "none";
+    const wOv = document.getElementById("welcomeAuthOverlay");
+    if (wOv) wOv.style.display = "none";
     pinBuffer = "";
     renderAll();
     playSuccessChord();
@@ -869,7 +1252,8 @@ async function verifyAndLoginStaffCode(code, fromDirectLink = false) {
 
   // 2. Check cloud Firestore staff_codes/{code} (for separate staff mobile device)
   if (db) {
-    if (subEl) subEl.innerText = "🔍 Staff code verify ho raha hai...";
+    if (inlineHintId) setWelcomeInlineMsg(inlineHintId, "Staff code verify ho raha hai...", true);
+    else if (subEl) subEl.innerText = "Staff code verify ho raha hai...";
     try {
       const s = await db.collection("staff_codes").doc(cleanCode).get();
       if (s.exists && s.data().date === today) {
@@ -880,6 +1264,7 @@ async function verifyAndLoginStaffCode(code, fromDirectLink = false) {
           localStorage.setItem("dukaanSathiState", JSON.stringify(o.data().state));
           appState = loadAndMigrateState();
           const loadedShop = getShop();
+          loadedShop.isRegistered = true;
           const maxS = loadedShop.maxStaffAllowed || 1;
           loadedShop.activeStaffDevices = (loadedShop.activeStaffDevices || []).filter(d => d.date === today);
           const exists = loadedShop.activeStaffDevices.some(d => d.deviceId === DEVICE_ID);
@@ -887,8 +1272,8 @@ async function verifyAndLoginStaffCode(code, fromDirectLink = false) {
             playUndoTone();
             pinBuffer = "";
             updatePinDots();
-            const msg = `⚠️ Is plan mein ${maxS} active staff limit poori ho gayi hai.`;
-            if (subEl) subEl.innerText = msg;
+            const msg = `Is plan mein ${maxS} active staff limit poori ho gayi hai.`;
+            showErr(msg);
             speak(msg);
             return;
           }
@@ -898,6 +1283,8 @@ async function verifyAndLoginStaffCode(code, fromDirectLink = false) {
           localStorage.setItem("dukaanStaffSessionDate", today);
           saveState();
           document.getElementById("pinLockOverlay").style.display = "none";
+          const wOv = document.getElementById("welcomeAuthOverlay");
+          if (wOv) wOv.style.display = "none";
           pinBuffer = "";
           renderAll();
           playSuccessChord();
@@ -911,11 +1298,11 @@ async function verifyAndLoginStaffCode(code, fromDirectLink = false) {
   playUndoTone();
   pinBuffer = "";
   updatePinDots();
-  const failMsg = "❌ Galat ya expired Staff Code! Malik se aaj ka code lein";
+  const failMsg = "Galat ya expired Staff Code — Malik se aaj ka code lein";
   if (fromDirectLink) {
     showPinOverlay(failMsg, "STAFF");
-  } else if (subEl) {
-    subEl.innerText = failMsg;
+  } else {
+    showErr(failMsg);
   }
 }
 
@@ -940,93 +1327,9 @@ function updatePinDots() {
   });
 }
 
+// Legacy alias kept safely in case any external reference calls it
 function openOnboardingWizard() {
-  const currentlyOpen = document.querySelector(".modal-backdrop.open:not(.spotlight-backdrop)");
-  previousModalBeforeOnboarding = currentlyOpen ? currentlyOpen.id : null;
-  document.getElementById("pinLockOverlay").style.display = "none";
-  selectedOnboardCategory = getShop().category || "KIRANA";
-  selectBusinessCategory(selectedOnboardCategory);
-  openModal("onboardingModal");
-}
-
-function closeOnboardingWizard() {
-  closeModal("onboardingModal");
-  if (previousModalBeforeOnboarding) {
-    const prevId = previousModalBeforeOnboarding;
-    previousModalBeforeOnboarding = null;
-    openModal(prevId);
-    return;
-  }
-  const shop = getShop();
-  if (shop.appPin && shop.appPin.length === 4) {
-    showPinOverlay("4-Digit PIN daal kar dukaan kholein", "OWNER");
-  }
-}
-
-function sendDemoOtp() {
-  const ph = document.getElementById("onboardPhoneInput").value.replace(/\D/g, "");
-  if (ph.length < 10) { speak("10-digit mobile number daalein."); return; }
-  generatedDemoOtp = String(Math.floor(1000 + Math.random() * 9000));
-  document.getElementById("onboardOtpInput").value = generatedDemoOtp;
-  playAddChime();
-  speak(`OTP ${generatedDemoOtp} bheja gaya hai.`);
-}
-
-function selectBusinessCategory(catKey) {
-  playUiTick();
-  selectedOnboardCategory = catKey;
-  document.querySelectorAll("#businessCategoryGrid .cat-choice-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.getAttribute("data-cat") === catKey);
-  });
-}
-
-function completeStoreOnboarding() {
-  const ph = document.getElementById("onboardPhoneInput").value.replace(/\D/g, "");
-  const name = toHinglishText(document.getElementById("onboardShopNameInput").value.trim());
-  const pin = document.getElementById("onboardPinInput").value.replace(/\D/g, "");
-  const city = toHinglishText(document.getElementById("onboardCityInput").value.trim() || "India");
-
-  if (ph.length < 10 || !name) {
-    speak("Mobile number aur dukaan ka naam zaroori hai.");
-    return;
-  }
-
-  const preset = BUSINESS_CATEGORY_PRESETS[selectedOnboardCategory] || BUSINESS_CATEGORY_PRESETS.KIRANA;
-  OWNER_PHONE = ph;
-  isStaffMode = false;
-  previousModalBeforeOnboarding = null;
-  parentModalStack = [];
-  localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
-  localStorage.setItem("dukaanIsStaffMode", "false");
-
-  const fresh = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
-  fresh.shop.name = name;
-  fresh.shop.category = selectedOnboardCategory;
-  fresh.shop.city = city;
-  fresh.shop.appPin = pin.length === 4 ? pin : "";
-  fresh.shop.defaultGstRate = preset.defaultGst;
-  fresh.shop.planTier = "TRIAL";
-  fresh.shop.planName = "Free trial active";
-  fresh.shop.daysLeft = 14;
-  fresh.shop.demoCleared = false;
-  fresh.shop.maxStaffAllowed = 1;
-  fresh.shop.activeStaffDevices = [];
-  fresh.shop.products = JSON.parse(JSON.stringify(preset.items));
-  fresh.shop.billsToday = [];
-  fresh.shop.salesToday = 0;
-  fresh.shop.profitToday = 0;
-  fresh.shop.cashToday = 0;
-  fresh.shop.onlineToday = 0;
-  fresh.shop.udhaarToday = 0;
-
-  appState = fresh;
-  cart = [];
-  lastSyncFingerprint = "";
-  saveState();
-  closeModal("onboardingModal");
-  renderAll();
-  playSuccessChord();
-  speak(`${name} store aur 14 din ka trial shuru ho gaya.`);
+  openWelcomeAuth("SIGNUP", true);
 }
 
 /* ==================== 5. AUTO CUSTOMER CRM CAPTURE & .VCF EXPORT ==================== */
@@ -2413,13 +2716,20 @@ function clearSampleDemoItems() {
     renderMyShopCatalog();
     return;
   }
-  if (!confirm(`Sirf ${demoCount} demo sample items hatayein? Aapke khud ke add kiye hue items bilkul safe rahenge.`)) return;
-  shop.products = (shop.products || []).filter(p => !isDemoSampleProduct(p));
-  shop.demoCleared = true;
-  saveState();
-  renderAll();
-  playUndoTone();
-  speak("Demo items saaf ho gaye. Aapke apne items safe hain.");
+  openAppConfirmModal({
+    title: "Demo Items Hatayein?",
+    message: `Sirf ${demoCount} demo sample items hataye jayenge. Aapke khud ke add kiye hue items bilkul safe rahenge.`,
+    confirmText: "Saaf Karein",
+    danger: true,
+    onConfirm: () => {
+      shop.products = (shop.products || []).filter(p => !isDemoSampleProduct(p));
+      shop.demoCleared = true;
+      saveState();
+      renderAll();
+      playUndoTone();
+      speak("Demo items saaf ho gaye. Aapke apne items safe hain.");
+    }
+  });
 }
 
 function renderMyShopCatalog() {
@@ -2578,12 +2888,19 @@ function promptCustomRestockActiveItem() {
   if (!activeQuickItemId) return;
   const p = getShop().products.find(item => item.id === activeQuickItemId);
   if (!p) return;
-  const raw = prompt(`${p.name} mein kitna stock jodna hai (${p.unit})?`, "10");
-  if (raw === null) return;
-  const val = parseFloat(raw);
-  if (!isNaN(val) && val > 0) {
-    quickRestockActiveItem(val);
-  }
+  openAppConfirmModal({
+    title: "Stock Jodein",
+    message: `${p.name} mein kitna stock jodna hai (${p.unit})?`,
+    inputMode: true,
+    inputType: "number",
+    defaultValue: "10",
+    placeholder: "Qty daalein",
+    confirmText: "+ Add Stock",
+    onConfirm: (raw) => {
+      const val = parseFloat(raw);
+      if (!isNaN(val) && val > 0) quickRestockActiveItem(val);
+    }
+  });
 }
 
 function addQuickItemToBill() {
@@ -2622,8 +2939,13 @@ function requestDeleteQuickItem() {
     return;
   }
 
-  if (!confirm(`"${item.name}" ko store se hamesha ke liye delete karein?`)) return;
-  executeDeleteQuickItem();
+  openAppConfirmModal({
+    title: "Product Delete Karein?",
+    message: `"${item.name}" ko store se hamesha ke liye delete kar diya jayega.`,
+    confirmText: "Delete Karein",
+    danger: true,
+    onConfirm: () => executeDeleteQuickItem()
+  });
 }
 
 function pressDeletePinKey(d) {
@@ -3539,8 +3861,17 @@ function triggerDirectVoiceBilling() {
   playUiTick();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    const t = prompt("Item likhein (jaise: 2 Parle aur aadha kilo Chini):");
-    if (t) parseAndAddVoiceItems(t);
+    openAppConfirmModal({
+      title: "Quick Item Type Karein",
+      message: "Is browser mein mic support nahi hai. Item likh kar jodein (jaise: 2 Parle, aadha kilo Chini):",
+      inputMode: true,
+      inputType: "text",
+      placeholder: "2 Parle, aadha kilo Chini",
+      confirmText: "Add to Bill",
+      onConfirm: (t) => {
+        if (t && String(t).trim()) parseAndAddVoiceItems(String(t).trim());
+      }
+    });
     return;
   }
   if (voiceKeepAliveActive) { stopDirectVoiceBilling(); return; }
@@ -5362,12 +5693,24 @@ function sendGallaReportToBusinessNumber() {
 
 function closeDayAndRollover() {
   const left = Number(document.getElementById("gallaNextOpeningInput").value || 0);
-  if (!confirm(`Aaj ka hisaab close karke kal ke liye galle mein ₹${left} opening set karein?`)) return;
-  const shop = getShop();
-  shop.salesToday = 0; shop.profitToday = 0; shop.onlineToday = 0; shop.udhaarToday = 0;
-  shop.cashToday = left; shop.billsToday = [];
-  ["note500","note200","note100","note50","note20","note10","chillarCoinsInput","gallaExpenseInput","gallaNextOpeningInput"].forEach(id => document.getElementById(id).value = "");
-  saveState(); renderAll(); playSuccessChord();
+  openAppConfirmModal({
+    title: "Close Day & Save",
+    message: `Aaj ka hisaab close karke kal ke liye galle mein ₹${left} opening set karein?`,
+    confirmText: "Close Day",
+    onConfirm: () => {
+      const shop = getShop();
+      shop.salesToday = 0; shop.profitToday = 0; shop.onlineToday = 0; shop.udhaarToday = 0;
+      shop.cashToday = left; shop.billsToday = [];
+      ["note500","note200","note100","note50","note20","note10","chillarCoinsInput","gallaExpenseInput","gallaNextOpeningInput"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      saveState();
+      renderAll();
+      playSuccessChord();
+      speak("Aaj ka hisaab close ho gaya.");
+    }
+  });
 }
 
 /* ==================== 15. PROFILE, PLAN POPUP, DD-MM-YYYY STAFF CODE (EYE ICON) & SETTINGS ==================== */
@@ -5462,13 +5805,14 @@ function openProfileModal(tab = "PLAN") {
   isStaffCodeRevealed = false;
   isUpiPinEditorOpen = false;
   isCloudBackupEditorOpen = false;
-  openModal("profileModal");
+  // Render data and activate tab BEFORE opening modal so there is ZERO blank flash or jump!
   renderProfileModal();
-  switchProfileTab(tab);
+  switchProfileTab(tab, true);
+  openModal("profileModal");
 }
 
-function switchProfileTab(tab) {
-  playUiTick();
+function switchProfileTab(tab, silent = false) {
+  if (!silent) playUiTick();
   ["Plan", "Settings", "Staff"].forEach(t => {
     const tabBtn = document.getElementById("profTab" + t);
     const paneEl = document.getElementById("profPane" + t);
@@ -5498,7 +5842,10 @@ function toggleUpiPinEditor() {
   playUiTick();
   isUpiPinEditorOpen = !isUpiPinEditorOpen;
   const el = document.getElementById("upiPinEditorBox");
-  if (el) el.style.display = isUpiPinEditorOpen ? "grid" : "none";
+  if (el) el.style.display = isUpiPinEditorOpen ? "flex" : "none";
+  if (isUpiPinEditorOpen) {
+    setTimeout(() => document.getElementById("profilePinInput")?.focus(), 80);
+  }
 }
 
 function toggleCloudBackupEditor() {
@@ -5529,15 +5876,28 @@ function renderProfileModal() {
     shop.activeStaffDevices = [];
   }
 
+  const logoHtml = renderStoreLogoHtml(shop);
   const logoEl = document.getElementById("profileLogoPreview");
-  if (logoEl) logoEl.innerHTML = renderStoreLogoHtml(shop);
+  if (logoEl) logoEl.innerHTML = logoHtml;
+  const editLogoEl = document.getElementById("editStoreLogoPreview");
+  if (editLogoEl) editLogoEl.innerHTML = logoHtml;
 
   const nameEl = document.getElementById("profileStoreNameText");
   if (nameEl) nameEl.innerText = shop.name;
 
   const phoneEl = document.getElementById("profilePhoneText");
   if (phoneEl) {
-    phoneEl.innerHTML = `${OWNER_PHONE} • <span id="profileCategoryBadge">${shop.category || "KIRANA"}</span>`;
+    const phonePart = OWNER_PHONE ? `${OWNER_PHONE} • ` : "";
+    phoneEl.innerHTML = `${phonePart}<span id="profileCategoryBadge">${shop.category || "KIRANA"}</span>`;
+  }
+
+  const cityEl = document.getElementById("profileCityText");
+  if (cityEl) {
+    const parts = [];
+    if (shop.city) parts.push(shop.city);
+    if (shop.upiId) parts.push(shop.upiId);
+    cityEl.innerText = parts.join(" • ");
+    cityEl.style.display = parts.length ? "block" : "none";
   }
 
   const planLabel = document.getElementById("activePlanLabel");
@@ -5598,22 +5958,24 @@ function renderProfileModal() {
   const loyPts = document.getElementById("loyaltyEarnPtsInput");
   if (loyPts) loyPts.value = shop.loyaltyEarnPts || 2;
 
-  // UPI & 4-Digit PIN Summary
-  const upiInp = document.getElementById("profileUpiInput");
-  if (upiInp) upiInp.value = shop.upiId || "";
+  // Clean App Lock (4-Digit PIN) Summary + Lock Now / Remove Buttons
+  const hasPin = !!(shop.appPin && shop.appPin.length === 4);
   const pinInp = document.getElementById("profilePinInput");
   if (pinInp) pinInp.value = shop.appPin || "";
-  const pinStatus = (shop.appPin && shop.appPin.length === 4) ? "PIN: Set" : "PIN: Not Set";
   const upiSum = document.getElementById("upiPinSummaryText");
-  if (upiSum) upiSum.innerText = `${shop.upiId || "No UPI"} • ${pinStatus}`;
+  if (upiSum) upiSum.innerText = hasPin ? "PIN: Active (4-Digit Lock)" : "PIN: Not Set";
+  const lockNowBtn = document.getElementById("settingsLockNowBtn");
+  if (lockNowBtn) lockNowBtn.style.display = hasPin ? "inline-flex" : "none";
+  const removePinBtn = document.getElementById("removePinBtn");
+  if (removePinBtn) removePinBtn.style.display = hasPin ? "inline-flex" : "none";
   const upiBox = document.getElementById("upiPinEditorBox");
-  if (upiBox) upiBox.style.display = isUpiPinEditorOpen ? "grid" : "none";
+  if (upiBox) upiBox.style.display = isUpiPinEditorOpen ? "flex" : "none";
 
   // Cloud & Backup Summary
   const owPhInp = document.getElementById("ownerPhoneInput");
   if (owPhInp) owPhInp.value = OWNER_PHONE;
   const cloudSum = document.getElementById("cloudBackupSummaryText");
-  if (cloudSum) cloudSum.innerText = `Mobile: ${OWNER_PHONE}`;
+  if (cloudSum) cloudSum.innerText = OWNER_PHONE ? `Mobile: ${OWNER_PHONE}` : "Mobile number link karein";
   const cloudBox = document.getElementById("cloudBackupEditorBox");
   if (cloudBox) cloudBox.style.display = isCloudBackupEditorOpen ? "flex" : "none";
 
@@ -5647,6 +6009,56 @@ function renderProfileModal() {
         </div>
       `).join("");
   }
+}
+
+function openEditStoreProfileModal() {
+  const shop = getShop();
+  const logoEl = document.getElementById("editStoreLogoPreview");
+  if (logoEl) logoEl.innerHTML = renderStoreLogoHtml(shop);
+  const nm = document.getElementById("editStoreNameInput");
+  if (nm) nm.value = shop.name || "";
+  const cat = document.getElementById("editStoreCategorySelect");
+  if (cat) cat.value = shop.category || "KIRANA";
+  const city = document.getElementById("editStoreCityInput");
+  if (city) city.value = shop.city || "";
+  const ph = document.getElementById("editStorePhoneInput");
+  if (ph) ph.value = OWNER_PHONE || "";
+  const upi = document.getElementById("editStoreUpiInput");
+  if (upi) upi.value = shop.upiId || "";
+
+  openModal("editStoreProfileModal");
+  setTimeout(() => nm?.focus(), 140);
+}
+
+function saveStoreProfileModal() {
+  const shop = getShop();
+  const rawName = (document.getElementById("editStoreNameInput")?.value || "").trim();
+  const cat = document.getElementById("editStoreCategorySelect")?.value || "KIRANA";
+  const city = toHinglishText((document.getElementById("editStoreCityInput")?.value || "").trim());
+  const ph = (document.getElementById("editStorePhoneInput")?.value || "").replace(/\D/g, "");
+  const upi = (document.getElementById("editStoreUpiInput")?.value || "").trim();
+
+  if (!rawName) {
+    document.getElementById("editStoreNameInput")?.focus();
+    speak("Dukaan ka naam khali nahi ho sakta.");
+    return;
+  }
+
+  shop.name = toHinglishText(rawName);
+  shop.category = cat;
+  shop.city = city;
+  shop.upiId = upi;
+
+  if (ph.length === 10) {
+    OWNER_PHONE = ph;
+    localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
+  }
+
+  saveState();
+  renderAll();
+  closeModal("editStoreProfileModal");
+  playAddChime();
+  speak("Store profile save ho gaya.");
 }
 
 function onBillingTypeSelectChange() {
@@ -5689,18 +6101,48 @@ function saveLoyaltySettings() {
 
 function saveShopUpiAndPin() {
   const shop = getShop();
-  shop.upiId = document.getElementById("profileUpiInput").value.trim();
-  const pinVal = document.getElementById("profilePinInput").value.replace(/\D/g, "");
-  if (pinVal.length === 4) shop.appPin = pinVal;
+  const pinVal = (document.getElementById("profilePinInput")?.value || "").replace(/\D/g, "");
+  if (pinVal.length !== 4) {
+    document.getElementById("profilePinInput")?.focus();
+    speak("4-digit PIN daalein.");
+    return;
+  }
+  shop.appPin = pinVal;
   isUpiPinEditorOpen = false;
   saveState();
   renderProfileModal();
   playAddChime();
-  speak("UPI aur PIN save ho gaya.");
+  speak("4-digit App PIN save ho gaya.");
 }
 
-function handleStoreLogoUpload(ev) { const f = ev.target.files[0]; if (!f) return; compressImageFile(f, 96, (u) => { getShop().logo = u; saveState(); renderProfileModal(); renderTopHeader(); }); }
-function editStoreNameInline() { const n = prompt("Dukaan ka naam:", getShop().name); if (n && n.trim()) { getShop().name = toHinglishText(n.trim()); saveState(); renderProfileModal(); renderTopHeader(); } }
+function clearShopAppPin() {
+  openAppConfirmModal({
+    title: "App PIN Hatayein?",
+    message: "4-Digit PIN hatane ke baad app bina lock ke seedha khulega.",
+    confirmText: "PIN Hatayein",
+    danger: true,
+    onConfirm: () => {
+      getShop().appPin = "";
+      isUpiPinEditorOpen = false;
+      saveState();
+      renderProfileModal();
+      playUndoTone();
+      speak("App PIN hata diya gaya.");
+    }
+  });
+}
+
+function handleStoreLogoUpload(ev) {
+  const f = ev.target.files[0];
+  if (!f) return;
+  compressImageFile(f, 96, (u) => {
+    getShop().logo = u;
+    saveState();
+    renderProfileModal();
+    renderTopHeader();
+    playAddChime();
+  });
+}
 
 function activateSubscriptionPlan(planTier, daysToAdd, staffLimit) {
   const s = getShop();
@@ -5728,15 +6170,36 @@ function removeStaffDevice(idx) {
   playUndoTone();
 }
 
-function deleteShopAccount() {
-  if (!confirm("Saara data reset/delete karein?")) return;
-  localStorage.removeItem("dukaanSathiState");
-  appState = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
-  cart = [];
-  lastSyncFingerprint = "";
-  saveState();
-  closeModal("profileModal");
-  renderAll();
+function openLogoutConfirmModal() {
+  openAppConfirmModal({
+    title: "Logout / Switch Store",
+    message: "Aapka current store safe rahega. Kya aap logout karke Welcome / Login screen par jaana chahte hain?",
+    confirmText: "Logout Karein",
+    danger: true,
+    onConfirm: () => {
+      // Save local per-phone snapshot so user can log back in even without cloud configured
+      if (OWNER_PHONE && OWNER_PHONE.length === 10 && getShop().isRegistered) {
+        try { localStorage.setItem("dukaanStoreCache_" + OWNER_PHONE, JSON.stringify(appState)); } catch (e) {}
+      }
+      if (db && navigator.onLine) {
+        syncToCloud().catch(() => {});
+      }
+      localStorage.removeItem("dukaanSathiState");
+      localStorage.removeItem("dukaanIsStaffMode");
+      localStorage.removeItem("dukaanStaffSessionDate");
+      isStaffMode = false;
+      OWNER_PHONE = "";
+      localStorage.removeItem("dukaanOwnerPhone");
+      appState = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
+      cart = [];
+      lastSyncFingerprint = "";
+      parentModalStack = [];
+      closeModal("profileModal");
+      renderAll();
+      playUndoTone();
+      openWelcomeAuth("LOGIN", false);
+    }
+  });
 }
 
 async function generateStaffJoiningCode() {
@@ -5880,8 +6343,11 @@ function openModal(id) {
   playUiTick();
   const currentOpen = document.querySelector(".modal-backdrop.open:not(.spotlight-backdrop)");
   if (currentOpen && currentOpen.id !== id) {
-    if (currentOpen.id === "profileModal" && (id === "planDetailsModal" || id === "featureInfoModal")) {
+    if (currentOpen.id === "profileModal" && (id === "planDetailsModal" || id === "featureInfoModal" || id === "editStoreProfileModal" || id === "appConfirmModal")) {
       if (!parentModalStack.includes("profileModal")) parentModalStack.push("profileModal");
+    }
+    if (currentOpen.id === "shopItemQuickModal" && id === "appConfirmModal") {
+      if (!parentModalStack.includes("shopItemQuickModal")) parentModalStack.push("shopItemQuickModal");
     }
     if (currentOpen.id === "productModal" && id === "shopQrScannerModal") {
       if (!parentModalStack.includes("productModal")) parentModalStack.push("productModal");
@@ -5927,12 +6393,22 @@ function closeModal(id) {
     }
   }
 
-  if ((id === "planDetailsModal" || id === "featureInfoModal") && parentModalStack.includes("profileModal")) {
+  if (id === "appConfirmModal" && parentModalStack.includes("shopItemQuickModal")) {
+    parentModalStack = parentModalStack.filter(m => m !== "shopItemQuickModal");
+    const qm = document.getElementById("shopItemQuickModal");
+    if (qm) {
+      qm.classList.add("open");
+      syncMotionBackdropState();
+      return;
+    }
+  }
+
+  if ((id === "planDetailsModal" || id === "featureInfoModal" || id === "editStoreProfileModal" || id === "appConfirmModal") && parentModalStack.includes("profileModal")) {
     parentModalStack = parentModalStack.filter(m => m !== "profileModal");
     const prof = document.getElementById("profileModal");
     if (prof) {
-      prof.classList.add("open");
       renderProfileModal();
+      prof.classList.add("open");
       syncMotionBackdropState();
       return;
     }
@@ -6037,7 +6513,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v21';
+    const CACHE = 'dukaansathi-modular-v22';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
@@ -6057,7 +6533,9 @@ if (storeParam && storeParam.replace(/\D/g, "").length >= 10) {
   } else {
     checkPinLockOnBoot();
   }
-  if (db) { setSyncDot("ok"); syncToCloud(); }
+  if (db && getShop().isRegistered) { setSyncDot("ok"); syncToCloud(); }
   // Silently pre-warm AI Vision model & embeddings 1.5s after boot so My Shop Scan is instant (<1s)
-  setTimeout(prewarmBillingAiVision, 1500);
+  if (getShop().isRegistered) {
+    setTimeout(prewarmBillingAiVision, 1500);
+  }
 }
