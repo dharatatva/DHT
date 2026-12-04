@@ -763,7 +763,7 @@
         <div class="avatar-circle" style="background:#fff;">|||||</div>
         <div class="card-info">
           <h4>1. QR / Barcode &amp; AI Scan</h4>
-          <small>Barcode ya product dikha kar detail dekhein ya naya item jodein</small>
+          <small>Ek hi camera se barcode scan karein ya seedha product photo click karein</small>
         </div>
         <span style="font-weight:800; color:var(--emerald-deep);">→</span>
       </button>
@@ -780,7 +780,7 @@
   </div>
 </div>
 
-<!-- B2. FULL-SCREEN NATIVE-CAMERA HYBRID SCANNER (MY SHOP: BARCODE + AI SCAN + IN-APP QUICK PHOTO SNAP) -->
+<!-- B2. SINGLE UNIFIED FULL-SCREEN CAMERA (SIMULTANEOUS BARCODE + AI MATCH + ALWAYS-READY SHUTTER, ZERO RESTART) -->
 <div id="shopQrScannerModal" class="modal-backdrop fullscreen-scanner-modal">
   <div class="fullscreen-scanner-shell">
     <div class="scanner-top-hud">
@@ -800,26 +800,16 @@
       </div>
     </div>
 
-    <div class="scanner-viewport-stage" onclick="triggerScannerTapFocus(hybridScannerMode)">
-      <div id="scannerPaneBarcode" class="scanner-full-pane">
-        <div id="shopInlineQrReader" class="scanner-full-reader"></div>
-        <div class="fs-barcode-reticle">
+    <div class="scanner-viewport-stage" onclick="triggerUnifiedScannerTapFocus()">
+      <div id="scannerPaneUnified" class="scanner-full-pane">
+        <video id="unifiedScannerVideo" class="scanner-full-video" autoplay playsinline muted></video>
+        <canvas id="unifiedScannerCanvas" width="224" height="224" style="display:none;"></canvas>
+        <div id="unifiedReticleBox" class="fs-hybrid-reticle">
           <div class="scan-corner tl"></div>
           <div class="scan-corner tr"></div>
           <div class="scan-corner bl"></div>
           <div class="scan-corner br"></div>
-          <div class="scan-laser"></div>
-        </div>
-      </div>
-
-      <div id="scannerPaneVisual" class="scanner-full-pane" style="display:none;">
-        <video id="liveVisualVideo" class="scanner-full-video" autoplay playsinline muted></video>
-        <canvas id="liveVisualCanvas" width="224" height="224" style="display:none;"></canvas>
-        <div class="fs-visual-reticle">
-          <div class="scan-corner tl"></div>
-          <div class="scan-corner tr"></div>
-          <div class="scan-corner bl"></div>
-          <div class="scan-corner br"></div>
+          <div id="unifiedScanLaser" class="scan-laser"></div>
         </div>
       </div>
     </div>
@@ -827,28 +817,24 @@
     <div class="scanner-bottom-dock" onclick="event.stopPropagation()">
       <div id="liveVisualMatchesBox" class="fs-visual-matches" style="display:none;"></div>
 
-      <div id="barcodeZoomGroup" class="fs-zoom-bar">
-        <button type="button" id="barZoom1Btn" class="zoom-chip" onclick="setScannerZoomLevel('BARCODE', 1)">1x</button>
-        <button type="button" id="barZoom2Btn" class="zoom-chip active" onclick="setScannerZoomLevel('BARCODE', 2)">2x</button>
-        <button type="button" id="barZoom3Btn" class="zoom-chip" onclick="setScannerZoomLevel('BARCODE', 3)">3x</button>
-      </div>
-      <div id="visualZoomGroup" class="fs-zoom-bar" style="display:none;">
-        <button type="button" id="visZoom1Btn" class="zoom-chip active" onclick="setScannerZoomLevel('VISUAL', 1)">1x</button>
-        <button type="button" id="visZoom2Btn" class="zoom-chip" onclick="setScannerZoomLevel('VISUAL', 2)">2x</button>
+      <div id="unifiedZoomGroup" class="fs-zoom-bar">
+        <button type="button" id="uniZoom1Btn" class="zoom-chip active" onclick="setUnifiedScannerZoom(1)">1x</button>
+        <button type="button" id="uniZoom2Btn" class="zoom-chip" onclick="setUnifiedScannerZoom(2)">2x</button>
+        <button type="button" id="uniZoom3Btn" class="zoom-chip" onclick="setUnifiedScannerZoom(3)">3x</button>
       </div>
 
       <div class="fs-shutter-row">
-        <button type="button" id="scannerTorchBtn" class="fs-glass-circle" onclick="toggleActiveHybridTorch()" title="Flash Light" aria-label="Toggle Flashlight">
+        <button type="button" id="scannerTorchBtn" class="fs-glass-circle" onclick="toggleUnifiedScannerTorch()" title="Flash Light" aria-label="Toggle Flashlight">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
           </svg>
         </button>
 
-        <div id="visualShutterWrap" class="fs-shutter-center" style="visibility:hidden;">
-          <button type="button" id="visualAddNewFromFrameBtn" class="fs-shutter-btn" onclick="onScannerShutterClick()" title="Photo Click Karein" aria-label="Click Photo">
+        <div id="visualShutterWrap" class="fs-shutter-center">
+          <button type="button" id="visualAddNewFromFrameBtn" class="fs-shutter-btn" onclick="onScannerShutterClick()" title="Product Photo Click Karein" aria-label="Click Product Photo">
             <span class="fs-shutter-core">
-              <span id="shutterTopLabel">Click to</span>
-              <strong id="shutterMainLabel">Add</strong>
+              <span id="shutterTopLabel">Click</span>
+              <strong id="shutterMainLabel">Photo</strong>
             </span>
           </button>
         </div>
@@ -858,25 +844,6 @@
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
-        </button>
-      </div>
-
-      <div id="scannerModeSwitchBar" class="fs-mode-switch" role="tablist" aria-label="Scanner Mode">
-        <button type="button" id="scannerTabBarcode" class="fs-mode-opt active" onclick="switchHybridScannerMode('BARCODE', true)">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="4" y1="6" x2="4" y2="18"></line>
-            <line x1="9" y1="6" x2="9" y2="18"></line>
-            <line x1="14" y1="6" x2="14" y2="18"></line>
-            <line x1="19" y1="6" x2="19" y2="18"></line>
-          </svg>
-          <span>Barcode</span>
-        </button>
-        <button type="button" id="scannerTabVisual" class="fs-mode-opt" onclick="switchHybridScannerMode('VISUAL', true)">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-            <circle cx="12" cy="12" r="3"></circle>
-          </svg>
-          <span>AI Scan</span>
         </button>
       </div>
 
@@ -1414,19 +1381,25 @@
 
         <div class="prod-barcode-row">
           <div class="prod-barcode-input-wrap">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 5v14"></path>
-              <path d="M8 5v14"></path>
-              <path d="M12 5v14"></path>
-              <path d="M17 5v14"></path>
-              <path d="M21 5v14"></path>
-            </svg>
-            <input type="text" id="prodBarcodeInput" placeholder="Barcode Number (Auto / Optional)" />
+            <button type="button" id="prodBarcodeScanBtn" class="barcode-scan-inline-btn" onclick="scanBarcodeIntoProductForm()" title="Barcode Scan Karein" aria-label="Scan Barcode">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                <line x1="8" y1="8" x2="8" y2="16"></line>
+                <line x1="12" y1="8" x2="12" y2="16"></line>
+                <line x1="16" y1="8" x2="16" y2="16"></line>
+              </svg>
+            </button>
+            <input type="text" id="prodBarcodeInput" placeholder="Barcode scan ya type karein (Optional)" oninput="checkProductFormBarcodeDuplicate()" />
           </div>
           <button type="button" class="barcode-gen-btn" onclick="generateCustomProductBarcode()" title="Barcode Generate Karein">
             <span>Gen</span>
           </button>
         </div>
+
+        <div id="prodBarcodeDupHint" class="prod-barcode-dup-hint" style="display:none;"></div>
 
         <div id="customBarcodePreviewBox" style="display:none; text-align:center; background:var(--surface-soft); padding:8px; border-radius:11px;">
           <svg id="generatedBarcodeSvg"></svg>
