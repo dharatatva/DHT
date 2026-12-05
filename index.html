@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>DukaanSathi - Saral Vyapaar App</title>
   <link rel="manifest" href='data:application/manifest+json,{"name":"DukaanSathi - Saral Vyapaar","short_name":"DukaanSathi","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#059669","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23059669%22/><text y=%22.9em%22 font-size=%2268%22 x=%2214%22>🏪</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
-  <link rel="stylesheet" href="style.css?v=35" />
+  <link rel="stylesheet" href="style.css?v=36" />
 </head>
 <body data-category="KIRANA" data-theme="solar">
 
@@ -164,8 +164,12 @@
 
         <div id="loginStatusHint" class="welcome-inline-err" style="display:none;"></div>
 
-        <button type="button" id="loginPrimaryBtn" class="welcome-primary-btn" onclick="handleLoginPrimaryAction()">
+        <button type="button" id="loginPrimaryBtn" class="welcome-primary-btn mp-cta-right" onclick="handleLoginPrimaryAction()">
           <span id="loginPrimaryBtnText">OTP Bhejein</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
         </button>
 
         <div class="welcome-reassure-note">Aapka cloud backup mobile number se restore ho jayega</div>
@@ -180,8 +184,12 @@
 
         <div id="welcomeStaffHint" class="welcome-inline-err" style="display:none;"></div>
 
-        <button type="button" class="welcome-primary-btn" onclick="submitWelcomeStaffLogin()">
-          <span>Staff Counter Kholein</span>
+        <button type="button" class="welcome-primary-btn mp-cta-right" onclick="submitWelcomeStaffLogin()">
+          <span>Counter Kholein</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
         </button>
 
         <div class="welcome-reassure-note">Malik ke phone mein My Profile → Staff Lock se aaj ka code lein</div>
@@ -2633,18 +2641,20 @@
     <!-- Custom Bill Charges configured in Settings (Blank / 0 fields stay hidden in Bill) -->
     <div id="billChargesLiveSection" class="bargain-charges-wrap"></div>
 
-    <!-- Ultra-Minimal Single-Line Action Bar: [ Round Off (Smart Toggle) | Final Total Input | ⚫ ✓ ] -->
-    <div class="mp-inline-action-bar">
+    <!-- Ultra-Minimal Single-Line Action Bar: Left [ Round Off ] | Right [ Compact ₹ Input ] [ ⚫ ✓ ] -->
+    <div class="mp-inline-action-bar mp-bargain-right-bar">
       <button type="button" id="bargainSmartRoundBtn" class="mp-inline-pill-btn" onclick="applyQuickBargain('ROUND')">Round Off</button>
-      <div class="mp-inline-num-wrap">
-        <span class="mp-inline-rs">₹</span>
-        <input type="number" step="0.01" inputmode="decimal" id="bargainFinalInput" class="mp-inline-input" placeholder="0" oninput="onBargainFinalManualInput()" onkeydown="if(event.key==='Enter') confirmBargainTotal()" aria-label="Final Grand Total" />
-      </div>
-      <button type="button" class="mp-round-tick-btn" onclick="confirmBargainTotal()" title="Apply on Bill" aria-label="Apply on Bill">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <div class="mp-inline-right-cluster">
+        <div class="mp-inline-num-wrap is-compact-amt">
+          <span class="mp-inline-rs">₹</span>
+          <input type="number" step="0.01" inputmode="decimal" id="bargainFinalInput" class="mp-inline-input" placeholder="0" oninput="onBargainFinalManualInput()" onkeydown="if(event.key==='Enter') confirmBargainTotal()" aria-label="Final Grand Total" />
+        </div>
+        <button type="button" class="mp-round-tick-btn" onclick="confirmBargainTotal()" title="Apply on Bill" aria-label="Apply on Bill">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
-      </button>
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -2848,20 +2858,23 @@
 
     <input type="text" id="expenseNoteInput" class="form-input" placeholder="Note (optional, jaise: Auto bhada)" onkeydown="if(event.key==='Enter') saveNewExpense()" />
 
-    <div class="mp-inline-action-bar">
-      <div class="mp-inline-num-wrap">
-        <span class="mp-inline-rs">₹</span>
-        <input type="number" id="expenseAmountInput" class="mp-inline-input" inputmode="decimal" placeholder="Rakam daalein" onkeydown="if(event.key==='Enter') saveNewExpense()" aria-label="Kharcha Rakam" />
-      </div>
-      <button type="button" class="mp-round-tick-btn" onclick="saveNewExpense()" title="Save Kharcha" aria-label="Save Kharcha">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <div class="mp-inline-action-bar mp-bargain-right-bar">
+      <span class="mp-inline-hint-lbl">Kharcha Rakam</span>
+      <div class="mp-inline-right-cluster">
+        <div class="mp-inline-num-wrap is-compact-amt">
+          <span class="mp-inline-rs">₹</span>
+          <input type="number" id="expenseAmountInput" class="mp-inline-input" inputmode="decimal" placeholder="0" onkeydown="if(event.key==='Enter') saveNewExpense()" aria-label="Kharcha Rakam" />
+        </div>
+        <button type="button" class="mp-round-tick-btn" onclick="saveNewExpense()" title="Save Kharcha" aria-label="Save Kharcha">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
-      </button>
+        </button>
+      </div>
     </div>
   </div>
 </div>
 
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>
