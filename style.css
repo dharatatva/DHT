@@ -6000,3 +6000,253 @@ body.calc-spotlight-open .spotlight-dark-layer {
   color: var(--crimson-deep);
   border-color: rgba(225, 29, 72, 0.24);
 }
+
+
+/* ==================== ULTRA-MINIMAL 1-ROW INVOICE, SETTINGS QR RULE & LIVE HD BILL PREVIEW (v28) ==================== */
+.receipt-head-modern {
+  gap: 8px;
+  align-items: center;
+}
+.receipt-head-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: nowrap;
+}
+.receipt-head-left .profile-sheet-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.receipt-undo-chip {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 99px;
+  border: 1px solid rgba(217, 119, 6, 0.34);
+  background: var(--gold-tint);
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.14s var(--ease-smooth);
+}
+.receipt-undo-chip:active {
+  transform: scale(0.93);
+  background: #fef3c7;
+}
+
+.receipt-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.receipt-head-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.14s var(--ease-smooth), opacity 0.14s var(--ease-smooth);
+}
+.receipt-head-icon-btn:active {
+  transform: scale(0.91);
+  background: #e2e8f0;
+}
+.receipt-head-icon-btn.dl {
+  background: var(--royal-tint);
+  border-color: rgba(37, 99, 235, 0.22);
+  color: var(--royal-deep);
+}
+.receipt-head-icon-btn.dl:active {
+  background: #dbeafe;
+}
+.receipt-head-icon-btn.is-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Single Sleek Bottom Share Row: Phone Capsule + Blue Image Icon + Green WA Text Icon */
+.receipt-share-row.minimal-one-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 2px;
+}
+.receipt-share-row.minimal-one-row .receipt-phone-capsule {
+  height: 44px;
+}
+
+.receipt-icon-share-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), box-shadow 0.15s var(--ease-smooth), opacity 0.15s var(--ease-smooth);
+}
+.receipt-icon-share-btn:active {
+  transform: scale(0.93);
+}
+.receipt-icon-share-btn.img {
+  background: linear-gradient(135deg, var(--royal) 0%, var(--royal-deep) 100%);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+}
+.receipt-icon-share-btn.img:active {
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+}
+.receipt-icon-share-btn.img.is-busy {
+  opacity: 0.65;
+  pointer-events: none;
+}
+.receipt-icon-share-btn.wa {
+  background: linear-gradient(135deg, #25d366 0%, #16a34a 100%);
+  box-shadow: 0 6px 16px rgba(37, 211, 102, 0.32);
+}
+.receipt-icon-share-btn.wa:active {
+  box-shadow: 0 3px 10px rgba(37, 211, 102, 0.22);
+}
+
+/* Settings -> Bill Image UPI QR Rule Footer + Sample Preview Trigger */
+.bill-qr-setting-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+  flex-wrap: wrap;
+}
+.bill-qr-upi-link {
+  border: 1px dashed rgba(217, 119, 6, 0.45);
+  background: var(--gold-tint);
+  color: #92400e;
+  border-radius: 99px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  max-width: 56%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.14s var(--ease-smooth);
+}
+.bill-qr-upi-link:active {
+  transform: scale(0.95);
+}
+.bill-qr-upi-link.has-upi {
+  border-style: solid;
+  border-color: rgba(5, 150, 105, 0.28);
+  background: var(--emerald-tint);
+  color: var(--emerald-deep);
+}
+
+.bill-preview-chip {
+  border: 1px solid rgba(37, 99, 235, 0.24);
+  background: var(--royal-tint);
+  color: var(--royal-deep);
+  border-radius: 99px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.14s var(--ease-smooth);
+}
+.bill-preview-chip:active {
+  transform: scale(0.95);
+  background: #dbeafe;
+}
+
+/* Live Sample HD Bill Preview Modal (#sampleBillPreviewModal) */
+.sample-preview-sheet {
+  gap: 10px;
+}
+.sample-preview-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: var(--surface-soft);
+  padding: 4px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+}
+.sample-preview-opt {
+  border: none;
+  background: transparent;
+  padding: 8px 6px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background-color 0.16s var(--ease-smooth), color 0.16s var(--ease-smooth), box-shadow 0.16s var(--ease-smooth);
+}
+.sample-preview-opt.active {
+  background: #ffffff;
+  color: var(--emerald-deep);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.sample-preview-stage {
+  background: #e2e8f0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 10px;
+  max-height: 54dvh;
+  overflow-y: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.sample-preview-loader {
+  padding: 36px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  text-align: center;
+  animation: shimmerPulse 1.2s infinite ease-in-out;
+}
+.sample-preview-img {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  display: block;
+}
+.sample-preview-note {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  text-align: center;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 10px;
+  line-height: 1.35;
+}
