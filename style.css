@@ -8646,3 +8646,691 @@ body[data-theme="solar"] .sales-range-pills .sales-range-pill.active {
     transition: none !important;
   }
 }
+
+/* ==========================================================================================
+   v34 NESTED MORPHING PILL CHECKOUT + DYNAMIC ISLAND OBSIDIAN CARDS + APP-WIDE CAPSULE SYSTEM
+   ========================================================================================== */
+
+/* ==================== 1. ROCK-SOLID FIXED RIGHT-SIDE 3 ROUND BUTTONS (NEVER JUMP!) ==================== */
+.bill-floating-stack,
+.bill-floating-stack.has-cart,
+.bill-floating-stack.has-voice,
+.bill-floating-stack.has-cart.has-voice,
+.bill-floating-stack.has-loyalty,
+.bill-floating-stack.has-loyalty.has-voice {
+  bottom: calc(18px + env(safe-area-inset-bottom)) !important;
+  right: 14px;
+  gap: 11px;
+  z-index: 82;
+}
+@media (min-width: 768px) {
+  .bill-floating-stack {
+    right: max(14px, calc(50% - 226px));
+  }
+}
+
+/* Left-Side Floating Checkout Dock beside the 3 Fixed Round Buttons */
+.bill-bottom-dock {
+  padding: 0 74px calc(18px + env(safe-area-inset-bottom)) 12px;
+  gap: 8px;
+  z-index: 78;
+}
+.bill-bottom-dock .lg-wave-chamber {
+  margin: 0 0 2px 0;
+}
+.bill-bottom-dock .loyalty-card-modern {
+  margin: 0;
+  border-radius: 22px;
+}
+
+.mp-pts-float-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 4px;
+}
+.mp-pts-chip {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(254, 240, 138, 0.36);
+  color: #fde047;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.mp-pts-chip.active {
+  background: #fde047;
+  color: #0f172a;
+  border-color: #fde047;
+}
+
+/* ==================== 2. NESTED MORPHING PILL CHECKOUT (VIDEO-INSPIRED: AMOUNT | PAY -> CASH / ONLINE / UDHAAR) ==================== */
+.checkout-bar.mp-checkout-shell {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  max-width: none;
+  width: 100%;
+  height: 58px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1.5px solid rgba(15, 23, 42, 0.11);
+  box-shadow:
+    0 14px 34px -6px rgba(15, 23, 42, 0.22),
+    0 2px 8px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  display: none;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+body[data-theme="lunar"] .checkout-bar.mp-checkout-shell {
+  background: rgba(15, 20, 34, 0.88);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.checkout-bar.mp-checkout-shell.show {
+  display: flex;
+  animation: lgBudRise 0.26s var(--ease-spring) both;
+}
+
+/* Moving Solid Obsidian Morph Pill Background */
+.mp-active-bg {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(46% - 4px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  z-index: 1;
+  pointer-events: none;
+  transition:
+    left 0.42s var(--ease-spring),
+    width 0.42s var(--ease-spring);
+}
+body[data-theme="lunar"] .mp-active-bg {
+  background: linear-gradient(180deg, #0b1120 0%, #03060c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.mp-checkout-shell.is-pay-open .mp-active-bg {
+  left: 27%;
+  width: calc(73% - 4px);
+}
+
+.mp-slot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  transition: flex-basis 0.42s var(--ease-spring), width 0.42s var(--ease-spring);
+}
+
+/* Left Slot: Billing Amount + Edit */
+.mp-amount-slot {
+  flex: 0 0 46%;
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+  padding: 0 10px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  color: #ffffff;
+  transition: flex-basis 0.42s var(--ease-spring), color 0.25s ease, transform 0.12s ease;
+}
+.mp-amount-slot:active {
+  transform: scale(0.95);
+}
+.mp-amt-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.mp-amt-top strong {
+  font-size: 16.5px;
+  font-weight: 900;
+  letter-spacing: -0.4px;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp-edit-ico {
+  opacity: 0.78;
+  flex-shrink: 0;
+  transition: opacity 0.2s ease, width 0.25s ease;
+}
+.mp-amt-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.78);
+  line-height: 1.1;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.2s ease, max-height 0.24s ease;
+  max-height: 14px;
+}
+.mp-amt-sub s {
+  color: #94a3b8;
+  font-size: 9.5px;
+}
+
+/* Compact Left Slot when Pay is Expanded */
+.mp-checkout-shell.is-pay-open .mp-amount-slot {
+  flex: 0 0 27%;
+  color: #0f172a;
+  padding: 0 6px;
+}
+body[data-theme="lunar"] .mp-checkout-shell.is-pay-open .mp-amount-slot {
+  color: #e2e8f0;
+}
+.mp-checkout-shell.is-pay-open .mp-amt-top strong {
+  font-size: 13.5px;
+}
+.mp-checkout-shell.is-pay-open .mp-edit-ico {
+  display: none;
+}
+.mp-checkout-shell.is-pay-open .mp-amt-sub {
+  opacity: 0;
+  max-height: 0;
+}
+
+/* Right Slot: Pay Trigger -> Morphs into Nested 3-Option Capsule */
+.mp-pay-slot {
+  flex: 0 0 54%;
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.mp-checkout-shell.is-pay-open .mp-pay-slot {
+  flex: 0 0 73%;
+}
+
+.mp-pay-collapsed {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  padding: 0 8px;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.2s ease, transform 0.26s var(--ease-spring);
+}
+.mp-pay-collapsed:active {
+  transform: scale(0.95);
+}
+.mp-pay-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #0f172a;
+  letter-spacing: -0.2px;
+  line-height: 1.1;
+}
+body[data-theme="lunar"] .mp-pay-title {
+  color: #f8fafc;
+}
+.mp-pay-sub {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+}
+body[data-theme="lunar"] .mp-pay-sub {
+  color: #94a3b8;
+}
+.mp-checkout-shell.is-pay-open .mp-pay-collapsed {
+  opacity: 0;
+  transform: scale(0.86);
+  pointer-events: none;
+}
+
+/* Nested Options inside Dark Morph Pill (Cash | Online | Udhaar) with Floating White Pill Thumb */
+.mp-pay-nested {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  padding: 2px;
+  opacity: 0;
+  transform: scale(0.88);
+  pointer-events: none;
+  transition: opacity 0.24s ease 0.08s, transform 0.34s var(--ease-spring) 0.05s;
+}
+.mp-checkout-shell.is-pay-open .mp-pay-nested {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.mp-sub-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(33.333% - 2px);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28), inset 0 1px 0 #ffffff;
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 0.32s var(--ease-spring), width 0.28s var(--ease-spring);
+}
+.mp-sub-opt {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: rgba(248, 250, 252, 0.82);
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0 4px;
+  transition: color 0.18s ease, transform 0.12s ease;
+}
+.mp-sub-opt:active {
+  transform: scale(0.93);
+}
+.mp-sub-opt.active {
+  color: #07090e;
+  font-weight: 900;
+}
+
+/* ==================== 3. DYNAMIC ISLAND OBSIDIAN WIDGET CARDS (REFERENCE SCREENSHOT 1000132752.jpg STYLE) ==================== */
+.sales-hero-card,
+.sales-chart-card,
+.galla-hero-card,
+.plan-status-modern.di-obsidian-card {
+  background: radial-gradient(circle at 18% 0%, #161b26 0%, #080a0f 65%, #05070b 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 28px !important;
+  color: #ffffff !important;
+  box-shadow:
+    0 18px 38px -12px rgba(2, 6, 23, 0.45),
+    0 4px 12px rgba(2, 6, 23, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Hero Bikri Island Card Typography & Split Columns */
+.sales-hero-card {
+  padding: 18px 18px 16px 18px;
+  gap: 14px;
+}
+.sales-hero-card .sales-kicker {
+  color: rgba(148, 163, 184, 0.9);
+  font-size: 10.5px;
+  letter-spacing: 0.45px;
+}
+.sales-hero-card .sales-hero-amount {
+  color: #ffffff;
+  font-size: 28px;
+  letter-spacing: -0.6px;
+}
+.sales-hero-card .sales-hero-profit {
+  color: #34d399;
+  font-size: 21px;
+}
+.sales-hero-card .sales-eye-inline {
+  color: rgba(226, 232, 240, 0.72);
+}
+.sales-hero-card .sales-margin-note {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+}
+.sales-hero-card .sales-split-3 {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 12px;
+  gap: 8px;
+}
+.sales-hero-card .sales-split-item {
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 9px 10px;
+}
+.sales-hero-card .sales-split-label {
+  color: rgba(203, 213, 225, 0.85);
+}
+.sales-hero-card .sales-split-item strong {
+  color: #ffffff;
+  font-size: 15px;
+}
+.sales-hero-card .sales-extra-strip {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 7px 13px;
+  color: rgba(226, 232, 240, 0.88);
+}
+
+/* 7-Day Activity Island Card (Reference Card 1: Stark White Circle Highlight on Today!) */
+.sales-chart-card {
+  padding: 15px 16px 14px 16px;
+}
+.sales-chart-card .sales-section-title {
+  color: rgba(226, 232, 240, 0.92);
+  font-size: 13px;
+}
+.sales-chart-card .sales-section-sub {
+  color: rgba(148, 163, 184, 0.9);
+}
+.sales-chart-card .bar-amt {
+  color: rgba(203, 213, 225, 0.78);
+  font-size: 10px;
+}
+.sales-chart-card .bar-fill {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  max-width: 14px;
+}
+.sales-chart-card .bar-fill.today {
+  background: #ffffff;
+  box-shadow: 0 0 16px rgba(255, 255, 255, 0.45);
+}
+.sales-chart-card .bar-day {
+  color: rgba(203, 213, 225, 0.78);
+  font-weight: 800;
+  min-width: 28px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sales-chart-card .bar-col.is-today-col .bar-day {
+  background: #ffffff;
+  color: #080a0f;
+  font-weight: 900;
+  box-shadow: 0 3px 10px rgba(255, 255, 255, 0.3);
+}
+
+/* Galla Match Obsidian Island Card + Dot-Matrix Progress (Reference Card 2: Day | 67%) */
+.galla-hero-card {
+  padding: 16px 18px;
+  gap: 10px;
+}
+.galla-hero-card .sales-kicker {
+  color: rgba(148, 163, 184, 0.92) !important;
+}
+.galla-hero-card .galla-expected-val {
+  color: #ffffff;
+  font-size: 27px;
+}
+.galla-hero-card .galla-formula-line {
+  color: rgba(203, 213, 225, 0.8);
+  opacity: 1;
+}
+.galla-hero-card .sales-mini-share-btn {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* Dot-Matrix Progress Widget (Exact Reference Card 2 Aesthetic) */
+.di-matrix-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.di-matrix-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(203, 213, 225, 0.88);
+}
+.di-matrix-head strong {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.di-dot-matrix {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 7px;
+  align-items: center;
+  justify-items: center;
+}
+.di-dot-matrix.is-plan {
+  grid-template-columns: repeat(14, 1fr);
+  gap: 5px;
+  padding-top: 4px;
+}
+.di-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background-color 0.25s ease, transform 0.25s var(--ease-spring), box-shadow 0.25s ease;
+}
+.di-dot-matrix.is-plan .di-dot {
+  width: 8px;
+  height: 8px;
+}
+.di-dot.is-lit {
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
+  transform: scale(1.06);
+}
+.di-dot.is-over {
+  background: #34d399;
+  box-shadow: 0 0 9px rgba(52, 211, 153, 0.7);
+}
+
+/* My Plan Obsidian Island Card */
+.plan-status-modern.di-obsidian-card {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 15px 16px;
+  gap: 11px;
+}
+.plan-status-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.plan-status-modern.di-obsidian-card .plan-active-title {
+  color: #ffffff;
+}
+.plan-status-modern.di-obsidian-card .plan-active-sub {
+  color: rgba(203, 213, 225, 0.78);
+}
+.plan-status-modern.di-obsidian-card .plan-days-badge {
+  background: #ffffff;
+  border: none;
+  border-radius: 16px;
+  padding: 6px 12px;
+}
+.plan-status-modern.di-obsidian-card .plan-days-badge strong,
+.plan-status-modern.di-obsidian-card .plan-days-badge span {
+  color: #080a0f;
+}
+
+/* ==================== 4. APP-WIDE MORPHING CAPSULE PATTERN (ALL BUTTONS, ALL INPUTS, ALL CARDS) ==================== */
+
+/* A. Unified Morphing Capsule Buttons across the entire app */
+.prod-btn-primary,
+.prod-btn-secondary,
+.full-btn,
+.welcome-primary-btn,
+.quick-primary-bill-btn,
+.sales-action-pill,
+.shop-action-chip,
+.khata-add-btn,
+.khata-jama-pill,
+.passbook-act-btn,
+.supp-act-btn,
+.gen-code-btn,
+.tap-edit-chip,
+.lock-now-chip,
+.profile-logout-btn,
+.udhaar-add-pill,
+.welcome-resend-btn,
+.barcode-gen-btn,
+.plan-tile-btn,
+.mini-btn,
+.outline-pill-btn,
+.restock-chip,
+.loose-wt-chip,
+.stat-pill,
+.wa-share-pill,
+.header-back-pill,
+.calc-capsule-btn {
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(15, 23, 42, 0.08);
+  transition: transform 0.16s var(--ease-spring), box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.prod-btn-primary:active,
+.prod-btn-secondary:active,
+.full-btn:active,
+.welcome-primary-btn:active,
+.quick-primary-bill-btn:active,
+.sales-action-pill:active,
+.shop-action-chip:active,
+.khata-add-btn:active,
+.khata-jama-pill:active,
+.passbook-act-btn:active,
+.supp-act-btn:active,
+.calc-capsule-btn:active {
+  transform: scale(0.95);
+}
+.quick-edit-icon-btn,
+.profile-edit-pencil-btn,
+.khata-wa-icon,
+.sales-bill-del-btn,
+.del-only-btn {
+  border-radius: 999px !important;
+}
+
+/* B. Unified Morphing Capsule Input Boxes across the entire app */
+.search-bar,
+.shop-search-capsule,
+.sales-bill-search,
+.prod-name-capsule,
+.prod-barcode-input-wrap,
+.welcome-phone-box,
+.loyalty-card-input-wrap {
+  border-radius: 999px !important;
+  padding-left: 14px;
+  border-width: 1.5px;
+  transition: border-color 0.2s ease, box-shadow 0.22s ease, background-color 0.2s ease;
+}
+.form-input,
+.welcome-input,
+.compact-num-input,
+.compact-select-input,
+.clean-mini-select,
+.spec-num-box,
+.galla-count-input,
+.bargain-charge-input {
+  border-radius: 16px !important;
+  transition: border-color 0.2s ease, box-shadow 0.22s ease, background-color 0.2s ease;
+}
+.form-input:focus,
+.welcome-input:focus,
+.compact-num-input:focus,
+.compact-select-input:focus,
+.spec-num-box:focus,
+.galla-count-input:focus,
+.bargain-charge-input:focus,
+.search-bar:focus-within,
+.prod-name-capsule:focus-within,
+.prod-barcode-input-wrap:focus-within {
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16), inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.search-bar .mic-mini,
+.prod-name-capsule .prod-mic-btn,
+.calc-lock-mini,
+.barcode-scan-inline-btn {
+  border-radius: 999px !important;
+}
+
+/* C. Unified Generous Squircle Cards across the entire app */
+.modal-sheet {
+  border-radius: 30px 30px 0 0 !important;
+}
+.parchi-box,
+.stock-val-strip,
+.kharcha-card,
+.galla-table-card,
+.galla-close-card,
+.khata-summary-card,
+.khata-row-card,
+.sales-bill-card,
+.profile-hero-modern,
+.settings-group-modern,
+.staff-card-modern,
+.quick-item-hero,
+.quick-stat-box,
+.quick-restock-strip,
+.passbook-hero-card,
+.list-card,
+.compact-field-card,
+.prod-name-field,
+.bargain-charge-row,
+.plan-tile-modern,
+.welcome-auth-card,
+.pin-lock-card {
+  border-radius: 22px !important;
+}
+.parchi-row {
+  border-radius: 16px !important;
+}
+.shop-modern-grid .photo-tile {
+  border-radius: 18px !important;
+}
+.shop-modern-grid .photo-tile img.prod-thumb,
+.shop-modern-grid .photo-tile .emoji {
+  border-radius: 13px !important;
+}
+.bill-split-scanner {
+  border-radius: 24px !important;
+}
+.calc-display {
+  border-radius: 22px !important;
+}
+.num-key,
+.pin-key {
+  border-radius: 18px !important;
+}
