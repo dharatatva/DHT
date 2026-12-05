@@ -790,9 +790,11 @@ function openAppConfirmModal(opts = {}) {
   }
   if (cancelBtn) cancelBtn.innerText = opts.cancelText || "Cancel";
 
+  const actsRow = document.getElementById("appConfirmActionsRow");
   if (inpWrap && inpEl) {
     if (opts.inputMode) {
-      inpWrap.style.display = "block";
+      inpWrap.style.display = "flex";
+      if (actsRow) actsRow.style.display = "none";
       inpEl.type = opts.inputType || "text";
       inpEl.placeholder = opts.placeholder || "";
       inpEl.value = opts.defaultValue !== undefined ? String(opts.defaultValue) : "";
@@ -804,6 +806,7 @@ function openAppConfirmModal(opts = {}) {
       };
     } else {
       inpWrap.style.display = "none";
+      if (actsRow) actsRow.style.display = "grid";
       inpEl.value = "";
       inpEl.onkeydown = null;
     }
@@ -1672,8 +1675,9 @@ function switchBottomTab(tabName) {
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   const targetView = document.getElementById("view-" + tabName);
   if (targetView) targetView.classList.add("active");
-  document.getElementById("navTabShop").className = "nav-tab" + (tabName === "shop" ? " active" : "");
-  document.getElementById("navTabSales").className = "nav-tab" + (tabName === "sales" ? " active" : "");
+  document.getElementById("navTabShop").className = "nav-tab mp-nav-pill" + (tabName === "shop" ? " active" : "");
+  document.getElementById("navTabBill").className = "nav-tab mp-nav-pill mp-nav-bill" + (tabName === "billing" ? " active" : "");
+  document.getElementById("navTabSales").className = "nav-tab mp-nav-pill" + (tabName === "sales" ? " active" : "");
   const bottomNav = document.getElementById("mainBottomNav");
   const billDock = document.getElementById("billingBottomDock");
   const billFab = document.getElementById("billingFloatingTools");
@@ -5201,6 +5205,7 @@ function switchHubMode(mode) {
   playUiTick();
   document.getElementById("hubTabPhoto").className = "del-opt" + (mode === "PHOTO" ? " active" : "");
   document.getElementById("hubTabLoose").className = "del-opt" + (mode === "LOOSE" ? " active" : "");
+  syncLiquidGlidingTabs();
   document.getElementById("hubPanePhoto").style.display = mode === "PHOTO" ? "flex" : "none";
   document.getElementById("hubPaneLoose").style.display = mode === "LOOSE" ? "flex" : "none";
   if (mode === "LOOSE") {
@@ -6656,6 +6661,8 @@ function renderBilling() {
   }
 
   document.getElementById("cartTotalDisplay").innerText = "₹ " + finalTotal;
+  const mpFloatTot = document.getElementById("mpFloatTotalVal");
+  if (mpFloatTot) mpFloatTot.innerText = "₹ " + finalTotal;
   const origEl = document.getElementById("cartOrigTotalDisplay");
   if (bd.subtotal > finalTotal) { origEl.style.display = "inline"; origEl.innerText = "₹ " + bd.subtotal; }
   else origEl.style.display = "none";
@@ -6986,9 +6993,20 @@ function renderBargainCustomCharges() {
 
 function updateBargainRoundDiffBadge(afterCharges, targetVal) {
   const badge = document.getElementById("bargainRoundDiffBadge");
-  if (!badge) return;
+  const hint = document.getElementById("bargainRatioHint");
+  const roundBtn = document.getElementById("bargainSmartRoundBtn");
   const diff = round2Money(afterCharges - targetVal);
-  if (Math.abs(diff) < 0.01) {
+  const hasDiff = Math.abs(diff) >= 0.01;
+
+  if (roundBtn) {
+    roundBtn.classList.toggle("is-active", hasDiff);
+    roundBtn.innerText = hasDiff ? "Round Off ✓" : "Round Off";
+  }
+  if (hint) {
+    hint.style.display = hasDiff ? "none" : "inline";
+  }
+  if (!badge) return;
+  if (!hasDiff) {
     badge.style.display = "none";
     badge.innerText = "";
     return;
@@ -6996,10 +7014,10 @@ function updateBargainRoundDiffBadge(afterCharges, targetVal) {
   badge.style.display = "inline-block";
   if (diff > 0) {
     badge.className = "bargain-diff-pill";
-    badge.innerText = `Round/Chhoot: -₹${diff}`;
+    badge.innerText = `Round: -₹${diff}`;
   } else {
     badge.className = "bargain-diff-pill is-plus";
-    badge.innerText = `Round Up: +₹${Math.abs(diff)}`;
+    badge.innerText = `Round: +₹${Math.abs(diff)}`;
   }
 }
 
@@ -7048,8 +7066,11 @@ function openBargainModal() {
 }
 
 function applyQuickBargain(m) {
+  tapHaptic();
   playUiTick();
   const inp = document.getElementById("bargainFinalInput");
+  const bdBase = computeCartBillingBreakdown(draftChargeValues, 0);
+
   if (m === "RESET") {
     draftChargeValues = {};
     draftBargainDiscount = 0;
@@ -7060,22 +7081,31 @@ function applyQuickBargain(m) {
     return;
   }
 
-  const bdBase = computeCartBillingBreakdown(draftChargeValues, 0);
-  const c = parseFloat(inp?.value);
-  const base = isNaN(c) ? bdBase.afterCharges : c;
-  let nextVal = base;
-
   if (m === "ROUND") {
-    // If decimal (e.g. 124.6), round down to whole rupee 124 first; if integer, round down to nearest ₹10 (e.g. 124 -> 120)
-    if (Math.abs(base - Math.floor(base)) >= 0.01) {
-      nextVal = Math.floor(base);
+    // Smart Round Off Toggle: if already rounded/adjusted -> restore exact total; else round cleanly down!
+    const curVal = parseFloat(inp?.value);
+    const curDiff = isNaN(curVal) ? draftBargainDiscount : round2Money(bdBase.afterCharges - curVal);
+    let nextVal = bdBase.afterCharges;
+
+    if (Math.abs(curDiff) >= 0.01) {
+      nextVal = bdBase.afterCharges;
+    } else if (Math.abs(bdBase.afterCharges - Math.floor(bdBase.afterCharges)) >= 0.01) {
+      nextVal = Math.floor(bdBase.afterCharges);
+    } else if (bdBase.afterCharges % 10 !== 0) {
+      nextVal = Math.floor(bdBase.afterCharges / 10) * 10;
     } else {
-      nextVal = Math.floor(base / 10) * 10;
+      nextVal = bdBase.afterCharges;
     }
-  } else {
-    nextVal = Math.max(0, round2Money(base - m));
+
+    if (inp) inp.value = nextVal;
+    draftBargainDiscount = round2Money(bdBase.afterCharges - nextVal);
+    updateBargainRoundDiffBadge(bdBase.afterCharges, nextVal);
+    return;
   }
 
+  const c = parseFloat(inp?.value);
+  const base = isNaN(c) ? bdBase.afterCharges : c;
+  const nextVal = Math.max(0, round2Money(base - m));
   if (inp) inp.value = nextVal;
   draftBargainDiscount = round2Money(bdBase.afterCharges - nextVal);
   updateBargainRoundDiffBadge(bdBase.afterCharges, nextVal);
@@ -11206,7 +11236,7 @@ function toggleLiquidTheme() {
 }
 
 /* 1. Gliding Specular Capsule Tabs Controller */
-const LG_TAB_CONTAINERS = ".sales-seg-tabs, .sales-range-pills, .profile-seg-tabs, .welcome-seg-tabs, .lock-mode-switch, .sample-preview-tabs";
+const LG_TAB_CONTAINERS = ".sales-seg-tabs, .sales-range-pills, .profile-seg-tabs, .welcome-seg-tabs, .lock-mode-switch, .sample-preview-tabs, .delivery-toggle, .bill-mode-switch, .mp-bottom-dock";
 const lgGlideTimers = new WeakMap();
 
 function syncLiquidGlidingTabs(root = document) {
@@ -11545,6 +11575,9 @@ let morphPayActionTimer = null;
 function setMorphPayOpen(open, silent = false) {
   const shell = document.getElementById("billingCheckoutBar");
   const optsWrap = document.getElementById("mpPayOptionsGroup");
+  const floatRow = document.getElementById("mpExpandedAmountRow");
+  const thumb = document.getElementById("mpSubThumb");
+  const track = document.getElementById("mpPayTrack");
   const next = !!open;
   if (!silent && next !== morphPayExpanded) {
     tapHaptic();
@@ -11553,11 +11586,13 @@ function setMorphPayOpen(open, silent = false) {
   morphPayExpanded = next;
   if (shell) shell.classList.toggle("is-pay-open", next);
   if (optsWrap) optsWrap.setAttribute("aria-hidden", next ? "false" : "true");
-
-  if (next) {
-    const cashBtn = document.getElementById("mpOptCash");
-    if (cashBtn) moveMorphSubThumb(cashBtn, true);
+  if (floatRow) {
+    floatRow.classList.toggle("show", next);
+    floatRow.setAttribute("aria-hidden", next ? "false" : "true");
   }
+  // Clear pre-highlight so Cash/Online/Udhaar all look clean & equal until user taps one
+  if (track) track.querySelectorAll(".mp-sub-opt").forEach(b => b.classList.remove("active"));
+  if (thumb) thumb.classList.remove("is-visible");
 }
 
 function onMorphAmountTap() {
@@ -11571,19 +11606,23 @@ function onMorphAmountTap() {
 }
 
 function moveMorphSubThumb(targetBtn, instant = false) {
-  const group = document.getElementById("mpPayOptionsGroup");
+  const track = document.getElementById("mpPayTrack");
   const thumb = document.getElementById("mpSubThumb");
-  if (!group || !thumb || !targetBtn) return;
+  if (!track || !thumb || !targetBtn) return;
 
-  group.querySelectorAll(".mp-sub-opt").forEach(b => b.classList.toggle("active", b === targetBtn));
-  const idx = Array.from(group.querySelectorAll(".mp-sub-opt")).indexOf(targetBtn);
+  const opts = Array.from(track.querySelectorAll(".mp-sub-opt"));
+  opts.forEach(b => b.classList.toggle("active", b === targetBtn));
+  const idx = opts.indexOf(targetBtn);
   const safeIdx = idx >= 0 ? idx : 0;
+
   if (instant) {
     thumb.style.transition = "none";
     thumb.style.transform = `translate3d(${safeIdx * 100}%, 0, 0)`;
+    thumb.classList.add("is-visible");
     requestAnimationFrame(() => { thumb.style.transition = ""; });
   } else {
     thumb.style.transform = `translate3d(${safeIdx * 100}%, 0, 0)`;
+    thumb.classList.add("is-visible");
   }
 }
 
@@ -11598,14 +11637,15 @@ function selectMorphPayOption(mode, btnEl) {
     if (mode === "ONLINE") startOnlineQrCheckout();
     else if (mode === "UDHAAR") openUdhaarCheckout();
     else finalizeSale("CASH");
-  }, 130);
+  }, 150);
 }
 
-// Collapse morphing Pay options cleanly if user taps anywhere outside the checkout pill
+// Collapse morphing Pay options cleanly if user taps anywhere outside the checkout pill & floating total badge
 document.addEventListener("pointerdown", (ev) => {
   if (!morphPayExpanded) return;
   const shell = document.getElementById("billingCheckoutBar");
-  if (shell && !shell.contains(ev.target)) {
+  const floatRow = document.getElementById("mpExpandedAmountRow");
+  if (shell && !shell.contains(ev.target) && (!floatRow || !floatRow.contains(ev.target))) {
     setMorphPayOpen(false, true);
   }
 });
@@ -11654,8 +11694,8 @@ function renderPlanDotMatrix(daysLeft, planTier) {
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v34';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=34', './app.js?v=34']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v35';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=35', './app.js?v=35']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
