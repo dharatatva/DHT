@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>DukaanSathi - Saral Vyapaar App</title>
   <link rel="manifest" href='data:application/manifest+json,{"name":"DukaanSathi - Saral Vyapaar","short_name":"DukaanSathi","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#059669","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23059669%22/><text y=%22.9em%22 font-size=%2268%22 x=%2214%22>🏪</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
-  <link rel="stylesheet" href="style.css?v=28" />
+  <link rel="stylesheet" href="style.css?v=29" />
 </head>
 <body data-category="KIRANA">
 
@@ -1304,7 +1304,10 @@
   <div class="modal-sheet motion-sheet calc-sheet-modern">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3 id="calcModalTitle" class="profile-sheet-title">Quick Amount (+ ₹)</h3>
+      <div class="calc-head-left">
+        <h3 id="calcModalTitle" class="profile-sheet-title">Quick Amount (+ ₹)</h3>
+        <button type="button" id="calcVoiceModePill" class="calc-mode-chip" style="display:none;" onclick="cycleCalcVoiceOrderQuick()" title="Bolne ka order badlein">Rate×Qty ⇄</button>
+      </div>
       <button type="button" class="close-x" onclick="closeSpotlightCalc()" aria-label="Close">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -1313,9 +1316,15 @@
       </button>
     </div>
 
-    <div class="prod-name-capsule calc-name-capsule">
-      <input type="text" id="calcCustomNameInput" placeholder="Kachcha Saman (optional naam ya bol kar)" />
-      <button type="button" class="mic-mini prod-mic-btn" onclick="voiceFillKachchaCalc()" title="Bol Kar Naam Aur Rate" aria-label="Voice Calc">
+    <div id="calcNameCapsule" class="prod-name-capsule calc-name-capsule">
+      <input type="text" id="calcCustomNameInput" placeholder="Kachcha Saman (optional naam ya bol kar)" oninput="onCalcNameManualInput()" />
+      <button type="button" id="calcNameLockBtn" class="calc-lock-mini" style="display:none;" onclick="toggleCalcNameLock()" title="Item Naam Lock / Unlock Karein" aria-label="Lock Item Name">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+        </svg>
+      </button>
+      <button type="button" id="calcVoiceMicBtn" class="mic-mini prod-mic-btn" onclick="voiceFillKachchaCalc()" title="Bol Kar Naam Aur Rate" aria-label="Voice Calc">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
           <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
@@ -1323,6 +1332,18 @@
           <line x1="8" y1="23" x2="16" y2="23"></line>
         </svg>
       </button>
+    </div>
+
+    <!-- Live Voice Feedback Strip inside Calculator (Visible ONLY while Mic is Active or Showing Added Confirmation) -->
+    <div id="calcVoiceStrip" class="calc-voice-strip" style="display:none;">
+      <div class="calc-voice-left">
+        <span class="bill-voice-dot"></span>
+        <span id="calcVoiceStatusText">Sun raha hoon... bolein</span>
+      </div>
+      <div class="calc-voice-actions">
+        <button type="button" id="calcVoiceUndoBtn" class="calc-voice-undo" style="display:none;" onclick="undoLastCalcVoiceEntry()" title="Aakhiri voice entry wapas lein">↩ Undo</button>
+        <button type="button" class="calc-voice-done" onclick="stopCalcVoice()">Done ✓</button>
+      </div>
     </div>
 
     <!-- Left-Aligned Display so right-hand thumb typing NEVER covers the number! -->
@@ -1872,6 +1893,47 @@
             </div>
           </div>
 
+          <!-- Smart Voice Calculator Mode & Speaking Order (v29) -->
+          <div class="setting-row-modern stacked">
+            <div class="setting-row-top">
+              <div class="setting-row-left">
+                <span class="setting-icon-badge">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                    <line x1="12" y1="19" x2="12" y2="23"></line>
+                    <line x1="8" y1="23" x2="16" y2="23"></line>
+                  </svg>
+                </span>
+                <div>
+                  <div style="display:flex; align-items:center; gap:3px;">
+                    <span class="minimal-toggle-label">Voice Calculator</span>
+                    <button type="button" class="info-clean-btn" onclick="openFeatureInfo('VOICE_CALC')" title="Voice Calculator Jankari" aria-label="Voice Calculator Info">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                      </svg>
+                    </button>
+                  </div>
+                  <div id="calcVoiceModeSummaryText" class="setting-row-sub">Simple • 1 item bol kar bharein</div>
+                </div>
+              </div>
+              <select id="calcVoiceModeSelect" class="clean-mini-select" onchange="saveCalcVoiceSettings()" aria-label="Voice Calculator Mode">
+                <option value="SIMPLE">Simple</option>
+                <option value="MULTI_ITEM">Fast Multi-Item</option>
+                <option value="LOCK_BURST">Lock-Name Burst</option>
+              </select>
+            </div>
+            <div id="calcVoiceOrderRow" class="calc-voice-order-row" style="display:none;">
+              <span>Bolne Ka Order</span>
+              <select id="calcVoiceOrderSelect" class="clean-mini-select" onchange="saveCalcVoiceSettings()" aria-label="Voice Speaking Order">
+                <option value="RATE_QTY">Rate × Qty (250 ke 3)</option>
+                <option value="QTY_RATE">Qty × Rate (3 nag 250 ke)</option>
+              </select>
+            </div>
+          </div>
+
           <div class="setting-row-modern stacked">
             <div class="setting-row-top" style="cursor:pointer;" onclick="toggleCloudBackupEditor()">
               <div class="setting-row-left">
@@ -2382,6 +2444,6 @@
 <!-- Core Firebase SDK + Main App Logic -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
