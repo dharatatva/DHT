@@ -786,8 +786,7 @@ function openAppConfirmModal(opts = {}) {
   if (titleEl) titleEl.innerText = opts.title || "Confirm Karein";
   if (msgEl) msgEl.innerText = opts.message || "Kya aap aage badhna chahte hain?";
   if (okBtn) {
-    okBtn.innerText = opts.confirmText || "Confirm";
-    okBtn.className = "prod-btn-primary" + (opts.danger ? " danger" : "");
+    configureAppConfirmOkButton(okBtn, opts);
   }
   if (cancelBtn) cancelBtn.innerText = opts.cancelText || "Cancel";
 
@@ -911,6 +910,7 @@ function switchWelcomeAuthTab(tab, silent = false) {
   setWelcomeInlineMsg("onboardStep2Err", "");
   setWelcomeInlineMsg("loginStatusHint", "");
   setWelcomeInlineMsg("welcomeStaffHint", "");
+  syncLiquidGlidingTabs();
 }
 
 function nextOnboardStep() {
@@ -1187,6 +1187,7 @@ function setPinLockMode(mode) {
       ? `Aaj (${formatDateDDMMYYYY(getTodayKey())}) ka 6-digit staff code daalein`
       : "Malik ka 4-Digit PIN daalein";
   }
+  syncLiquidGlidingTabs();
 }
 
 function showPinOverlay(subtitle = "4-Digit PIN daal kar dukaan kholein", mode = "OWNER") {
@@ -2980,6 +2981,7 @@ function renderMyShopCatalog() {
   list = [...list].sort((a, b) => (a.name || "").localeCompare(b.name || "", "en", { sensitivity: "base" }));
 
   document.getElementById("shopCatalogTitle").innerText = String(list.length);
+  updateLiquidSearchBud("shopSearchInput", rawQuery, list.length, "item");
   document.getElementById("shopCatalogGrid").innerHTML = list.length === 0
     ? `<div class="parchi-empty" style="grid-column:span 4; padding:26px 8px;">Koi item nahi mila. Neeche <b>Scan</b> ya <b>+</b> se naya item jodein.</div>`
     : list.map(p => `
@@ -4286,6 +4288,7 @@ function triggerDirectVoiceBilling() {
 
   const statusEl = document.getElementById("liveVoiceStatusText");
   if (statusEl) statusEl.innerText = 'Ruk kar bhi bolein: "2 Parle ... aadha kilo Chini"';
+  startLiveVoiceWaveTimer();
 
   resetBillingVoiceSilenceTimer(7000);
   clearTimeout(voiceMaxDurationTimer);
@@ -4355,6 +4358,7 @@ function startVoiceLoop(SR) {
 
       if (interimBuf.trim() && statusEl) {
         statusEl.innerText = `🎙️ ${interimBuf.trim()}`;
+        pulseLiquidVoiceWave("liveVoiceWaveBars");
       }
     };
 
@@ -4399,6 +4403,7 @@ function stopDirectVoiceBilling() {
 }
 
 function cleanupVoiceUI() {
+  stopLiveVoiceWaveTimer();
   document.getElementById("liveVoiceStrip")?.classList.remove("active");
   document.getElementById("directVoiceMicBtn")?.classList.remove("listening");
   syncBillingFabVoiceOffset();
@@ -5528,8 +5533,9 @@ function showCalcVoiceStrip(text, state = "listening", autoHideMs = 0) {
   }
 
   txtEl.innerText = text;
-  strip.className = "calc-voice-strip" + (state === "done" ? " is-done" : "");
+  strip.className = "calc-voice-strip lg-wave-chamber is-compact" + (state === "done" ? " is-done" : "");
   strip.style.display = "flex";
+  if (state !== "done") pulseLiquidVoiceWave("calcVoiceWaveBars");
   if (undoBtn) {
     undoBtn.style.display = calcVoiceAddedUids.length > 0 ? "inline-flex" : "none";
   }
@@ -6595,7 +6601,12 @@ function renderBilling() {
             <div class="parchi-thumb">${thumb}</div>
             <span class="parchi-name-text">${item.isExchange ? '↩ ' : ''}${item.name}</span>
           </div>
-          <div class="qty-stepper"><button type="button" onclick="changeCartQty(${idx}, -1)">−</button><span>${item.qty}</span><button type="button" onclick="changeCartQty(${idx}, 1)">+</button></div>
+          <div class="qty-stepper${(lastQtyKick && lastQtyKick.uid === item.uid && (Date.now() - lastQtyKick.at) < 420) ? (lastQtyKick.dir > 0 ? ' kick-right' : ' kick-left') : ''}">
+            <button type="button" onclick="changeCartQty(${idx}, -1)">−</button>
+            <span>${item.qty}</span>
+            <button type="button" onclick="changeCartQty(${idx}, 1)">+</button>
+            ${(lastQtyKick && lastQtyKick.uid === item.uid && (Date.now() - lastQtyKick.at) < 420) ? `<span class="lg-step-pop${lastQtyKick.dir < 0 ? ' is-minus' : ''}">${lastQtyKick.dir > 0 ? '+1' : '−1'}</span>` : ''}
+          </div>
           <div class="parchi-price">${item.isExchange ? '-₹' + Math.abs(lineTotal) : '₹' + lineTotal}</div>
           <button type="button" class="del-only-btn" onclick="removeCartItem(${idx})" aria-label="Remove Item">${MINI_TRASH_SVG}</button>
         </div>
@@ -6660,6 +6671,7 @@ function renderBilling() {
     }
   });
 
+  updateLiquidSearchBud("billingGridSearchInput", rawQ, gridList.length, "item");
   document.getElementById("billingPhotoGrid").innerHTML = gridList.length === 0
     ? `<div class="parchi-empty" style="grid-column:span 4; padding:22px 8px;">Koi item nahi mila. <b>+</b> ya <b>Scan</b> use karein.</div>`
     : gridList.map(p => {
@@ -6680,11 +6692,16 @@ function renderBilling() {
       }).join("");
 }
 
+let lastQtyKick = null;
 function changeCartQty(idx, d) {
+  tapHaptic();
   playUiTick();
-  const n = Math.round((cart[idx].qty + d) * 100) / 100;
+  const item = cart[idx];
+  if (!item) return;
+  const n = Math.round((item.qty + d) * 100) / 100;
+  lastQtyKick = { uid: item.uid, dir: d > 0 ? 1 : -1, at: Date.now() };
   if (n <= 0) cart.splice(idx, 1);
-  else cart[idx].qty = n;
+  else item.qty = n;
   renderBilling();
 }
 function removeCartItem(idx) { playUndoTone(); cart.splice(idx, 1); renderBilling(); }
@@ -7743,6 +7760,7 @@ function openThermalReceiptModal(b) {
   const phoneInp = document.getElementById("walkinSharePhone");
   if (phoneInp) phoneInp.value = b.customerPhone || "";
   showReceiptShareStatus("", "ok", 0);
+  toggleReceiptShareBloom(false);
 
   const rows = b.items.map(i => `<div class="inv-table-row"><div style="font-weight:700;">${i.isExchange ? '↩ ' : ''}${i.name}</div><div style="text-align:center;">${i.qty}</div><div style="text-align:right;">₹${Math.abs(i.sell)}</div><div style="text-align:right; font-weight:800;">${i.isExchange ? '-₹' : '₹'}${Math.abs(Math.round(i.sell * i.qty * 10) / 10)}</div></div>`).join("");
   const sub = b.subtotal !== undefined ? b.subtotal : (b.origTotal || b.total);
@@ -8488,6 +8506,7 @@ async function renderSampleBillPreview(mode = "CASH") {
     const b = document.getElementById("sampleMode" + m + "Btn");
     if (b) b.classList.toggle("active", mode === m.toUpperCase());
   });
+  syncLiquidGlidingTabs();
 
   const loader = document.getElementById("sampleBillPreviewLoader");
   const imgEl = document.getElementById("sampleBillPreviewImg");
@@ -8769,6 +8788,7 @@ function switchSalesSubTab(tab) {
   if (tab === "SHEET") renderSalesDataSheet();
   if (tab === "CUSTOMERS") renderUnifiedCustomers();
   if (tab === "GALLA") renderGalla();
+  syncLiquidGlidingTabs();
 }
 
 function setSalesRangeFilter(range) {
@@ -8780,6 +8800,7 @@ function setSalesRangeFilter(range) {
     if (b) b.classList.toggle("active", k === salesRangeFilter);
   });
   renderSalesDataSheet();
+  syncLiquidGlidingTabs();
 }
 
 function setSalesBillFilter(mode) {
@@ -8906,6 +8927,7 @@ function renderSalesDataSheet() {
       ? `${allBills.length} bills`
       : `${filtered.length} / ${allBills.length}`;
   }
+  updateLiquidSearchBud("salesBillSearchInput", qRaw, filtered.length, "bill");
 
   const listEl = document.getElementById("billHistoryList");
   if (!allBills.length) {
@@ -9084,6 +9106,7 @@ function renderUnifiedCustomers() {
     const supps = (shop.suppliers || []).filter(s => !q || (s.name || "").toLowerCase().includes(q) || (s.phone || "").includes(rawQ));
     const totDue = round2Money(supps.reduce((s, x) => s + (Number(x.balance) || 0), 0));
     if (sumCount) sumCount.innerText = `${supps.length} agencies`;
+    updateLiquidSearchBud("crmSearchInput", rawQ, supps.length, "agency");
     if (sumTotal) sumTotal.innerText = "₹ " + Math.round(totDue).toLocaleString("en-IN");
 
     listEl.innerHTML = supps.length === 0
@@ -9121,6 +9144,7 @@ function renderUnifiedCustomers() {
 
   const totUdhaar = round2Money(custs.reduce((s, c) => s + (Number(c.balance) || 0), 0));
   if (sumCount) sumCount.innerText = `${custs.length} grahak`;
+  updateLiquidSearchBud("crmSearchInput", rawQ, custs.length, "grahak");
   if (sumTotal) sumTotal.innerText = "₹ " + Math.round(totUdhaar).toLocaleString("en-IN");
 
   const WA_MINI_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.96 1.38-.51.08-1.15.11-1.85-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.37 1.46.3.15.47.12.65-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.5.22.57.35.08.13.08.73-.16 1.41z"/></svg>`;
@@ -9750,6 +9774,7 @@ function switchProfileTab(tab, silent = false) {
     if (tabBtn) tabBtn.className = "profile-seg-opt" + (tab === t.toUpperCase() ? " active" : "");
     if (paneEl) paneEl.style.display = tab === t.toUpperCase() ? "flex" : "none";
   });
+  syncLiquidGlidingTabs();
 }
 
 function toggleSoundMuteMinimal() {
@@ -10548,6 +10573,7 @@ function switchInsightsTab(tab) {
   if (isStaffMode && tab === "PROFIT") tab = "SELLING";
   activeInsightsTab = ["SELLING", "PROFIT", "DEAD"].includes(tab) ? tab : "SELLING";
   renderStoreInsightsModal();
+  syncLiquidGlidingTabs();
 }
 
 function toggleDeadStockSaleTag(prodId) {
@@ -10899,6 +10925,7 @@ function openModal(id) {
   const el = document.getElementById(id);
   if (!el) return;
   el.classList.add("open");
+  requestAnimationFrame(() => syncLiquidGlidingTabs(el));
   syncMotionBackdropState();
   if (id === "ordersModal") renderOrdersModal();
 }
@@ -11056,12 +11083,14 @@ function submitCustomerWhatsAppOrder() {
 
 function renderAll() {
   applyCategoryThemeAttribute();
+  applyLiquidThemeUI();
   renderTopHeader();
   renderMyShopCatalog();
   renderBilling();
   renderSalesDataSheet();
   renderUnifiedCustomers();
   renderGalla();
+  requestAnimationFrame(() => syncLiquidGlidingTabs());
 }
 
 window.addEventListener("online", syncToCloud);
@@ -11131,10 +11160,380 @@ window.addEventListener("offline", () => setSyncDot("off"));
   document.head.appendChild(st);
 })();
 
+
+/* ==================== v33 SMOKED OPTICAL LIQUID GLASS ENGINE (SOLAR/LUNAR, GLIDING TABS, LIVE WAVE, SEARCH BUD, HOLD DELETE, SLIDE CLOSE DAY, SHARE BLOOM) ==================== */
+let liquidThemeMode = localStorage.getItem("dukaanThemeMode") === "lunar" ? "lunar" : "solar";
+let liveVoiceTimerInterval = null;
+let liveVoiceStartedAt = 0;
+
+const LG_SUN_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
+const LG_MOON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
+
+function applyLiquidThemeUI() {
+  const isLunar = liquidThemeMode === "lunar";
+  document.body.setAttribute("data-theme", liquidThemeMode);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute("content", isLunar ? "#070a10" : "#059669");
+
+  const headerIcon = document.getElementById("headerThemeOrbIcon");
+  if (headerIcon) headerIcon.innerHTML = isLunar ? LG_MOON_SVG : LG_SUN_SVG;
+
+  const swBtn = document.getElementById("settingsThemeEclipseBtn");
+  const swLbl = document.getElementById("eclipseSwitchLabel");
+  const subLbl = document.getElementById("themeModeSubLabel");
+  if (swBtn) {
+    swBtn.classList.toggle("is-lunar", isLunar);
+    swBtn.setAttribute("aria-checked", isLunar ? "true" : "false");
+  }
+  if (swLbl) swLbl.innerText = isLunar ? "Lunar" : "Solar";
+  if (subLbl) subLbl.innerText = isLunar ? "Lunar Eclipse • Smoked Glass" : "Solar • Crisp Day Glass";
+}
+
+function toggleLiquidTheme() {
+  tapHaptic();
+  playUiTick();
+  liquidThemeMode = liquidThemeMode === "lunar" ? "solar" : "lunar";
+  try { localStorage.setItem("dukaanThemeMode", liquidThemeMode); } catch (e) {}
+  applyLiquidThemeUI();
+  requestAnimationFrame(() => syncLiquidGlidingTabs());
+}
+
+/* 1. Gliding Specular Capsule Tabs Controller */
+const LG_TAB_CONTAINERS = ".sales-seg-tabs, .sales-range-pills, .profile-seg-tabs, .welcome-seg-tabs, .lock-mode-switch, .sample-preview-tabs";
+const lgGlideTimers = new WeakMap();
+
+function syncLiquidGlidingTabs(root = document) {
+  const scope = root && root.querySelectorAll ? root : document;
+  const containers = [];
+  if (scope !== document && scope.matches && scope.matches(LG_TAB_CONTAINERS)) {
+    containers.push(scope);
+  }
+  scope.querySelectorAll(LG_TAB_CONTAINERS).forEach(el => containers.push(el));
+
+  containers.forEach(box => {
+    if (!box || box.offsetParent === null) return;
+    const activeBtn = box.querySelector(".active");
+    if (!activeBtn || activeBtn.offsetWidth <= 0) return;
+
+    let thumb = box.querySelector(":scope > .lg-glide-thumb");
+    if (!thumb) {
+      thumb = document.createElement("span");
+      thumb.className = "lg-glide-thumb";
+      thumb.setAttribute("aria-hidden", "true");
+      box.insertBefore(thumb, box.firstChild);
+    }
+
+    const prevLeft = thumb.dataset.lastLeft;
+    const nextLeft = String(activeBtn.offsetLeft);
+    const nextTop = activeBtn.offsetTop;
+    const nextW = activeBtn.offsetWidth;
+    const nextH = activeBtn.offsetHeight;
+
+    thumb.style.width = nextW + "px";
+    thumb.style.height = nextH + "px";
+    thumb.style.transform = `translate3d(${activeBtn.offsetLeft - 4}px, ${nextTop - 4}px, 0)`;
+
+    if (!thumb.classList.contains("is-ready")) {
+      requestAnimationFrame(() => thumb.classList.add("is-ready"));
+    } else if (prevLeft !== undefined && prevLeft !== nextLeft) {
+      thumb.classList.add("is-gliding");
+      clearTimeout(lgGlideTimers.get(thumb));
+      lgGlideTimers.set(thumb, setTimeout(() => thumb.classList.remove("is-gliding"), 260));
+    }
+    thumb.dataset.lastLeft = nextLeft;
+  });
+}
+
+window.addEventListener("resize", () => requestAnimationFrame(() => syncLiquidGlidingTabs()));
+
+/* 2. Live Search Bud Controller */
+function updateLiquidSearchBud(inputId, rawQuery, count, singularUnit = "item") {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const bar = inp.closest(".search-bar");
+  if (!bar) return;
+
+  let bud = bar.querySelector(":scope > .lg-search-bud");
+  if (!bud) {
+    bud = document.createElement("div");
+    bud.className = "lg-search-bud";
+    bud.innerHTML = `<span class="lg-search-bud-dot"></span><span class="lg-search-bud-label"></span>`;
+    bar.appendChild(bud);
+  }
+
+  const q = String(rawQuery || "").trim();
+  if (!q) {
+    bud.classList.remove("show");
+    return;
+  }
+
+  const plural = count === 1
+    ? singularUnit
+    : (singularUnit === "agency" ? "agencies" : (singularUnit === "grahak" ? "grahak" : singularUnit + "s"));
+  const lbl = bud.querySelector(".lg-search-bud-label");
+  if (lbl) lbl.innerText = count > 0 ? `${count} ${plural}` : "0 mila";
+  bud.classList.toggle("is-zero", count === 0);
+  bud.classList.add("show");
+}
+
+/* 3. Live Wave Voice Timer & Amplitude Pulse */
+function startLiveVoiceWaveTimer() {
+  stopLiveVoiceWaveTimer();
+  liveVoiceStartedAt = Date.now();
+  const timerEl = document.getElementById("liveVoiceTimer");
+  if (timerEl) timerEl.innerText = "0:00";
+  liveVoiceTimerInterval = setInterval(() => {
+    const secs = Math.floor((Date.now() - liveVoiceStartedAt) / 1000);
+    const m = Math.floor(secs / 60);
+    const s = String(secs % 60).padStart(2, "0");
+    if (timerEl) timerEl.innerText = `${m}:${s}`;
+  }, 500);
+}
+
+function stopLiveVoiceWaveTimer() {
+  if (liveVoiceTimerInterval) {
+    clearInterval(liveVoiceTimerInterval);
+    liveVoiceTimerInterval = null;
+  }
+}
+
+function pulseLiquidVoiceWave(barsId) {
+  const bars = document.getElementById(barsId);
+  if (!bars) return;
+  bars.style.setProperty("--wave-boost", "1.35");
+  clearTimeout(bars._boostT);
+  bars._boostT = setTimeout(() => {
+    bars.style.setProperty("--wave-boost", "1");
+  }, 260);
+}
+
+/* 4. Hold-to-Delete Molten Ruby Wave Controller (0% Accidental Deletes!) */
+function bindLiquidHoldButton(btn, onComplete, holdMs = 760) {
+  if (!btn) return;
+  if (btn._lgHoldCleanup) btn._lgHoldCleanup();
+
+  let rafId = null;
+  let startTime = 0;
+  let holding = false;
+  let completed = false;
+  const fillEl = btn.querySelector(".lg-hold-fill");
+  const textEl = btn.querySelector(".lg-hold-text");
+  const baseLabel = btn.getAttribute("data-hold-label") || (textEl ? textEl.innerText : "Hold to Delete");
+
+  const resetVisual = (showHint = false) => {
+    holding = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    btn.classList.remove("is-holding", "is-tremor", "is-confirmed");
+    if (fillEl) {
+      fillEl.style.transition = "width 0.22s ease";
+      fillEl.style.width = "0%";
+    }
+    if (showHint && textEl && !completed) {
+      textEl.innerText = "Hold karke rakhein...";
+      clearTimeout(btn._hintT);
+      btn._hintT = setTimeout(() => {
+        if (textEl) textEl.innerText = baseLabel;
+      }, 1150);
+    } else if (textEl && !completed) {
+      textEl.innerText = baseLabel;
+    }
+  };
+
+  const step = (ts) => {
+    if (!holding) return;
+    const elapsed = ts - startTime;
+    const pct = Math.min(1, elapsed / holdMs);
+    if (fillEl) {
+      fillEl.style.transition = "none";
+      fillEl.style.width = (pct * 100).toFixed(1) + "%";
+    }
+    if (pct >= 0.52) btn.classList.add("is-tremor");
+    if (pct >= 1) {
+      holding = false;
+      completed = true;
+      btn.classList.remove("is-tremor");
+      btn.classList.add("is-confirmed");
+      if (textEl) textEl.innerText = "✓ Confirmed";
+      tapHaptic();
+      playUndoTone();
+      setTimeout(() => {
+        completed = false;
+        resetVisual(false);
+        if (typeof onComplete === "function") onComplete();
+      }, 140);
+      return;
+    }
+    rafId = requestAnimationFrame(step);
+  };
+
+  const onDown = (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    ev.preventDefault();
+    completed = false;
+    holding = true;
+    startTime = performance.now();
+    tapHaptic();
+    btn.classList.add("is-holding");
+    if (textEl) textEl.innerText = "Hold...";
+    rafId = requestAnimationFrame(step);
+  };
+
+  const onUpOrCancel = () => {
+    if (!holding) return;
+    const elapsed = performance.now() - startTime;
+    resetVisual(elapsed < 260);
+  };
+
+  btn.addEventListener("pointerdown", onDown);
+  btn.addEventListener("pointerup", onUpOrCancel);
+  btn.addEventListener("pointerleave", onUpOrCancel);
+  btn.addEventListener("pointercancel", onUpOrCancel);
+  btn.onclick = (ev) => ev.preventDefault();
+
+  btn._lgHoldCleanup = () => {
+    resetVisual(false);
+    btn.removeEventListener("pointerdown", onDown);
+    btn.removeEventListener("pointerup", onUpOrCancel);
+    btn.removeEventListener("pointerleave", onUpOrCancel);
+    btn.removeEventListener("pointercancel", onUpOrCancel);
+    btn._lgHoldCleanup = null;
+  };
+}
+
+function configureAppConfirmOkButton(okBtn, opts) {
+  if (!okBtn) return;
+  if (okBtn._lgHoldCleanup) okBtn._lgHoldCleanup();
+
+  const label = opts.confirmText || "Confirm";
+  if (opts.danger) {
+    okBtn.className = "prod-btn-primary danger lg-hold-btn";
+    okBtn.setAttribute("data-hold-label", `Hold: ${label}`);
+    okBtn.innerHTML = `<span class="lg-hold-fill" aria-hidden="true"></span><span class="lg-hold-content"><span class="lg-hold-text">Hold: ${label}</span></span>`;
+    bindLiquidHoldButton(okBtn, () => runAppConfirmAction(), 720);
+  } else {
+    okBtn.className = "prod-btn-primary";
+    okBtn.removeAttribute("data-hold-label");
+    okBtn.innerText = label;
+    okBtn.onclick = runAppConfirmAction;
+  }
+}
+
+/* 5. Slide-to-Confirm Emerald Caustic Track (Close Day & Save) */
+function initCloseDaySlideToConfirm() {
+  const track = document.getElementById("closeDaySlideTrack");
+  const puck = document.getElementById("closeDaySlidePuck");
+  const wake = document.getElementById("closeDaySlideWake");
+  const label = document.getElementById("closeDaySlideLabel");
+  if (!track || !puck || !wake || track.dataset.slideInit === "1") return;
+  track.dataset.slideInit = "1";
+
+  let dragging = false;
+  let startX = 0;
+  let maxDist = 1;
+  let curDist = 0;
+
+  const setVisual = (dist) => {
+    const pct = Math.max(0, Math.min(1, dist / maxDist));
+    puck.style.transform = `translate3d(${dist}px, 0, 0)`;
+    wake.style.width = (48 + dist) + "px";
+    wake.style.opacity = String(0.18 + pct * 0.82);
+    if (label) label.style.opacity = String(Math.max(0.15, 1 - pct * 1.25));
+    track.setAttribute("aria-valuenow", String(Math.round(pct * 100)));
+  };
+
+  const resetSlider = () => {
+    track.classList.remove("is-dragging", "is-complete");
+    track.classList.add("is-snapping");
+    curDist = 0;
+    setVisual(0);
+    if (label) {
+      label.innerText = "Slide to Close Day & Save →";
+      label.style.opacity = "1";
+    }
+    setTimeout(() => track.classList.remove("is-snapping"), 360);
+  };
+
+  const onDown = (ev) => {
+    if (isStaffMode) return;
+    dragging = true;
+    track.classList.remove("is-snapping", "is-complete");
+    track.classList.add("is-dragging");
+    maxDist = Math.max(40, track.clientWidth - puck.offsetWidth - 8);
+    startX = ev.clientX - curDist;
+    try { track.setPointerCapture(ev.pointerId); } catch (e) {}
+    tapHaptic();
+  };
+
+  const onMove = (ev) => {
+    if (!dragging) return;
+    curDist = Math.max(0, Math.min(maxDist, ev.clientX - startX));
+    setVisual(curDist);
+  };
+
+  const onEnd = () => {
+    if (!dragging) return;
+    dragging = false;
+    track.classList.remove("is-dragging");
+    const pct = curDist / maxDist;
+    if (pct >= 0.80) {
+      track.classList.add("is-snapping", "is-complete");
+      curDist = maxDist;
+      setVisual(maxDist);
+      if (label) {
+        label.innerText = "✓ Closing Day...";
+        label.style.opacity = "1";
+      }
+      tapHaptic();
+      playAddChime();
+      setTimeout(() => {
+        requestCloseDayAndRollover();
+        setTimeout(resetSlider, 450);
+      }, 180);
+    } else {
+      resetSlider();
+    }
+  };
+
+  track.addEventListener("pointerdown", onDown);
+  track.addEventListener("pointermove", onMove);
+  track.addEventListener("pointerup", onEnd);
+  track.addEventListener("pointercancel", onEnd);
+  track.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      requestCloseDayAndRollover();
+    }
+  });
+}
+
+/* 6. Share Bloom Orbs Controller (Bill Receipt) */
+function toggleReceiptShareBloom(forceState = null) {
+  const wrap = document.getElementById("receiptShareBloomWrap");
+  const orbs = document.getElementById("receiptShareBloomOrbs");
+  if (!wrap) return;
+  const next = forceState === null ? !wrap.classList.contains("is-bloom-open") : !!forceState;
+  if (forceState === null) {
+    tapHaptic();
+    playUiTick();
+  }
+  wrap.classList.toggle("is-bloom-open", next);
+  if (orbs) orbs.setAttribute("aria-hidden", next ? "false" : "true");
+}
+
+function initLiquidGlassInteractions() {
+  applyLiquidThemeUI();
+  const prodHoldBtn = document.getElementById("prodHoldDeleteBtn");
+  if (prodHoldBtn) {
+    bindLiquidHoldButton(prodHoldBtn, () => requestDeleteEditingProduct(), 760);
+  }
+  initCloseDaySlideToConfirm();
+  requestAnimationFrame(() => syncLiquidGlidingTabs());
+}
+
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v31';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=31', './app.js?v=31']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v33';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=33', './app.js?v=33']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
@@ -11148,6 +11547,7 @@ const staffParam = urlParams.get("staff");
 if (storeParam && storeParam.replace(/\D/g, "").length >= 10) {
   initPublicCustomerStore(storeParam.replace(/\D/g, ""));
 } else {
+  initLiquidGlassInteractions();
   renderAll();
   if (staffParam && /^\d{6}$/.test(staffParam.trim())) {
     verifyAndLoginStaffCode(staffParam.trim(), true);
