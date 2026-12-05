@@ -6583,11 +6583,16 @@ function renderBilling() {
     parchi.innerHTML = `<div class="parchi-empty">Parchi khali hai • Item tap karein ya <b>Scan</b> / <b>Mic</b> dabayein</div>`;
     checkoutBar.classList.remove("show");
     loyaltyStrip.classList.remove("show");
+    const mpPtsRowEmpty = document.getElementById("mpPtsFloatRow");
+    if (mpPtsRowEmpty) mpPtsRowEmpty.style.display = "none";
+    setMorphPayOpen(false, true);
   } else {
     if (activeViewName === "billing") {
       checkoutBar.classList.add("show");
+      const mpPtsRow = document.getElementById("mpPtsFloatRow");
+      if (mpPtsRow) mpPtsRow.style.display = shop.loyaltyEnabled ? "flex" : "none";
       ptsBtn.style.display = shop.loyaltyEnabled ? "inline-flex" : "none";
-      ptsBtn.className = "pts-mini-pill" + (isLoyaltyDrawerOpen ? " active" : "");
+      ptsBtn.className = "pts-mini-pill mp-pts-chip" + (isLoyaltyDrawerOpen ? " active" : "");
       loyaltyStrip.classList.toggle("show", !!(shop.loyaltyEnabled && isLoyaltyDrawerOpen));
     }
     const rowsHtml = cart.map((item, idx) => {
@@ -8898,7 +8903,7 @@ function renderSalesDataSheet() {
   document.getElementById("sevenDayChartBox").innerHTML = days.map(d => {
     const lbl = d.amt >= 1000 ? "₹" + (d.amt / 1000).toFixed(1) + "k" : "₹" + d.amt;
     const hPct = d.amt > 0 ? Math.max(12, Math.round((d.amt / maxA) * 78)) : 6;
-    return `<div class="bar-col"><div class="bar-amt">${lbl}</div><div class="bar-fill ${d.isToday ? 'today' : ''}" style="height:${hPct}%;"></div><div class="bar-day">${d.day}</div></div>`;
+    return `<div class="bar-col${d.isToday ? ' is-today-col' : ''}"><div class="bar-amt">${lbl}</div><div class="bar-fill ${d.isToday ? 'today' : ''}" style="height:${hPct}%;"></div><div class="bar-day">${d.day}</div></div>`;
   }).join("");
 
   // Smart Bills List + Filter Chips + Inline Search + Owner-Protected Delete
@@ -9527,6 +9532,7 @@ function calcGalla() {
   if (subCh) subCh.innerText = "₹ " + chillar;
 
   lastGallaCounted = counted;
+  renderGallaDotMatrix(counted, g.expected);
   const diff = counted - g.expected;
   const box = document.getElementById("gallaVerdict");
   if (!box) return;
@@ -9862,6 +9868,7 @@ function renderProfileModal() {
   if (staffQuotaHint) staffQuotaHint.innerText = `Staff limit: ${shop.maxStaffAllowed || 1} active device(s)`;
   const daysLeftEl = document.getElementById("trialDaysLeftVal");
   if (daysLeftEl) daysLeftEl.innerText = shop.daysLeft;
+  renderPlanDotMatrix(shop.daysLeft, shop.planTier);
 
   const isTrial = !shop.planTier || shop.planTier === "TRIAL";
   ["Starter", "Business", "Pro"].forEach(tier => {
@@ -11530,10 +11537,125 @@ function initLiquidGlassInteractions() {
   requestAnimationFrame(() => syncLiquidGlidingTabs());
 }
 
+
+/* ==================== v34 NESTED MORPHING PILL CHECKOUT + DYNAMIC ISLAND DOT-MATRIX ENGINE ==================== */
+let morphPayExpanded = false;
+let morphPayActionTimer = null;
+
+function setMorphPayOpen(open, silent = false) {
+  const shell = document.getElementById("billingCheckoutBar");
+  const optsWrap = document.getElementById("mpPayOptionsGroup");
+  const next = !!open;
+  if (!silent && next !== morphPayExpanded) {
+    tapHaptic();
+    playUiTick();
+  }
+  morphPayExpanded = next;
+  if (shell) shell.classList.toggle("is-pay-open", next);
+  if (optsWrap) optsWrap.setAttribute("aria-hidden", next ? "false" : "true");
+
+  if (next) {
+    const cashBtn = document.getElementById("mpOptCash");
+    if (cashBtn) moveMorphSubThumb(cashBtn, true);
+  }
+}
+
+function onMorphAmountTap() {
+  tapHaptic();
+  playUiTick();
+  if (morphPayExpanded) {
+    setMorphPayOpen(false, true);
+    return;
+  }
+  openBargainModal();
+}
+
+function moveMorphSubThumb(targetBtn, instant = false) {
+  const group = document.getElementById("mpPayOptionsGroup");
+  const thumb = document.getElementById("mpSubThumb");
+  if (!group || !thumb || !targetBtn) return;
+
+  group.querySelectorAll(".mp-sub-opt").forEach(b => b.classList.toggle("active", b === targetBtn));
+  const idx = Array.from(group.querySelectorAll(".mp-sub-opt")).indexOf(targetBtn);
+  const safeIdx = idx >= 0 ? idx : 0;
+  if (instant) {
+    thumb.style.transition = "none";
+    thumb.style.transform = `translate3d(${safeIdx * 100}%, 0, 0)`;
+    requestAnimationFrame(() => { thumb.style.transition = ""; });
+  } else {
+    thumb.style.transform = `translate3d(${safeIdx * 100}%, 0, 0)`;
+  }
+}
+
+function selectMorphPayOption(mode, btnEl) {
+  tapHaptic();
+  playUiTick();
+  if (btnEl) moveMorphSubThumb(btnEl, false);
+
+  clearTimeout(morphPayActionTimer);
+  morphPayActionTimer = setTimeout(() => {
+    setMorphPayOpen(false, true);
+    if (mode === "ONLINE") startOnlineQrCheckout();
+    else if (mode === "UDHAAR") openUdhaarCheckout();
+    else finalizeSale("CASH");
+  }, 130);
+}
+
+// Collapse morphing Pay options cleanly if user taps anywhere outside the checkout pill
+document.addEventListener("pointerdown", (ev) => {
+  if (!morphPayExpanded) return;
+  const shell = document.getElementById("billingCheckoutBar");
+  if (shell && !shell.contains(ev.target)) {
+    setMorphPayOpen(false, true);
+  }
+});
+
+/* Dynamic Island Dot-Matrix Progress (Galla Match & My Plan) */
+function renderGallaDotMatrix(counted, expected) {
+  const box = document.getElementById("gallaDotMatrix");
+  const lbl = document.getElementById("gallaPctLabel");
+  if (!box) return;
+
+  const totalDots = 20;
+  let pct = 0;
+  let isOver = false;
+  if (expected <= 0) {
+    pct = counted > 0 ? 100 : 100;
+  } else {
+    pct = Math.round((counted / expected) * 100);
+    isOver = counted > expected;
+  }
+  const clampedPct = Math.max(0, Math.min(100, pct));
+  const litCount = expected <= 0 ? (counted === 0 ? 20 : 20) : Math.round((clampedPct / 100) * totalDots);
+
+  if (lbl) lbl.innerText = `${Math.max(0, pct)}%`;
+
+  let htmlStr = "";
+  for (let i = 0; i < totalDots; i++) {
+    const cls = i < litCount ? (isOver ? "di-dot is-lit is-over" : "di-dot is-lit") : "di-dot";
+    htmlStr += `<span class="${cls}"></span>`;
+  }
+  box.innerHTML = htmlStr;
+}
+
+function renderPlanDotMatrix(daysLeft, planTier) {
+  const box = document.getElementById("planDotMatrix");
+  if (!box) return;
+  const totalDots = 14;
+  const baseSpan = (!planTier || planTier === "TRIAL") ? 14 : 30;
+  const ratio = Math.max(0, Math.min(1, (Number(daysLeft) || 0) / baseSpan));
+  const lit = Math.max(0, Math.min(totalDots, Math.round(ratio * totalDots)));
+  let out = "";
+  for (let i = 0; i < totalDots; i++) {
+    out += `<span class="di-dot${i < lit ? " is-lit" : ""}"></span>`;
+  }
+  box.innerHTML = out;
+}
+
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v33';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=33', './app.js?v=33']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v34';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=34', './app.js?v=34']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
