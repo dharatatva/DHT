@@ -9334,3 +9334,654 @@ body[data-theme="lunar"] .mp-pay-sub {
 .pin-key {
   border-radius: 18px !important;
 }
+
+/* ==========================================================================================
+   v35 UNIFIED MONOCHROME LIQUID GLASS • FULL-WIDTH MORPH PAY • MORPH BOTTOM DOCK • INLINE TICK FORMS
+   ========================================================================================== */
+
+/* ==================== 1. MAKE BILL MORPHING CHECKOUT v35 (FLOATING TOTAL BUD + FULL-WIDTH PAY PILL) ==================== */
+.mp-expanded-amt-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 4px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 10px, 0) scale(0.92);
+  transition:
+    max-height 0.28s var(--ease-smooth),
+    opacity 0.22s ease,
+    transform 0.34s var(--ease-spring);
+}
+.mp-expanded-amt-row.show {
+  max-height: 44px;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.mp-expanded-amt-pill {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  transition: transform 0.14s var(--ease-spring);
+}
+.mp-expanded-amt-pill:active {
+  transform: scale(0.95);
+}
+.mp-expanded-amt-pill .mp-exp-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748b;
+}
+.mp-expanded-amt-pill strong {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -0.35px;
+  font-variant-numeric: tabular-nums;
+}
+body[data-theme="lunar"] .mp-expanded-amt-pill {
+  background: rgba(15, 21, 35, 0.92);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+body[data-theme="lunar"] .mp-expanded-amt-pill .mp-exp-label {
+  color: #94a3b8;
+}
+
+/* Full-width obsidian expansion when Pay is open (ZERO squished amount!) */
+.mp-checkout-shell.is-pay-open .mp-active-bg {
+  left: 4px !important;
+  width: calc(100% - 8px) !important;
+}
+.mp-checkout-shell.is-pay-open .mp-amount-slot {
+  flex: 0 0 0% !important;
+  width: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden;
+}
+.mp-checkout-shell.is-pay-open .mp-pay-slot {
+  flex: 1 0 100% !important;
+}
+
+.mp-pay-nested {
+  position: absolute;
+  inset: 4px;
+  display: flex !important;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 3px 2px 2px !important;
+}
+.mp-pay-back-orb {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.11);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s var(--ease-spring), background-color 0.16s ease;
+}
+.mp-pay-back-orb:active {
+  transform: scale(0.9);
+  background: rgba(255, 255, 255, 0.22);
+}
+.mp-pay-options-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+}
+.mp-pay-options-track .mp-sub-thumb {
+  opacity: 0;
+  transition: transform 0.28s var(--ease-spring), opacity 0.16s ease;
+}
+.mp-pay-options-track .mp-sub-thumb.is-visible {
+  opacity: 1;
+}
+.mp-pay-options-track .mp-sub-opt {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: rgba(248, 250, 252, 0.92);
+}
+.mp-pay-options-track .mp-sub-opt.active {
+  color: #07090e;
+  font-weight: 900;
+}
+
+/* ==================== 2. SOLAR LIGHT GLASS UNIFICATION (MY PROFILE + MY SALES + MONOCHROME PLANS) ==================== */
+body[data-theme="solar"] .sales-hero-card,
+body[data-theme="solar"] .sales-chart-card,
+body[data-theme="solar"] .galla-hero-card,
+body[data-theme="solar"] .plan-status-modern.di-obsidian-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.085) !important;
+  border-radius: 26px !important;
+  color: #0f172a !important;
+  box-shadow:
+    0 10px 28px -10px rgba(15, 23, 42, 0.1),
+    0 2px 6px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+}
+
+/* Solar Light Glass: Bikri Hero */
+body[data-theme="solar"] .sales-hero-card .sales-kicker {
+  color: #64748b;
+}
+body[data-theme="solar"] .sales-hero-card .sales-hero-amount {
+  color: #0f172a;
+}
+body[data-theme="solar"] .sales-hero-card .sales-hero-profit {
+  color: #059669;
+}
+body[data-theme="solar"] .sales-hero-card .sales-eye-inline {
+  color: #64748b;
+}
+body[data-theme="solar"] .sales-hero-card .sales-margin-note {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+body[data-theme="solar"] .sales-hero-card .sales-split-3 {
+  border-top-color: rgba(15, 23, 42, 0.08);
+}
+body[data-theme="solar"] .sales-hero-card .sales-split-item {
+  background: rgba(15, 23, 42, 0.035);
+  border-color: rgba(15, 23, 42, 0.06);
+}
+body[data-theme="solar"] .sales-hero-card .sales-split-label {
+  color: #475569;
+}
+body[data-theme="solar"] .sales-hero-card .sales-split-item strong {
+  color: #0f172a;
+}
+body[data-theme="solar"] .sales-hero-card .sales-extra-strip {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.07);
+  color: #475569;
+}
+
+/* Solar Light Glass: 7-Day Activity Card */
+body[data-theme="solar"] .sales-chart-card .sales-section-title {
+  color: #0f172a;
+}
+body[data-theme="solar"] .sales-chart-card .sales-section-sub,
+body[data-theme="solar"] .sales-chart-card .bar-amt {
+  color: #64748b;
+}
+body[data-theme="solar"] .sales-chart-card .bar-fill {
+  background: rgba(15, 23, 42, 0.14);
+}
+body[data-theme="solar"] .sales-chart-card .bar-fill.today {
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+}
+body[data-theme="solar"] .sales-chart-card .bar-day {
+  color: #64748b;
+}
+body[data-theme="solar"] .sales-chart-card .bar-col.is-today-col .bar-day {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
+}
+
+/* Solar Light Glass: Galla Hero + Dot-Matrix */
+body[data-theme="solar"] .galla-hero-card .sales-kicker {
+  color: #64748b !important;
+}
+body[data-theme="solar"] .galla-hero-card .galla-expected-val {
+  color: #0f172a;
+}
+body[data-theme="solar"] .galla-hero-card .galla-formula-line {
+  color: #475569;
+}
+body[data-theme="solar"] .galla-hero-card .sales-mini-share-btn {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #0f172a;
+}
+body[data-theme="solar"] .di-matrix-wrap {
+  border-top-color: rgba(15, 23, 42, 0.08);
+}
+body[data-theme="solar"] .di-matrix-head {
+  color: #475569;
+}
+body[data-theme="solar"] .di-matrix-head strong {
+  color: #0f172a;
+}
+body[data-theme="solar"] .di-dot {
+  background: rgba(15, 23, 42, 0.13);
+}
+body[data-theme="solar"] .di-dot.is-lit {
+  background: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.24);
+}
+body[data-theme="solar"] .di-dot.is-over {
+  background: #059669;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.35);
+}
+
+/* Solar Light Glass: My Plan Status Card */
+body[data-theme="solar"] .plan-status-modern.di-obsidian-card .plan-active-title {
+  color: #0f172a;
+}
+body[data-theme="solar"] .plan-status-modern.di-obsidian-card .plan-active-sub {
+  color: #64748b;
+}
+body[data-theme="solar"] .plan-status-modern.di-obsidian-card .plan-days-badge {
+  background: #0f172a;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+}
+body[data-theme="solar"] .plan-status-modern.di-obsidian-card .plan-days-badge strong,
+body[data-theme="solar"] .plan-status-modern.di-obsidian-card .plan-days-badge span {
+  color: #ffffff;
+}
+
+/* Monochrome Luxury Plan Tiles (Zero Multi-Color Rainbow Clutter!) */
+.plan-tier-tag.starter,
+.plan-tier-tag.business,
+.plan-tier-tag.pro {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #334155 !important;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+}
+body[data-theme="lunar"] .plan-tier-tag.starter,
+body[data-theme="lunar"] .plan-tier-tag.business,
+body[data-theme="lunar"] .plan-tier-tag.pro {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.plan-tile-btn.starter,
+.plan-tile-btn.business,
+.plan-tile-btn.pro {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
+  box-shadow: none !important;
+}
+body[data-theme="lunar"] .plan-tile-btn.starter,
+body[data-theme="lunar"] .plan-tile-btn.business,
+body[data-theme="lunar"] .plan-tile-btn.pro {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+/* Highlight Recommended (Business) or Active Plan with Solid Obsidian Morph Pill */
+#planCardBusiness .plan-tile-btn,
+.plan-tile-modern.active-plan .plan-tile-btn {
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%) !important;
+  color: #ffffff !important;
+  border-color: #07090e !important;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22) !important;
+}
+body[data-theme="lunar"] #planCardBusiness .plan-tile-btn,
+body[data-theme="lunar"] .plan-tile-modern.active-plan .plan-tile-btn {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #ffffff !important;
+}
+.plan-tile-modern.active-plan {
+  border-color: #0f172a !important;
+  background: linear-gradient(180deg, #ffffff 0%, rgba(15, 23, 42, 0.03) 100%) !important;
+  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.16) !important;
+}
+body[data-theme="lunar"] .plan-tile-modern.active-plan {
+  border-color: rgba(255, 255, 255, 0.45) !important;
+  background: linear-gradient(180deg, rgba(28, 36, 56, 0.94) 0%, rgba(16, 22, 36, 0.94) 100%) !important;
+}
+
+/* ==================== 3. ALL APP TABS -> UNIFIED MORPHING PILL STYLE (OBSIDIAN GLIDING THUMB) ==================== */
+.sales-seg-tabs,
+.sales-range-pills,
+.profile-seg-tabs,
+.welcome-seg-tabs,
+.lock-mode-switch,
+.sample-preview-tabs,
+.delivery-toggle,
+.bill-mode-switch {
+  position: relative;
+  border-radius: 999px !important;
+  padding: 4px !important;
+  background: rgba(15, 23, 42, 0.065) !important;
+  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.03);
+  isolation: isolate;
+}
+body[data-theme="lunar"] .sales-seg-tabs,
+body[data-theme="lunar"] .sales-range-pills,
+body[data-theme="lunar"] .profile-seg-tabs,
+body[data-theme="lunar"] .welcome-seg-tabs,
+body[data-theme="lunar"] .lock-mode-switch,
+body[data-theme="lunar"] .sample-preview-tabs,
+body[data-theme="lunar"] .delivery-toggle,
+body[data-theme="lunar"] .bill-mode-switch {
+  background: rgba(255, 255, 255, 0.075) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Reset Solar sales-range-pills override from v33 so ALL tabs look 100% consistent! */
+body[data-theme="solar"] .sales-range-pills {
+  background: rgba(15, 23, 42, 0.065) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+}
+body[data-theme="solar"] .sales-range-pills .sales-range-pill {
+  color: #475569;
+}
+
+.delivery-toggle .del-opt,
+.bill-mode-switch .mode-pill-opt {
+  position: relative;
+  z-index: 2;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: color 0.22s var(--ease-smooth);
+}
+
+/* Solid Obsidian Gliding Morph Pill in Solar Mode -> Crisp White Text! */
+body[data-theme="solar"] .lg-glide-thumb {
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%) !important;
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+body[data-theme="solar"] .lg-glide-thumb::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 100%);
+}
+body[data-theme="solar"] .sales-seg-tabs .sales-seg-opt.active,
+body[data-theme="solar"] .sales-range-pills .sales-range-pill.active,
+body[data-theme="solar"] .profile-seg-tabs .profile-seg-opt.active,
+body[data-theme="solar"] .welcome-seg-tabs .welcome-seg-opt.active,
+body[data-theme="solar"] .lock-mode-switch .lock-mode-opt.active,
+body[data-theme="solar"] .sample-preview-tabs .sample-preview-opt.active,
+body[data-theme="solar"] .delivery-toggle .del-opt.active,
+body[data-theme="solar"] .bill-mode-switch .mode-pill-opt.active {
+  color: #ffffff !important;
+  font-weight: 900;
+}
+
+/* Crisp White Gliding Morph Pill in Lunar Mode -> Dark Obsidian Text! */
+body[data-theme="lunar"] .lg-glide-thumb {
+  background: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 #ffffff !important;
+}
+body[data-theme="lunar"] .sales-seg-tabs .sales-seg-opt.active,
+body[data-theme="lunar"] .sales-range-pills .sales-range-pill.active,
+body[data-theme="lunar"] .profile-seg-tabs .profile-seg-opt.active,
+body[data-theme="lunar"] .welcome-seg-tabs .welcome-seg-opt.active,
+body[data-theme="lunar"] .lock-mode-switch .lock-mode-opt.active,
+body[data-theme="lunar"] .sample-preview-tabs .sample-preview-opt.active,
+body[data-theme="lunar"] .delivery-toggle .del-opt.active,
+body[data-theme="lunar"] .bill-mode-switch .mode-pill-opt.active {
+  color: #07090e !important;
+  font-weight: 900;
+}
+
+/* ==================== 4. MORPHING PILL BOTTOM NAVIGATION DOCK (MY SHOP | MAKE BILL | MY SALES) ==================== */
+.bottom-nav.mp-bottom-dock {
+  position: fixed;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  width: calc(100% - 24px);
+  max-width: 452px;
+  height: 58px;
+  padding: 4px !important;
+  border-radius: 999px !important;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: stretch;
+  gap: 0;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1.5px solid rgba(15, 23, 42, 0.1) !important;
+  box-shadow:
+    0 14px 34px -6px rgba(15, 23, 42, 0.2),
+    0 2px 8px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  isolation: isolate;
+}
+body[data-theme="lunar"] .bottom-nav.mp-bottom-dock {
+  background: rgba(15, 20, 34, 0.88) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+
+.mp-bottom-dock .mp-nav-pill {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  border-radius: 999px;
+  padding: 0 6px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #475569;
+  transition: color 0.22s var(--ease-smooth), transform 0.14s var(--ease-spring);
+}
+body[data-theme="lunar"] .mp-bottom-dock .mp-nav-pill {
+  color: #94a3b8;
+}
+.mp-bottom-dock .mp-nav-pill::before {
+  display: none !important;
+}
+.mp-bottom-dock .mp-nav-pill .nav-icon-box {
+  height: auto;
+}
+.mp-bottom-dock .mp-nav-pill.active {
+  color: #ffffff !important;
+  font-weight: 900;
+}
+body[data-theme="lunar"] .mp-bottom-dock .mp-nav-pill.active {
+  color: #07090e !important;
+}
+.mp-bill-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+  flex-shrink: 0;
+}
+.mp-nav-bill.active .mp-bill-live-dot {
+  background: #34d399;
+}
+
+/* Adjust My Shop floating dock neatly above the sleek 58px Morphing Bottom Dock */
+.shop-thumb-dock {
+  bottom: calc(82px + env(safe-area-inset-bottom));
+}
+
+/* ==================== 5. COMPACT SINGLE-LINE ACTION BAR ([ PILL | INPUT | BLACK ROUND TICK ]) ==================== */
+.mp-inline-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+}
+.mp-inline-action-bar.is-compact {
+  gap: 6px;
+}
+
+.mp-inline-pill-btn {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(15, 23, 42, 0.12);
+  background: rgba(15, 23, 42, 0.05);
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: transform 0.14s var(--ease-spring), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.mp-inline-action-bar.is-compact .mp-inline-pill-btn {
+  height: 38px;
+  padding: 0 11px;
+  font-size: 11.5px;
+}
+.mp-inline-pill-btn:active {
+  transform: scale(0.94);
+}
+.mp-inline-pill-btn.is-active {
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%);
+  border-color: #07090e;
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22);
+}
+.mp-inline-pill-btn.is-danger {
+  background: var(--crimson-tint);
+  border-color: rgba(225, 29, 72, 0.25);
+  color: var(--crimson-deep);
+}
+body[data-theme="lunar"] .mp-inline-pill-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+}
+body[data-theme="lunar"] .mp-inline-pill-btn.is-active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #07090e;
+}
+
+.mp-inline-num-wrap {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.mp-inline-num-wrap:focus-within {
+  border-color: #0f172a;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.1);
+}
+body[data-theme="lunar"] .mp-inline-num-wrap {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+body[data-theme="lunar"] .mp-inline-num-wrap:focus-within {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
+}
+.mp-inline-rs {
+  font-size: 16px;
+  font-weight: 900;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.mp-inline-input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 19px;
+  font-weight: 900;
+  text-align: center;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+.mp-inline-input.is-text {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.mp-inline-action-bar.is-compact .mp-inline-input.is-text {
+  height: 38px;
+  font-size: 13px;
+}
+.mp-inline-input.is-text:focus {
+  border-color: #0f172a;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.1);
+}
+body[data-theme="lunar"] .mp-inline-input {
+  color: #ffffff;
+}
+body[data-theme="lunar"] .mp-inline-input.is-text {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+/* Signature Solid Obsidian Black Round Tick Confirm Button */
+.mp-round-tick-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: transform 0.14s var(--ease-spring), box-shadow 0.18s ease;
+}
+.mp-round-tick-btn.is-sm {
+  width: 38px;
+  height: 38px;
+}
+.mp-round-tick-btn:active {
+  transform: scale(0.9);
+}
+body[data-theme="lunar"] .mp-round-tick-btn {
+  background: #ffffff;
+  color: #07090e;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 #ffffff;
+}
