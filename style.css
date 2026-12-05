@@ -6250,3 +6250,188 @@ body.calc-spotlight-open .spotlight-dark-layer {
   padding: 7px 10px;
   line-height: 1.35;
 }
+
+
+/* ==================== SMART VOICE CALCULATOR: MULTI-ITEM, LOCK-NAME BURST & LIVE FEEDBACK (v29) ==================== */
+.calc-head-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+.calc-head-left .profile-sheet-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calc-mode-chip {
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 99px;
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  background: var(--royal-tint);
+  color: var(--royal-deep);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.16s var(--ease-smooth), color 0.16s var(--ease-smooth), border-color 0.16s var(--ease-smooth);
+}
+.calc-mode-chip:active {
+  transform: scale(0.93);
+}
+.calc-mode-chip.is-qty-first {
+  background: var(--gold-tint);
+  border-color: rgba(217, 119, 6, 0.34);
+  color: #92400e;
+}
+.calc-mode-chip.is-multi {
+  background: var(--emerald-tint);
+  border-color: rgba(5, 150, 105, 0.32);
+  color: var(--emerald-deep);
+}
+
+/* Lock-Name Capsule Highlight & Inline Lock Toggle Button */
+.calc-name-capsule.is-name-locked {
+  border-color: var(--emerald);
+  background: var(--emerald-tint);
+  box-shadow: 0 0 0 2.5px rgba(5, 150, 105, 0.14);
+}
+.calc-name-capsule.is-name-locked input {
+  color: var(--emerald-deep);
+  font-weight: 800;
+}
+.calc-name-capsule.voice-listening-bar {
+  background: #ffffff;
+}
+
+.calc-lock-mini {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.16s var(--ease-smooth), color 0.16s var(--ease-smooth), border-color 0.16s var(--ease-smooth);
+}
+.calc-lock-mini:active {
+  transform: scale(0.9);
+}
+.calc-lock-mini.is-locked {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.28);
+}
+
+/* Live Voice Feedback Strip inside Spotlight Calculator (Hidden until Mic Active) */
+.calc-voice-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid rgba(220, 38, 38, 0.26);
+  color: #991b1b;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  animation: viewFadeSlide 0.16s var(--ease-smooth);
+}
+.calc-voice-strip.is-done {
+  background: var(--emerald-tint);
+  border-color: rgba(5, 150, 105, 0.28);
+  color: var(--emerald-deep);
+}
+.calc-voice-strip.is-done .bill-voice-dot {
+  display: none;
+}
+
+.calc-voice-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+.calc-voice-left span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.calc-voice-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.calc-voice-undo {
+  border: 1px solid rgba(217, 119, 6, 0.36);
+  background: #ffffff;
+  color: #92400e;
+  padding: 4px 8px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.14s var(--ease-smooth);
+}
+.calc-voice-undo:active {
+  transform: scale(0.93);
+  background: var(--gold-tint);
+}
+.calc-voice-done {
+  border: none;
+  background: #dc2626;
+  color: #ffffff;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s var(--ease-smooth), opacity 0.14s var(--ease-smooth);
+}
+.calc-voice-done:active {
+  transform: scale(0.93);
+}
+.calc-voice-strip.is-done .calc-voice-done {
+  background: var(--emerald);
+}
+
+/* Settings -> Voice Calculator Speaking Order Sub-Row */
+.calc-voice-order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+.calc-voice-order-row span {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
