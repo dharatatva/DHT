@@ -1615,11 +1615,49 @@ function isValidGtinChecksum(digitsStr) {
 
 function isReliableScannedCode(raw) {
   const c = normalizeBarcodeStr(raw);
-  if (!c || c.length < 4) return false;
-  if (/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(c)) {
-    return isValidGtinChecksum(c);
-  }
+  // Strict GTIN/EAN-13 checksum bypassed so custom/manual shop barcodes (2, 5, 11, 13 digits or alphanumeric) all work!
+  if (!c || c.length < 2) return false;
   return true;
+}
+
+// 2-Frame Stability Filter: Known store barcodes match on Frame 1 instantly; unknown codes need 2 matching reads within 1.5s to block 1-frame glare/curve misreads
+const barcodeStabilityState = {
+  TOP: { code: "", count: 0, lastAt: 0 },
+  SHOP: { code: "", count: 0, lastAt: 0 }
+};
+
+function resetBarcodeStability(scope = null) {
+  if (!scope || scope === "TOP") barcodeStabilityState.TOP = { code: "", count: 0, lastAt: 0 };
+  if (!scope || scope === "SHOP") barcodeStabilityState.SHOP = { code: "", count: 0, lastAt: 0 };
+}
+
+function verifyBarcodeStability(rawCode, scope = "TOP") {
+  const code = normalizeBarcodeStr(rawCode);
+  if (!isReliableScannedCode(code)) return null;
+
+  // Known product in store -> instant Frame 1 match (zero delay!)
+  if (findProductByBarcode(code)) {
+    resetBarcodeStability(scope);
+    return code;
+  }
+
+  // Unknown / new code -> require 2 identical reads within 1.5s
+  const st = barcodeStabilityState[scope] || barcodeStabilityState.TOP;
+  const now = Date.now();
+  if (st.code === code && (now - st.lastAt) <= 1500) {
+    st.count += 1;
+    st.lastAt = now;
+    if (st.count >= 2) {
+      resetBarcodeStability(scope);
+      return code;
+    }
+    return null;
+  }
+
+  st.code = code;
+  st.count = 1;
+  st.lastAt = now;
+  return null;
 }
 
 function findProductByBarcode(rawCode) {
@@ -1913,6 +1951,7 @@ function setScannerHudStatus(text) {
 function resetQuickSnapUiState() {
   isQuickSnapMode = false;
   quickSnapBarcode = "";
+  resetBarcodeStability("SHOP");
   const lockedPill = document.getElementById("scannerLockedBarcodePill");
   const skipFoot = document.getElementById("scannerQuickSnapFooter");
   const reticle = document.getElementById("unifiedReticleBox");
@@ -1921,7 +1960,13 @@ function resetQuickSnapUiState() {
   const topLbl = document.getElementById("shutterTopLabel");
   const mainLbl = document.getElementById("shutterMainLabel");
 
-  if (lockedPill) lockedPill.style.display = "none";
+  if (lockedPill) {
+    lockedPill.style.display = "none";
+    lockedPill.classList.remove("is-dismissable");
+    lockedPill.onclick = null;
+    const oldX = lockedPill.querySelector(".scan-pill-dismiss");
+    if (oldX) oldX.remove();
+  }
   if (skipFoot) skipFoot.style.display = "none";
   if (reticle) {
     reticle.classList.remove("barcode-locked");
@@ -1931,6 +1976,18 @@ function resetQuickSnapUiState() {
   if (shutterWrap) shutterWrap.style.visibility = "visible";
   if (topLbl) topLbl.innerText = "Click";
   if (mainLbl) mainLbl.innerText = "Photo";
+}
+
+function dismissShopLockedBarcode(ev) {
+  if (ev) ev.stopPropagation();
+  tapHaptic();
+  playUiTick();
+  activeBarcodeLookupToken++;
+  resetQuickSnapUiState();
+  unifiedScanCooldown = Date.now();
+  if (unifiedScannerRunning) {
+    setScannerHudStatus(`${unifiedZoomLevel}x Zoom • Barcode dikhayein ya Click Photo`);
+  }
 }
 
 function updateUnifiedZoomUI(level) {
@@ -2303,11 +2360,14 @@ async function scanUnifiedBarcodeNativeFrame() {
       : (buildContrastBarcodeCanvas(videoEl, 0.84, 0.48, 720) || videoEl);
 
     const results = await det.detect(target);
-    if (results && results.length > 0 && results[0].rawValue && isReliableScannedCode(results[0].rawValue)) {
-      const now = Date.now();
-      if (now - unifiedScanCooldown >= 1300) {
-        unifiedScanCooldown = now;
-        handleShopBarcodeDetected(results[0].rawValue);
+    if (results && results.length > 0 && results[0].rawValue) {
+      const stableCode = verifyBarcodeStability(results[0].rawValue, "SHOP");
+      if (stableCode) {
+        const now = Date.now();
+        if (now - unifiedScanCooldown >= 1300) {
+          unifiedScanCooldown = now;
+          handleShopBarcodeDetected(stableCode);
+        }
       }
     }
   } catch (e) {}
@@ -2336,11 +2396,14 @@ async function scanUnifiedBarcodeFallbackFrame() {
     if (blob && unifiedScannerRunning && !isQuickSnapMode) {
       const file = new File([blob], "barcode.jpg", { type: "image/jpeg" });
       const decoded = await unifiedFallbackQr.scanFile(file, false);
-      if (decoded && isReliableScannedCode(decoded)) {
-        const now = Date.now();
-        if (now - unifiedScanCooldown >= 1300) {
-          unifiedScanCooldown = now;
-          handleShopBarcodeDetected(decoded);
+      if (decoded) {
+        const stableCode = verifyBarcodeStability(decoded, "SHOP");
+        if (stableCode) {
+          const now = Date.now();
+          if (now - unifiedScanCooldown >= 1300) {
+            unifiedScanCooldown = now;
+            handleShopBarcodeDetected(stableCode);
+          }
         }
       }
     }
@@ -2403,7 +2466,18 @@ async function handleShopBarcodeDetected(rawCode) {
   const matchesBox = document.getElementById("liveVisualMatchesBox");
 
   if (lockedTxt) lockedTxt.innerText = code;
-  if (lockedPill) lockedPill.style.display = "inline-flex";
+  if (lockedPill) {
+    lockedPill.style.display = "inline-flex";
+    lockedPill.classList.add("is-dismissable");
+    lockedPill.title = "Cancel & Doosra Scan Karein";
+    lockedPill.onclick = dismissShopLockedBarcode;
+    if (!lockedPill.querySelector(".scan-pill-dismiss")) {
+      const xBtn = document.createElement("span");
+      xBtn.className = "scan-pill-dismiss";
+      xBtn.innerText = "✕";
+      lockedPill.appendChild(xBtn);
+    }
+  }
   if (reticle) reticle.classList.add("barcode-locked");
   if (shutterBtn) shutterBtn.classList.add("pulse-shutter");
   if (skipFoot) skipFoot.style.display = "flex";
@@ -3211,6 +3285,9 @@ let topBillScoreHistory = {};
 let topBillIsQuickSnapMode = false;
 let topBillQuickSnapBarcode = "";
 let topBillLookupToken = 0;
+let topBillPendingTimer = null;
+let topBillUnknownCooldowns = {};
+let topBillPreloadedInfo = null;
 
 function setTopBillHudStatus(text, isMatchFlash = false) {
   const el = document.getElementById("topScanStatusText");
@@ -3230,20 +3307,44 @@ function setTopBillHudStatus(text, isMatchFlash = false) {
   }
 }
 
-function resetTopBillQuickSnapUI() {
+function resetTopBillQuickSnapUI(resetHud = false) {
+  clearTimeout(topBillPendingTimer);
+  topBillPendingTimer = null;
   topBillIsQuickSnapMode = false;
   topBillQuickSnapBarcode = "";
+  topBillPreloadedInfo = null;
   const lockedPill = document.getElementById("topLockedBarcodePill");
   const reticle = document.getElementById("topBillReticleBox");
   const shutterBtn = document.getElementById("topBillShutterBtn");
   const shutterLbl = document.getElementById("topBillShutterLabel");
   const skipBtn = document.getElementById("topBillSkipPhotoBtn");
 
-  if (lockedPill) lockedPill.style.display = "none";
+  if (lockedPill) {
+    lockedPill.style.display = "none";
+    lockedPill.classList.remove("is-dismissable");
+    lockedPill.onclick = null;
+    const oldX = lockedPill.querySelector(".scan-pill-dismiss");
+    if (oldX) oldX.remove();
+  }
   if (reticle) reticle.classList.remove("barcode-locked");
   if (shutterBtn) shutterBtn.classList.remove("pulse-shutter");
   if (shutterLbl) shutterLbl.innerText = "Click Photo";
   if (skipBtn) skipBtn.style.display = "none";
+  if (resetHud && topScannerRunning) {
+    setTopBillHudStatus(`${topUnifiedZoomLevel}x Zoom • Barcode ya product dikhayein`, false);
+  }
+}
+
+function dismissTopBillPendingBarcode(ev) {
+  if (ev) ev.stopPropagation();
+  tapHaptic();
+  playUiTick();
+  if (topBillQuickSnapBarcode) {
+    topBillUnknownCooldowns[topBillQuickSnapBarcode] = Date.now();
+  }
+  topBillLookupToken++;
+  resetBarcodeStability("TOP");
+  resetTopBillQuickSnapUI(true);
 }
 
 function updateTopBillUnifiedZoomUI(level) {
@@ -3332,6 +3433,8 @@ function stopTopBillUnifiedEnginesOnly() {
   topBillStickyMatchesUntil = 0;
   topBillLastRenderedMatchIds = "";
   topBillScoreHistory = {};
+  topBillUnknownCooldowns = {};
+  resetBarcodeStability("TOP");
 
   if (topUnifiedBarcodeTimer) {
     clearInterval(topUnifiedBarcodeTimer);
@@ -3459,7 +3562,8 @@ async function startTopBillUnifiedEngine(initialZoom = 1) {
 }
 
 async function scanTopBillBarcodeNativeFrame() {
-  if (topUnifiedBarcodeBusy || !topScannerRunning || !topUnifiedStream || topBillIsQuickSnapMode) return;
+  // NEVER block live scanning in Make Bill even if an unknown code banner is currently visible!
+  if (topUnifiedBarcodeBusy || !topScannerRunning || !topUnifiedStream) return;
   const videoEl = document.getElementById("topBillUnifiedVideo");
   if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return;
   const det = getUnifiedBarcodeDetector();
@@ -3473,11 +3577,17 @@ async function scanTopBillBarcodeNativeFrame() {
       : (buildContrastBarcodeCanvas(videoEl, 0.84, 0.48, 720) || videoEl);
 
     const results = await det.detect(target);
-    if (results && results.length > 0 && results[0].rawValue && isReliableScannedCode(results[0].rawValue)) {
-      const now = Date.now();
-      if (now - topScanCooldown >= 1250) {
-        topScanCooldown = now;
-        handleTopBarcodeScanned(results[0].rawValue);
+    if (results && results.length > 0 && results[0].rawValue) {
+      const stableCode = verifyBarcodeStability(results[0].rawValue, "TOP");
+      if (stableCode) {
+        const now = Date.now();
+        const isKnown = !!findProductByBarcode(stableCode);
+        if (isKnown || (now - topScanCooldown >= 1150)) {
+          if (!isKnown || (now - topScanCooldown >= 1050)) {
+            topScanCooldown = now;
+            handleTopBarcodeScanned(stableCode);
+          }
+        }
       }
     }
   } catch (e) {}
@@ -3485,7 +3595,8 @@ async function scanTopBillBarcodeNativeFrame() {
 }
 
 async function scanTopBillBarcodeFallbackFrame() {
-  if (topUnifiedZxingBusy || !topScannerRunning || !topUnifiedStream || topBillIsQuickSnapMode || !unifiedFallbackQr) return;
+  // NEVER block ZXing live scanning in Make Bill!
+  if (topUnifiedZxingBusy || !topScannerRunning || !topUnifiedStream || !unifiedFallbackQr) return;
   const videoEl = document.getElementById("topBillUnifiedVideo");
   if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return;
 
@@ -3502,14 +3613,17 @@ async function scanTopBillBarcodeFallbackFrame() {
     if (!enhanced) return;
 
     const blob = await new Promise(res => enhanced.toBlob(res, "image/jpeg", 0.82));
-    if (blob && topScannerRunning && !topBillIsQuickSnapMode) {
+    if (blob && topScannerRunning) {
       const file = new File([blob], "bill_barcode.jpg", { type: "image/jpeg" });
       const decoded = await unifiedFallbackQr.scanFile(file, false);
-      if (decoded && isReliableScannedCode(decoded)) {
-        const now = Date.now();
-        if (now - topScanCooldown >= 1250) {
-          topScanCooldown = now;
-          handleTopBarcodeScanned(decoded);
+      if (decoded) {
+        const stableCode = verifyBarcodeStability(decoded, "TOP");
+        if (stableCode) {
+          const now = Date.now();
+          if (now - topScanCooldown >= 1050) {
+            topScanCooldown = now;
+            handleTopBarcodeScanned(stableCode);
+          }
         }
       }
     }
@@ -3551,16 +3665,27 @@ async function handleTopBarcodeScanned(rawCode) {
 
   const matched = findProductByBarcode(code);
   if (matched) {
-    // Known product -> Instant +1 into Parchi while keeping live camera ready for next scan!
+    // Known product -> Cancel any stale unknown-code pill and add +1 to Parchi immediately!
+    topBillLookupToken++;
+    if (topBillIsQuickSnapMode) resetTopBillQuickSnapUI(false);
     addProductToCart(matched.id, 1, { isScan: true });
     setTopBillHudStatus(`+1 ${matched.name} • ₹${matched.sell}`, true);
     return;
   }
 
-  // Unknown barcode -> Lock on SAME live camera (ZERO restart!) + 1-tap Photo Click or auto universal lookup
+  // Cooldown same unknown code for 5.5s so it doesn't spam bells while scanner keeps scanning other items
+  const now = Date.now();
+  if (topBillUnknownCooldowns[code] && (now - topBillUnknownCooldowns[code]) < 5500) {
+    return;
+  }
+  topBillUnknownCooldowns[code] = now;
+
+  // Non-blocking soft suggestion pill (auto-clears in 5s, 1-tap X dismiss, Barcode + AI Visual stay 100% LIVE!)
   playAttentionBell();
+  clearTimeout(topBillPendingTimer);
   topBillIsQuickSnapMode = true;
   topBillQuickSnapBarcode = code;
+  topBillPreloadedInfo = null;
 
   const token = ++topBillLookupToken;
   const lockedPill = document.getElementById("topLockedBarcodePill");
@@ -3569,35 +3694,40 @@ async function handleTopBarcodeScanned(rawCode) {
   const shutterBtn = document.getElementById("topBillShutterBtn");
   const shutterLbl = document.getElementById("topBillShutterLabel");
   const skipBtn = document.getElementById("topBillSkipPhotoBtn");
-  const matchesStrip = document.getElementById("topBillVisualMatches");
 
   if (lockedTxt) lockedTxt.innerText = code;
-  if (lockedPill) lockedPill.style.display = "inline-flex";
+  if (lockedPill) {
+    lockedPill.style.display = "inline-flex";
+    lockedPill.classList.add("is-dismissable");
+    lockedPill.title = "Dismiss karein";
+    lockedPill.onclick = dismissTopBillPendingBarcode;
+    if (!lockedPill.querySelector(".scan-pill-dismiss")) {
+      const xBtn = document.createElement("span");
+      xBtn.className = "scan-pill-dismiss";
+      xBtn.innerText = "✕";
+      lockedPill.appendChild(xBtn);
+    }
+  }
   if (reticle) reticle.classList.add("barcode-locked");
   if (shutterBtn) shutterBtn.classList.add("pulse-shutter");
   if (shutterLbl) shutterLbl.innerText = "Snap Photo";
   if (skipBtn) skipBtn.style.display = "inline-flex";
-  if (matchesStrip) {
-    matchesStrip.style.display = "none";
-    matchesStrip.innerHTML = "";
-  }
 
-  if (topUnifiedZoomLevel !== 1) {
-    setTopBillUnifiedZoom(1, true);
-  }
+  setTopBillHudStatus(`Naya code: ${code} • Snap/Add karein ya agla item dikhayein`);
 
-  setTopBillHudStatus("Naya barcode locked • Photo click karein");
+  // Auto-dismiss after 5 seconds if user ignores it & keeps billing other items
+  topBillPendingTimer = setTimeout(() => {
+    if (topScannerRunning && topBillIsQuickSnapMode && topBillQuickSnapBarcode === code) {
+      topBillLookupToken++;
+      resetTopBillQuickSnapUI(true);
+    }
+  }, 5000);
 
-  // Check Indian prefixes / universal DB in background while shutter stays ready
+  // Non-intrusive background lookup: pre-fills name if user taps Snap/Skip, WITHOUT hijacking the live scanner!
   const prefix7 = code.slice(0, 7);
   if (INDIAN_BARCODE_PREFIXES[prefix7]) {
-    closeTopSplitScanner();
-    openProductModal(null, code, {
-      scannedCode: code,
-      autoName: INDIAN_BARCODE_PREFIXES[prefix7],
-      dataFound: true,
-      origin: "BILL_SCAN"
-    });
+    topBillPreloadedInfo = { name: INDIAN_BARCODE_PREFIXES[prefix7], price: "", unit: "Pcs", imageUrl: "" };
+    setTopBillHudStatus(`Naya item: ${INDIAN_BARCODE_PREFIXES[prefix7]} • Snap ya Skip dabayein`);
     return;
   }
 
@@ -3606,17 +3736,8 @@ async function handleTopBarcodeScanned(rawCode) {
   if (!topScannerRunning || !topBillIsQuickSnapMode || topBillQuickSnapBarcode !== code) return;
 
   if (info && info.name) {
-    closeTopSplitScanner();
-    playAddChime();
-    openProductModal(null, code, {
-      scannedCode: code,
-      autoName: info.name,
-      autoSell: info.price || "",
-      autoUnit: info.unit || "Pcs",
-      autoImageUrl: info.imageUrl || "",
-      dataFound: true,
-      origin: "BILL_SCAN"
-    });
+    topBillPreloadedInfo = info;
+    setTopBillHudStatus(`Naya item: ${info.name} • Snap ya Skip dabayein`);
   }
 }
 
@@ -3625,6 +3746,7 @@ async function onTopBillShutterClick() {
   playAddChime();
   topBillLookupToken++;
   const lockedCode = topBillIsQuickSnapMode ? topBillQuickSnapBarcode : "";
+  const preInfo = topBillPreloadedInfo;
 
   const aiCanvas = captureTopBillCenterCrop(224, 0.64);
   let capturedUrl = "";
@@ -3646,10 +3768,14 @@ async function onTopBillShutterClick() {
   closeTopSplitScanner();
   openProductModal(null, lockedCode, {
     scannedCode: lockedCode,
-    autoImageUrl: capturedUrl,
+    autoName: preInfo ? (preInfo.name || "") : "",
+    autoSell: preInfo ? (preInfo.price || "") : "",
+    autoUnit: preInfo ? (preInfo.unit || "Pcs") : "Pcs",
+    autoImageUrl: capturedUrl || (preInfo ? (preInfo.imageUrl || "") : ""),
     autoVisSig: capturedVis,
     autoAiEmb: capturedEmb,
     photoCaptured: !!capturedUrl,
+    dataFound: !!(preInfo && preInfo.name),
     origin: "BILL_SCAN"
   });
 }
@@ -3663,7 +3789,7 @@ function skipTopBillQuickSnap() {
 }
 
 async function scanTopBillVisualFrame() {
-  if (topUnifiedVisualBusy || !topUnifiedStream || !topScannerRunning || topBillIsQuickSnapMode) return;
+  if (topUnifiedVisualBusy || !topUnifiedStream || !topScannerRunning) return;
   const photoProducts = getShop().products.filter(p => !!p.photo);
   const matchesStrip = document.getElementById("topBillVisualMatches");
   if (!photoProducts.length) {
@@ -3692,7 +3818,7 @@ async function scanTopBillVisualFrame() {
   try {
     const frameVisSig = computeVisualSignatureFromSource(canvas);
     const frameAiEmb = aiVisionModel ? await extractAiEmbeddingAsync(canvas) : null;
-    if (!topScannerRunning || topBillIsQuickSnapMode) return;
+    if (!topScannerRunning) return;
 
     const scored = [];
     const nextHistory = {};
@@ -3740,6 +3866,7 @@ async function scanTopBillVisualFrame() {
         topBillAiStreakCount = 0;
         topBillStickyMatchesUntil = 0;
         topBillLastRenderedMatchIds = "";
+        if (topBillIsQuickSnapMode) { topBillLookupToken++; resetTopBillQuickSnapUI(false); }
         addProductToCart(best.p.id, 1, { isScan: true });
         setTopBillHudStatus(`+1 ${best.p.name} • ₹${best.p.sell}`, true);
         if (matchesStrip) {
@@ -3813,6 +3940,7 @@ function quickAddTopBillAiMatch(prodId) {
   topBillAiStreakCount = 0;
   topBillStickyMatchesUntil = 0;
   topBillLastRenderedMatchIds = "";
+  if (topBillIsQuickSnapMode) { topBillLookupToken++; resetTopBillQuickSnapUI(false); }
   addProductToCart(prod.id, 1, { isScan: true });
   setTopBillHudStatus(`+1 ${prod.name} • ₹${prod.sell}`, true);
   const matchesStrip = document.getElementById("topBillVisualMatches");
@@ -5304,7 +5432,10 @@ function openKachchaCalc(isDirect) {
   const titleEl = document.getElementById("calcModalTitle");
   if (titleEl) titleEl.innerText = isDirect ? "Direct Kachcha Bill" : "Quick Amount (+ ₹)";
   syncCalcHeaderAndLockUI();
-  if (!isDirect) document.body.classList.add("calc-spotlight-open");
+  if (!isDirect) {
+    document.body.classList.add("calc-spotlight-open");
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+  }
   openModal("calcModal");
 }
 
@@ -5885,7 +6016,7 @@ function processCalcVoiceFinalChunk(cleanSpoken) {
     if (items.length > 0) {
       items.forEach(it => addCalcVoiceItemToParchi(it));
       const summary = items.map(it => it.qty !== 1 ? `${it.name} ${it.qty}×₹${it.sell}` : `${it.name} ₹${it.sell}`).join(", ");
-      showCalcVoiceStrip(`✅ Added: ${summary}`, "listening");
+      showCalcVoiceStrip(`✅ Added: ${summary} • Parchi: ${cart.length}`, "listening");
     } else {
       showCalcVoiceStrip(`Suna: "${toHinglishText(cleanSpoken)}" • Naam + rate bolein`, "listening");
     }
@@ -5912,7 +6043,7 @@ function processCalcVoiceFinalChunk(cleanSpoken) {
       res.entries.forEach(e => addCalcVoiceItemToParchi(e));
       const last = res.entries[res.entries.length - 1];
       const lbl = res.entries.map(e => `${e.qty}×₹${e.sell}`).join(", ");
-      showCalcVoiceStrip(`🔒 ${last.name}: +${lbl}`, "listening");
+      showCalcVoiceStrip(`🔒 ${last.name}: +${lbl} • Parchi: ${cart.length}`, "listening");
     } else {
       showCalcVoiceStrip(`Suna: "${toHinglishText(cleanSpoken)}"`, "listening");
     }
@@ -6119,6 +6250,7 @@ function confirmCalc(mode) {
     gstRate: getShop().gstEnabled ? (getShop().defaultGstRate || 5) : 0
   };
   if (mode === "ADD_MORE") {
+    calcVoiceAddedUids.push(obj.uid);
     insertItemAtTopOfCart(obj);
     calcStr = "";
     calcMultiplier = null;
@@ -6126,6 +6258,9 @@ function confirmCalc(mode) {
       document.getElementById("calcCustomNameInput").value = "";
     }
     refreshCalcScreen();
+    const lineAmt = round2Money(unitPrice * qty);
+    const detail = qty !== 1 ? `${qty} × ₹${unitPrice} = ₹${lineAmt}` : `₹${lineAmt}`;
+    showCalcVoiceStrip(`✅ Added: ${name} (${detail}) • Parchi: ${cart.length}`, "done", 2800);
     return;
   }
   if (mode === "DONE") {
@@ -9415,9 +9550,73 @@ function renderAll() {
 window.addEventListener("online", syncToCloud);
 window.addEventListener("offline", () => setSyncDot("off"));
 
+// Runtime UI Patch (v30): Releases #view-billing stacking context so Spotlight Parchi stays 100% bright above dark backdrop + vivid add highlight + dismissable scanner pill
+(function injectV30RuntimeUiFixes() {
+  if (typeof document === "undefined" || document.getElementById("dsV30RuntimePatchStyle")) return;
+  const st = document.createElement("style");
+  st.id = "dsV30RuntimePatchStyle";
+  st.textContent = `
+    body.calc-spotlight-open #view-billing,
+    body.calc-spotlight-open .view.motion-view {
+      animation: none !important;
+      transform: none !important;
+      will-change: auto !important;
+    }
+    body.calc-spotlight-open #parchiBox {
+      position: relative !important;
+      z-index: 210 !important;
+      background: #ffffff !important;
+      border: 2px solid #10b981 !important;
+      box-shadow: 0 12px 34px rgba(16, 185, 129, 0.28), 0 0 0 4px rgba(16, 185, 129, 0.14) !important;
+    }
+    @keyframes dsSpotlightItemPop {
+      0% {
+        background-color: #6ee7b7;
+        border-color: #059669;
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.38);
+        transform: translateY(-4px) scale(1.018);
+      }
+      45% {
+        background-color: #a7f3d0;
+        border-color: #10b981;
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+        transform: translateY(0) scale(1.006);
+      }
+      100% {
+        background-color: var(--surface-soft);
+        border-color: rgba(15, 23, 42, 0.05);
+        box-shadow: none;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .parchi-row.just-added {
+      animation: dsSpotlightItemPop 1.45s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    .bill-locked-chip.is-dismissable,
+    .scanner-locked-chip.is-dismissable {
+      cursor: pointer;
+      pointer-events: auto;
+    }
+    .bill-locked-chip .scan-pill-dismiss,
+    .scanner-locked-chip .scan-pill-dismiss {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-left: 5px;
+      padding: 0 4px;
+      border-radius: 99px;
+      background: rgba(15, 23, 42, 0.28);
+      font-size: 10px;
+      line-height: 15px;
+      font-weight: 900;
+    }
+  `;
+  document.head.appendChild(st);
+})();
+
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v29';
+    const CACHE = 'dukaansathi-modular-v30';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=29', './app.js?v=29']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
