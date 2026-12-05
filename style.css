@@ -5645,3 +5645,358 @@ body.calc-spotlight-open .spotlight-dark-layer {
   max-height: 230px;
   overflow-y: auto;
 }
+
+
+/* ==================== CUSTOM BILL CHARGES & CLEAN ROUND-OFF (v26) ==================== */
+.bill-charges-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+.bill-charge-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.bill-preset-chip {
+  border: 1px solid rgba(5, 150, 105, 0.25);
+  background: var(--emerald-tint);
+  color: var(--emerald-deep);
+  padding: 4px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.14s var(--ease-smooth);
+}
+.bill-preset-chip:active {
+  transform: scale(0.94);
+  background: #d1fae5;
+}
+.bill-charge-add-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.bill-charge-add-row .form-input {
+  flex: 1;
+  min-width: 0;
+}
+.bill-charge-saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bill-charge-saved-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 9px;
+}
+.bill-charge-saved-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.bill-charge-saved-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bill-charge-op-pill {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 99px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.bill-charge-op-pill.is-add {
+  background: var(--emerald-tint);
+  color: var(--emerald-deep);
+  border: 1px solid rgba(5, 150, 105, 0.25);
+}
+.bill-charge-op-pill.is-sub {
+  background: var(--crimson-tint);
+  color: var(--crimson-deep);
+  border: 1px solid rgba(225, 29, 72, 0.24);
+}
+.bill-charge-op-pill.is-math {
+  background: var(--royal-tint);
+  color: var(--royal-deep);
+  border: 1px solid rgba(37, 99, 235, 0.24);
+}
+.bill-charge-del-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: none;
+  background: var(--crimson-tint);
+  color: var(--crimson);
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.bill-charge-del-btn:active {
+  transform: scale(0.9);
+}
+
+.bargain-subtotal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.bargain-subtotal-bar strong {
+  color: var(--ink);
+  font-weight: 900;
+}
+.bargain-safe-note {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--emerald-deep);
+}
+
+.bargain-charges-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bargain-charge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 7px 10px;
+  box-shadow: var(--shadow-sm);
+}
+.bargain-charge-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.bargain-charge-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bargain-charge-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.bargain-charge-input {
+  width: 78px;
+  height: 34px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  background: #ffffff;
+  outline: none;
+  transition: border-color 0.14s var(--ease-smooth);
+}
+.bargain-charge-input:focus {
+  border-color: var(--emerald);
+}
+.bargain-charge-delta {
+  min-width: 54px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ink-muted);
+}
+.bargain-charge-delta.pos {
+  color: var(--emerald-deep);
+}
+.bargain-charge-delta.neg {
+  color: var(--crimson);
+}
+.bargain-empty-link {
+  border: 1px dashed rgba(5, 150, 105, 0.35);
+  background: var(--emerald-tint);
+  color: var(--emerald-deep);
+  border-radius: 11px;
+  padding: 8px 11px;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-smooth);
+}
+.bargain-empty-link:active {
+  transform: scale(0.97);
+}
+.bargain-final-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.bargain-final-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.bargain-final-head label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+}
+.bargain-diff-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--emerald-tint);
+  color: var(--emerald-deep);
+}
+.bargain-diff-pill.is-plus {
+  background: var(--royal-tint);
+  color: var(--royal-deep);
+}
+
+
+/* ==================== DUAL SMART SHARE: HD BILL IMAGE + UPI QR (v27) ==================== */
+.receipt-image-share-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+}
+
+.receipt-qr-toggle {
+  height: 42px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1.5px solid #cbd5e1;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.16s var(--ease-smooth), color 0.16s var(--ease-smooth), border-color 0.16s var(--ease-smooth);
+}
+.receipt-qr-toggle:active {
+  transform: scale(0.94);
+}
+.receipt-qr-toggle.active {
+  background: var(--emerald-tint);
+  border-color: rgba(5, 150, 105, 0.42);
+  color: var(--emerald-deep);
+}
+.receipt-qr-toggle.no-upi {
+  border-style: dashed;
+  color: var(--ink-muted);
+}
+
+.receipt-img-share-btn {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 99px;
+  background: linear-gradient(135deg, var(--royal) 0%, var(--royal-deep) 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
+  transition: transform 0.12s var(--ease-smooth), box-shadow 0.15s var(--ease-smooth), opacity 0.15s var(--ease-smooth);
+}
+.receipt-img-share-btn:active {
+  transform: scale(0.96);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+}
+.receipt-img-share-btn.is-busy {
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.receipt-img-dl-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  background: var(--royal-tint);
+  color: var(--royal-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s var(--ease-smooth), background-color 0.14s var(--ease-smooth);
+}
+.receipt-img-dl-btn:active {
+  transform: scale(0.93);
+  background: #dbeafe;
+}
+
+.receipt-share-status {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: var(--emerald-tint);
+  color: var(--emerald-deep);
+  border: 1px solid rgba(5, 150, 105, 0.24);
+  line-height: 1.35;
+  animation: viewFadeSlide 0.16s var(--ease-smooth);
+}
+.receipt-share-status.is-info {
+  background: var(--royal-tint);
+  color: var(--royal-deep);
+  border-color: rgba(37, 99, 235, 0.22);
+}
+.receipt-share-status.is-error {
+  background: var(--crimson-tint);
+  color: var(--crimson-deep);
+  border-color: rgba(225, 29, 72, 0.24);
+}
