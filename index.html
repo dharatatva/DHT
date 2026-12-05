@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>DukaanSathi - Saral Vyapaar App</title>
   <link rel="manifest" href='data:application/manifest+json,{"name":"DukaanSathi - Saral Vyapaar","short_name":"DukaanSathi","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#059669","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23059669%22/><text y=%22.9em%22 font-size=%2268%22 x=%2214%22>🏪</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
-  <link rel="stylesheet" href="style.css?v=34" />
+  <link rel="stylesheet" href="style.css?v=35" />
 </head>
 <body data-category="KIRANA" data-theme="solar">
 
@@ -295,9 +295,6 @@
 
     <!-- Header Right Controls (My Shop & My Sales) -->
     <div id="headerRightPills" class="header-pills">
-      <button type="button" id="headerThemeToggleBtn" class="stat-pill lg-theme-orb-btn" onclick="toggleLiquidTheme()" title="Solar / Lunar Theme Badlein" aria-label="Toggle Solar or Lunar Theme">
-        <span id="headerThemeOrbIcon" class="lg-theme-orb-icon" aria-hidden="true"></span>
-      </button>
       <button type="button" class="stat-pill" onclick="switchBottomTab('sales'); switchSalesSubTab('SHEET');" title="Aaj Ke Bills">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path>
@@ -636,7 +633,19 @@
       </button>
     </div>
 
-    <!-- NESTED MORPHING PILL CHECKOUT (Default: [ ₹ Amount (Edit) | Pay ] -> Tap Pay -> [ ₹ Amount | (Cash | Online | Udhaar) ]) -->
+    <!-- Floating Total Glass Bud (Rises smoothly when Pay expands so Total stays big, bold & crystal clear!) -->
+    <div id="mpExpandedAmountRow" class="mp-expanded-amt-row" aria-hidden="true">
+      <button type="button" class="mp-expanded-amt-pill" onclick="setMorphPayOpen(false); openBargainModal();" title="Amount Edit Karein">
+        <span class="mp-exp-label">Total</span>
+        <strong id="mpFloatTotalVal">₹ 0</strong>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- NESTED MORPHING PILL CHECKOUT (Default: [ ₹ Amount (Edit) | Pay ] -> Tap Pay -> Full-Width [ ✕ | Cash | Online | Udhaar ]) -->
     <div id="billingCheckoutBar" class="checkout-bar mp-checkout-shell" role="group" aria-label="Checkout">
       <div class="mp-active-bg" aria-hidden="true"></div>
 
@@ -655,7 +664,7 @@
         </span>
       </button>
 
-      <!-- Right Slot: Pay Trigger -> Morphs smoothly into Nested (Cash | Online | Udhaar) -->
+      <!-- Right Slot: Pay Trigger -> Morphs smoothly into Full-Width Nested (✕ | Cash | Online | Udhaar) -->
       <div id="mpPaySlot" class="mp-slot mp-pay-slot">
         <button type="button" id="mpPayCollapsedBtn" class="mp-pay-collapsed" onclick="setMorphPayOpen(true)">
           <span class="mp-pay-title">Pay</span>
@@ -663,10 +672,18 @@
         </button>
 
         <div id="mpPayOptionsGroup" class="mp-pay-nested" aria-hidden="true">
-          <span id="mpSubThumb" class="mp-sub-thumb" aria-hidden="true"></span>
-          <button type="button" id="mpOptCash" class="mp-sub-opt active" onclick="selectMorphPayOption('CASH', this)">Cash</button>
-          <button type="button" id="mpOptOnline" class="mp-sub-opt" onclick="selectMorphPayOption('ONLINE', this)">Online</button>
-          <button type="button" id="mpOptUdhaar" class="mp-sub-opt" onclick="selectMorphPayOption('UDHAAR', this)">Udhaar</button>
+          <button type="button" class="mp-pay-back-orb" onclick="setMorphPayOpen(false)" title="Wapas" aria-label="Close Payment Options">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+          <div id="mpPayTrack" class="mp-pay-options-track">
+            <span id="mpSubThumb" class="mp-sub-thumb" aria-hidden="true"></span>
+            <button type="button" id="mpOptCash" class="mp-sub-opt" onclick="selectMorphPayOption('CASH', this)">Cash</button>
+            <button type="button" id="mpOptOnline" class="mp-sub-opt" onclick="selectMorphPayOption('ONLINE', this)">Online</button>
+            <button type="button" id="mpOptUdhaar" class="mp-sub-opt" onclick="selectMorphPayOption('UDHAAR', this)">Udhaar</button>
+          </div>
         </div>
       </div>
     </div>
@@ -979,11 +996,11 @@
     </div>
   </section>
 
-  <!-- ==================== MODERN 3-TAB BOTTOM NAVIGATION ==================== -->
-  <nav id="mainBottomNav" class="bottom-nav">
-    <button type="button" id="navTabShop" class="nav-tab active" onclick="switchBottomTab('shop')">
+  <!-- ==================== MORPHING PILL 3-TAB BOTTOM DOCK ==================== -->
+  <nav id="mainBottomNav" class="bottom-nav mp-bottom-dock" role="tablist" aria-label="Main Navigation">
+    <button type="button" id="navTabShop" class="nav-tab mp-nav-pill active" onclick="switchBottomTab('shop')">
       <span class="nav-icon-box">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 9l1.5-5h15L21 9"></path>
           <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path>
           <path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path>
@@ -992,21 +1009,22 @@
       <span>My Shop</span>
     </button>
 
-    <button type="button" id="navTabBill" class="nav-tab-center" onclick="switchBottomTab('billing')">
-      <div class="center-bill-pill">
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button type="button" id="navTabBill" class="nav-tab mp-nav-pill mp-nav-bill" onclick="switchBottomTab('billing')">
+      <span class="mp-bill-live-dot" aria-hidden="true"></span>
+      <span class="nav-icon-box">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path>
           <line x1="8" y1="8" x2="16" y2="8"></line>
           <line x1="8" y1="12" x2="16" y2="12"></line>
           <line x1="8" y1="16" x2="12" y2="16"></line>
         </svg>
-      </div>
+      </span>
       <span>Make Bill</span>
     </button>
 
-    <button type="button" id="navTabSales" class="nav-tab" onclick="switchBottomTab('sales')">
+    <button type="button" id="navTabSales" class="nav-tab mp-nav-pill" onclick="switchBottomTab('sales')">
       <span class="nav-icon-box">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="20" x2="18" y2="10"></line>
           <line x1="12" y1="20" x2="12" y2="4"></line>
           <line x1="6" y1="20" x2="6" y2="14"></line>
@@ -1423,7 +1441,7 @@
       </button>
     </div>
 
-    <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
+    <div class="delivery-toggle" id="hubModeToggleWrap">
       <button type="button" id="hubTabPhoto" class="del-opt active" onclick="switchHubMode('PHOTO')">Photo Match</button>
       <button type="button" id="hubTabLoose" class="del-opt" onclick="switchHubMode('LOOSE')">Loose Item</button>
     </div>
@@ -2032,10 +2050,12 @@
                 <button type="button" class="tap-edit-chip" onclick="toggleUpiPinEditor()">Set PIN</button>
               </div>
             </div>
-            <div id="upiPinEditorBox" class="setting-sub-fields" style="display:none; gap:6px; align-items:center;">
-              <input type="tel" id="profilePinInput" class="form-input" style="padding:8px 10px; font-size:13.5px; letter-spacing:3px; text-align:center;" placeholder="4-Digit PIN" maxlength="4" inputmode="numeric" />
-              <button type="button" class="mini-btn wa" style="padding:9px 14px; white-space:nowrap;" onclick="saveShopUpiAndPin()">Save</button>
-              <button type="button" id="removePinBtn" class="mini-btn" style="display:none; background:var(--crimson-tint); color:var(--crimson); padding:9px 10px; white-space:nowrap;" onclick="clearShopAppPin()">Remove</button>
+            <div id="upiPinEditorBox" class="setting-sub-fields mp-inline-action-bar is-compact" style="display:none;">
+              <input type="tel" id="profilePinInput" class="mp-inline-input is-text" style="letter-spacing:3px; text-align:center;" placeholder="4-Digit PIN" maxlength="4" inputmode="numeric" onkeydown="if(event.key==='Enter') saveShopUpiAndPin()" />
+              <button type="button" class="mp-round-tick-btn is-sm" onclick="saveShopUpiAndPin()" title="Save PIN" aria-label="Save PIN"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg></button>
+              <button type="button" id="removePinBtn" class="mp-inline-pill-btn is-danger" style="display:none;" onclick="clearShopAppPin()">Remove</button>
             </div>
           </div>
 
@@ -2175,10 +2195,12 @@
               </div>
               <span class="tap-edit-chip">Manage</span>
             </div>
-            <div id="cloudBackupEditorBox" class="setting-sub-fields" style="display:none; gap:6px;">
-              <input type="tel" id="ownerPhoneInput" class="form-input" style="padding:8px 10px; font-size:13px;" maxlength="10" />
-              <button type="button" class="mini-btn wa" style="padding:0 12px;" onclick="linkAndRestorePhone()">Sync</button>
-              <button type="button" class="mini-btn jama" style="padding:0 10px;" onclick="exportStoreJsonBackup()">JSON</button>
+            <div id="cloudBackupEditorBox" class="setting-sub-fields mp-inline-action-bar is-compact" style="display:none;">
+              <input type="tel" id="ownerPhoneInput" class="mp-inline-input is-text" maxlength="10" placeholder="10-digit Mobile" onkeydown="if(event.key==='Enter') linkAndRestorePhone()" />
+              <button type="button" class="mp-round-tick-btn is-sm" onclick="linkAndRestorePhone()" title="Sync Now" aria-label="Sync Cloud"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg></button>
+              <button type="button" class="mp-inline-pill-btn" onclick="exportStoreJsonBackup()">JSON</button>
             </div>
           </div>
         </div>
@@ -2328,11 +2350,14 @@
 
     <p id="appConfirmMessage" class="app-confirm-msg">Kya aap aage badhna chahte hain?</p>
 
-    <div id="appConfirmInputWrap" style="display:none;">
-      <input type="text" id="appConfirmInput" class="form-input" style="font-size:16px; font-weight:800; text-align:center;" />
+    <div id="appConfirmInputWrap" class="mp-inline-action-bar" style="display:none;">
+      <input type="text" id="appConfirmInput" class="mp-inline-input is-text" style="text-align:center; font-size:16px; font-weight:800;" />
+      <button type="button" class="mp-round-tick-btn" onclick="runAppConfirmAction()" title="Confirm" aria-label="Confirm"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg></button>
     </div>
 
-    <div class="prod-save-actions">
+    <div id="appConfirmActionsRow" class="prod-save-actions">
       <button type="button" id="appConfirmCancelBtn" class="prod-btn-secondary" onclick="closeModal('appConfirmModal')">Cancel</button>
       <button type="button" id="appConfirmOkBtn" class="prod-btn-primary" onclick="runAppConfirmAction()">Confirm</button>
     </div>
@@ -2602,28 +2627,25 @@
     <div class="bargain-subtotal-bar">
       <span>Items Subtotal: <strong id="bargainOrigLabel">₹ 0</strong></span>
       <span id="bargainRatioHint" class="bargain-safe-note">Item rates same rahenge</span>
+      <span id="bargainRoundDiffBadge" class="bargain-diff-pill" style="display:none;"></span>
     </div>
 
     <!-- Custom Bill Charges configured in Settings (Blank / 0 fields stay hidden in Bill) -->
     <div id="billChargesLiveSection" class="bargain-charges-wrap"></div>
 
-    <div class="chip-row">
-      <button type="button" class="filter-pill" onclick="applyQuickBargain('ROUND')">Round Off</button>
-      <button type="button" class="filter-pill" onclick="applyQuickBargain(5)">- ₹5</button>
-      <button type="button" class="filter-pill" onclick="applyQuickBargain(10)">- ₹10</button>
-      <button type="button" class="filter-pill" onclick="applyQuickBargain(20)">- ₹20</button>
-      <button type="button" class="filter-pill low-stock-pill active-filter" onclick="applyQuickBargain('RESET')">Reset</button>
-    </div>
-
-    <div class="bargain-final-box">
-      <div class="bargain-final-head">
-        <label for="bargainFinalInput">Final Grand Total (₹)</label>
-        <span id="bargainRoundDiffBadge" class="bargain-diff-pill" style="display:none;"></span>
+    <!-- Ultra-Minimal Single-Line Action Bar: [ Round Off (Smart Toggle) | Final Total Input | ⚫ ✓ ] -->
+    <div class="mp-inline-action-bar">
+      <button type="button" id="bargainSmartRoundBtn" class="mp-inline-pill-btn" onclick="applyQuickBargain('ROUND')">Round Off</button>
+      <div class="mp-inline-num-wrap">
+        <span class="mp-inline-rs">₹</span>
+        <input type="number" step="0.01" inputmode="decimal" id="bargainFinalInput" class="mp-inline-input" placeholder="0" oninput="onBargainFinalManualInput()" onkeydown="if(event.key==='Enter') confirmBargainTotal()" aria-label="Final Grand Total" />
       </div>
-      <input type="number" step="0.01" inputmode="decimal" id="bargainFinalInput" class="form-input" style="font-size:24px; text-align:center; font-weight:900;" oninput="onBargainFinalManualInput()" onkeydown="if(event.key==='Enter') confirmBargainTotal()" />
+      <button type="button" class="mp-round-tick-btn" onclick="confirmBargainTotal()" title="Apply on Bill" aria-label="Apply on Bill">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+      </button>
     </div>
-
-    <button type="button" class="prod-btn-primary" onclick="confirmBargainTotal()">Apply on Bill</button>
   </div>
 </div>
 
@@ -2654,10 +2676,12 @@
     <div id="onlineQrUpiSetupBox" class="qr-upi-setup-card" style="display:none;">
       <div class="qr-setup-amount">Bill Amount: <strong id="qrSetupAmountLabel">₹ 0</strong></div>
       <p class="qr-setup-note">Apna UPI ID save karein taaki seedha aapke bank account ka sahi QR bane.</p>
-      <input type="text" id="inlineUpiSetupInput" class="form-input" placeholder="e.g. yourname@okicici ya 9876543210@ybl" onkeydown="if(event.key==='Enter') saveInlineUpiAndShowQr()" />
-      <div class="prod-save-actions">
-        <button type="button" id="cancelInlineUpiBtn" class="prod-btn-secondary" style="display:none;" onclick="toggleInlineUpiSetup(false)">Cancel</button>
-        <button type="button" class="prod-btn-primary" onclick="saveInlineUpiAndShowQr()">Save UPI &amp; Show QR</button>
+      <div class="mp-inline-action-bar">
+        <button type="button" id="cancelInlineUpiBtn" class="mp-inline-pill-btn" style="display:none;" onclick="toggleInlineUpiSetup(false)">Cancel</button>
+        <input type="text" id="inlineUpiSetupInput" class="mp-inline-input is-text" placeholder="yourname@okicici ya 9876543210@ybl" onkeydown="if(event.key==='Enter') saveInlineUpiAndShowQr()" />
+        <button type="button" class="mp-round-tick-btn" onclick="saveInlineUpiAndShowQr()" title="Save UPI &amp; Show QR" aria-label="Save UPI"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg></button>
       </div>
     </div>
 
@@ -2671,7 +2695,9 @@
     <div class="modal-head"><h3>📲 WhatsApp Par Store Share Karein</h3><button type="button" class="close-x" onclick="closeModal('shareStoreModal')">✕</button></div>
     <div style="background:var(--emerald-tint); border:1px solid var(--emerald); padding:12px; border-radius:14px;">
       <div class="section-tag" style="color:var(--emerald-deep); margin-bottom:5px;">Number Daal Kar Direct Bhejein (Auto-Saves Customer)</div>
-      <div style="display:flex; gap:8px;"><input type="tel" id="shareDirectPhoneInput" class="form-input" placeholder="10-digit Mobile Number" maxlength="10" /><button type="button" class="mini-btn" style="background:var(--emerald); color:#fff; padding:0 14px;" onclick="shareStoreToDirectNumber()">Send →</button></div>
+      <div class="mp-inline-action-bar is-compact"><input type="tel" id="shareDirectPhoneInput" class="mp-inline-input is-text" placeholder="10-digit Mobile Number" maxlength="10" onkeydown="if(event.key==='Enter') shareStoreToDirectNumber()" /><button type="button" class="mp-round-tick-btn is-sm" onclick="shareStoreToDirectNumber()" title="WhatsApp Bhejein" aria-label="Send Store Link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg></button></div>
     </div>
     <button type="button" class="full-btn green" onclick="shareStoreToWhatsAppGroup()">💬 Direct WhatsApp Group / Status</button>
   </div>
@@ -2820,16 +2846,22 @@
       <button type="button" class="sales-chip" data-cat="Other" onclick="selectExpenseCategory('Other')">Other</button>
     </div>
 
-    <input type="number" id="expenseAmountInput" class="form-input" style="font-size:22px; font-weight:900; text-align:center;" inputmode="decimal" placeholder="₹ Rakam Daalein" onkeydown="if(event.key==='Enter') saveNewExpense()" />
     <input type="text" id="expenseNoteInput" class="form-input" placeholder="Note (optional, jaise: Auto bhada)" onkeydown="if(event.key==='Enter') saveNewExpense()" />
 
-    <div class="prod-save-actions">
-      <button type="button" class="prod-btn-secondary" onclick="closeModal('addExpenseModal')">Cancel</button>
-      <button type="button" class="prod-btn-primary" onclick="saveNewExpense()">Save Kharcha</button>
+    <div class="mp-inline-action-bar">
+      <div class="mp-inline-num-wrap">
+        <span class="mp-inline-rs">₹</span>
+        <input type="number" id="expenseAmountInput" class="mp-inline-input" inputmode="decimal" placeholder="Rakam daalein" onkeydown="if(event.key==='Enter') saveNewExpense()" aria-label="Kharcha Rakam" />
+      </div>
+      <button type="button" class="mp-round-tick-btn" onclick="saveNewExpense()" title="Save Kharcha" aria-label="Save Kharcha">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+      </button>
     </div>
   </div>
 </div>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
