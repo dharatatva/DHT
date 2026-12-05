@@ -9,7 +9,6 @@ const firebaseConfig = {
   appId: "1:381595168245:web:2430df859224f5d9f704bc"
 };
 
-
 let db = null;
 if (firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YAHAN_APNA") && typeof firebase !== "undefined") {
   try {
@@ -571,6 +570,7 @@ const DEFAULT_SINGLE_STATE = {
     billsToday: [],
     heldBills: [],
     customBillCharges: [],
+    billQrMode: "UDHAAR",
     products: [],
     customers: [],
     suppliers: []
@@ -592,6 +592,7 @@ function loadAndMigrateState() {
 
   if (!Array.isArray(merged.heldBills)) merged.heldBills = [];
   if (!Array.isArray(merged.customBillCharges)) merged.customBillCharges = [];
+  if (!["OFF", "UDHAAR", "ONLINE_UDHAAR", "ALL"].includes(merged.billQrMode)) merged.billQrMode = "UDHAAR";
   if (!Array.isArray(merged.suppliers)) merged.suppliers = [];
   if (!Array.isArray(merged.customers)) merged.customers = [];
   if (!Array.isArray(merged.products)) merged.products = [];
@@ -659,9 +660,11 @@ let activeJamaCustId = null;
 let activeSuppId = null;
 let selectedVaadaOffsetDays = 1;
 let lastCreatedBill = null;
-let receiptIncludeQrOnImage = true;
 let receiptShareStatusTimer = null;
 let isGeneratingBillImage = false;
+let samplePreviewActiveMode = "UDHAAR";
+let samplePreviewLastBlob = null;
+let samplePreviewObjectUrl = "";
 let undoTimeout = null;
 let cashToastTimeout = null;
 let pinBuffer = "";
@@ -5611,6 +5614,31 @@ function toggleBillChargesEditor() {
   if (el) el.style.display = isBillChargesEditorOpen ? "flex" : "none";
   if (isBillChargesEditorOpen) {
     renderBillChargesSettingsList();
+
+  // Bill Image UPI QR Rule (v28)
+  const qrMode = getBillQrRuleMode();
+  const qrSel = document.getElementById("billQrModeSelect");
+  if (qrSel) qrSel.value = qrMode;
+  const qrSumEl = document.getElementById("billQrRuleSummaryText");
+  if (qrSumEl) {
+    const labels = {
+      OFF: "Band hai • PAID ✓ badge dikhega",
+      UDHAAR: "Sirf Udhaar bills par • Scan to Pay",
+      ONLINE_UDHAAR: "Online aur Udhaar bills par",
+      ALL: "Sabhi bills par (Cash, Online, Udhaar)"
+    };
+    qrSumEl.innerText = labels[qrMode] || labels.UDHAAR;
+  }
+  const qrUpiBtn = document.getElementById("billQrUpiQuickBtn");
+  if (qrUpiBtn) {
+    if (hasValidStoreUpi()) {
+      qrUpiBtn.className = "bill-qr-upi-link has-upi";
+      qrUpiBtn.innerText = "UPI: " + (shop.upiId || "").trim();
+    } else {
+      qrUpiBtn.className = "bill-qr-upi-link";
+      qrUpiBtn.innerText = "+ UPI ID Set Karein";
+    }
+  }
     setTimeout(() => document.getElementById("newChargeNameInput")?.focus(), 90);
   }
 }
@@ -6476,55 +6504,30 @@ function hasValidStoreUpi() {
   return upi.includes("@") && upi.length >= 5;
 }
 
-function syncReceiptQrToggleUI() {
-  const btn = document.getElementById("receiptQrToggleBtn");
-  const lbl = document.getElementById("receiptQrToggleLabel");
-  if (!btn || !lbl) return;
-  const validUpi = hasValidStoreUpi();
-  if (!validUpi) {
-    btn.className = "receipt-qr-toggle no-upi";
-    lbl.innerText = "+ UPI QR";
-    return;
-  }
-  btn.className = "receipt-qr-toggle" + (receiptIncludeQrOnImage ? " active" : "");
-  lbl.innerText = receiptIncludeQrOnImage ? "QR ON" : "QR OFF";
+function getBillQrRuleMode() {
+  const mode = getShop().billQrMode || "UDHAAR";
+  return ["OFF", "UDHAAR", "ONLINE_UDHAAR", "ALL"].includes(mode) ? mode : "UDHAAR";
 }
 
-function toggleReceiptImageQr() {
-  tapHaptic();
-  playUiTick();
-  if (!hasValidStoreUpi()) {
-    openAppConfirmModal({
-      title: "Bill Image Mein UPI QR Jodein",
-      message: "Apna UPI ID daalein taaki har Bill Image ke neeche payment QR print ho sake:",
-      inputMode: true,
-      inputType: "text",
-      placeholder: "e.g. yourname@okicici ya 9876543210@ybl",
-      confirmText: "Save UPI & Turn QR ON",
-      onConfirm: (raw) => {
-        const val = String(raw || "").trim();
-        if (!val || !val.includes("@") || val.length < 5) {
-          showReceiptShareStatus("Sahi UPI ID daalein (jaise name@okicici)", "error");
-          return;
-        }
-        getShop().upiId = val;
-        receiptIncludeQrOnImage = true;
-        saveState();
-        renderProfileModal();
-        syncReceiptQrToggleUI();
-        playAddChime();
-        showReceiptShareStatus(`✅ UPI (${val}) save ho gaya • Bill Image mein QR ON hai`, "ok");
-      }
-    });
-    return;
-  }
-  receiptIncludeQrOnImage = !receiptIncludeQrOnImage;
-  syncReceiptQrToggleUI();
-  showReceiptShareStatus(
-    receiptIncludeQrOnImage ? "Bill Image ke neeche UPI Payment QR print hoga" : "Bill Image bina QR ke banegi",
-    "info",
-    2200
-  );
+function shouldShowQrOnBill(billObj) {
+  if (!billObj || Number(billObj.total) <= 0) return false;
+  if (!hasValidStoreUpi()) return false;
+  const rule = getBillQrRuleMode();
+  const billMode = (billObj.mode || "CASH").toUpperCase();
+  if (rule === "OFF") return false;
+  if (rule === "ALL") return true;
+  if (rule === "UDHAAR") return billMode === "UDHAAR";
+  if (rule === "ONLINE_UDHAAR") return billMode === "UDHAAR" || billMode === "ONLINE";
+  return false;
+}
+
+function saveBillQrRuleSetting() {
+  const sel = document.getElementById("billQrModeSelect");
+  const mode = sel ? sel.value : "UDHAAR";
+  getShop().billQrMode = ["OFF", "UDHAAR", "ONLINE_UDHAAR", "ALL"].includes(mode) ? mode : "UDHAAR";
+  saveState();
+  renderProfileModal();
+  playAddChime();
 }
 
 function openThermalReceiptModal(b) {
@@ -6536,11 +6539,8 @@ function openThermalReceiptModal(b) {
     modePill.innerText = b.mode || "CASH";
     modePill.className = "quick-tag-chip " + (b.mode === "UDHAAR" ? "sale" : "new");
   }
-  document.getElementById("walkinSharePhone").value = b.customerPhone || "";
-
-  // Auto-enable UPI QR on Bill Image when Store UPI is configured & bill total > 0
-  receiptIncludeQrOnImage = hasValidStoreUpi() && (Number(b.total) > 0);
-  syncReceiptQrToggleUI();
+  const phoneInp = document.getElementById("walkinSharePhone");
+  if (phoneInp) phoneInp.value = b.customerPhone || "";
   showReceiptShareStatus("", "ok", 0);
 
   const rows = b.items.map(i => `<div class="inv-table-row"><div style="font-weight:700;">${i.isExchange ? '↩ ' : ''}${i.name}</div><div style="text-align:center;">${i.qty}</div><div style="text-align:right;">₹${Math.abs(i.sell)}</div><div style="text-align:right; font-weight:800;">${i.isExchange ? '-₹' : '₹'}${Math.abs(Math.round(i.sell * i.qty * 10) / 10)}</div></div>`).join("");
@@ -6662,9 +6662,10 @@ function drawRoundedRectPath(ctx, x, y, w, h, r) {
 async function fetchCorsSafeQrImage(upiId, shopName, amount) {
   if (!navigator.onLine) return null;
   const upiUri = `upi://pay?pa=${upiId}&pn=${shopName}&am=${amount}&cu=INR`;
-  const url = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=${encodeURIComponent(upiUri)}`;
+  // ecc=H (30% error correction) keeps QR 100% scannable even with centered Store Logo / Monogram overlay!
+  const url = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=4&ecc=H&data=${encodeURIComponent(upiUri)}`;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 2600);
+  const timer = setTimeout(() => ctrl.abort(), 2800);
   try {
     const res = await fetch(url, { mode: "cors", signal: ctrl.signal });
     if (!res.ok) return null;
@@ -6685,45 +6686,310 @@ async function fetchCorsSafeQrImage(upiId, shopName, amount) {
   }
 }
 
-async function renderBillToPngBlob(billObj, includeQr = true) {
+async function renderBillToPngBlob(billObj, forceIncludeQr = null) {
   const shop = getShop();
-  const canvas = document.getElementById("billImageCanvas") || document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-
   const W = 760;
-  const padX = 36;
-  const cardX = 24;
-  const cardW = W - cardX * 2;
-  const innerL = cardX + 26;
-  const innerR = cardX + cardW - 26;
+  const padX = 34;
+  const innerL = padX;
+  const innerR = W - padX;
   const innerW = innerR - innerL;
-
-  // Column x positions inside card
-  const colNameW = 295;
-  const colQtyX = innerL + colNameW + 52;
-  const colRateX = innerL + colNameW + 178;
-  const colTotX = innerR;
 
   const fontSans = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   const fontMono = '"Courier New", ui-monospace, Menlo, monospace';
 
-  // Pre-load optional Store Logo and UPI QR image in parallel
+  // Column positions inside pure white edge-to-edge layout
+  const colNameW = 310;
+  const colQtyX = innerL + colNameW + 58;
+  const colRateX = innerL + colNameW + 190;
+  const colTotX = innerR;
+
   const upi = (shop.upiId || "").trim();
-  const shouldDrawQr = !!(includeQr && hasValidStoreUpi() && Number(billObj.total) > 0);
+  const useQr = forceIncludeQr !== null
+    ? !!(forceIncludeQr && hasValidStoreUpi() && Number(billObj.total) > 0)
+    : shouldShowQrOnBill(billObj);
+
   const [logoImg, qrImg] = await Promise.all([
     shop.logo ? loadImageElementFromUrl(shop.logo) : Promise.resolve(null),
-    shouldDrawQr ? fetchCorsSafeQrImage(upi, shop.name, billObj.total) : Promise.resolve(null)
+    useQr ? fetchCorsSafeQrImage(upi, shop.name, billObj.total) : Promise.resolve(null)
   ]);
 
-  // Measure wrapped item lines accurately to compute exact dynamic canvas height
-  ctx.font = `700 22px ${fontSans}`;
+  // Draw on a generous scratch canvas first, then crop to exact finalY + bottom padding (guarantees ZERO bottom cut-off!)
+  const scratch = document.createElement("canvas");
+  const estItemsH = Math.max(1, (billObj.items || []).length) * 80;
+  scratch.width = W;
+  scratch.height = Math.max(1400, 920 + estItemsH);
+  const ctx = scratch.getContext("2d");
+
+  // Pure White Edge-to-Edge Background (No grey outer card margin!)
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, scratch.height);
+
+  // 1. Top Soft Emerald-Tinted Header Band (Reference-inspired crisp band)
+  const topAccentH = 8;
+  const bandH = 62;
+  const topGrad = ctx.createLinearGradient(0, 0, W, 0);
+  topGrad.addColorStop(0, "#064e3b");
+  topGrad.addColorStop(1, "#059669");
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(0, 0, W, topAccentH);
+
+  ctx.fillStyle = "#eef6f2";
+  ctx.fillRect(0, topAccentH, W, bandH);
+  ctx.strokeStyle = "#d1e7dd";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, topAccentH + bandH);
+  ctx.lineTo(W, topAccentH + bandH);
+  ctx.stroke();
+
+  const headerTitle = `${billObj.isGst ? "TAX INVOICE" : "INVOICE"}  :  ${billObj.billNo || "#001"}`;
+  ctx.fillStyle = "#064e3b";
+  ctx.font = `900 24px ${fontSans}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(headerTitle, W / 2, topAccentH + bandH / 2 + 1);
+
+  // 2. Smart 2-Column Header (Left: Store Identity + Customer/Date Meta | Right: Branded Center-Logo QR OR Minimal PAID ✓ Badge)
+  const headerTopY = topAccentH + bandH + 26;
+  const rightColW = 192;
+  const leftColW = innerW - rightColW - 22;
+
+  // --- Left Column ---
+  let ly = headerTopY;
+  const logoSize = 56;
+  if (logoImg) {
+    ctx.save();
+    drawRoundedRectPath(ctx, innerL, ly, logoSize, logoSize, 14);
+    ctx.clip();
+    ctx.drawImage(logoImg, innerL, ly, logoSize, logoSize);
+    ctx.restore();
+    drawRoundedRectPath(ctx, innerL, ly, logoSize, logoSize, 14);
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  } else {
+    drawRoundedRectPath(ctx, innerL, ly, logoSize, logoSize, 14);
+    ctx.fillStyle = "#059669";
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `900 23px ${fontSans}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(getStoreMonogram(shop.name), innerL + logoSize / 2, ly + logoSize / 2 + 1);
+  }
+
+  // Store Name + Phone/City right next to Logo
+  const brandTxtX = innerL + logoSize + 15;
+  const brandTxtMaxW = leftColW - logoSize - 15;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `900 26px ${fontSans}`;
+  const shopNameLines = wrapCanvasTextLines(ctx, (shop.name || "DUKAANSATHI").toUpperCase(), brandTxtMaxW, 2);
+  shopNameLines.forEach((ln, idx) => {
+    ctx.fillText(ln, brandTxtX, ly + 25 + idx * 29);
+  });
+
+  const subParts = [];
+  if (shop.city) subParts.push(shop.city);
+  if (OWNER_PHONE) subParts.push(`Ph: ${OWNER_PHONE}`);
+  let brandBottomY = ly + Math.max(logoSize, shopNameLines.length * 29 + 4);
+  if (subParts.length) {
+    ctx.fillStyle = "#475569";
+    ctx.font = `700 16px ${fontSans}`;
+    const subY = ly + 25 + (shopNameLines.length - 1) * 29 + 24;
+    ctx.fillText(subParts.join(" • "), brandTxtX, subY);
+    brandBottomY = Math.max(brandBottomY, subY + 6);
+  }
+
+  ly = brandBottomY + 18;
+
+  // Compact Invoice Metadata lines on Left
+  if (billObj.isGst) {
+    ctx.fillStyle = "#1e40af";
+    ctx.font = `800 16px ${fontMono}`;
+    ctx.fillText(`GSTIN: ${shop.gstin || "UNREGISTERED"}`, innerL, ly);
+    ly += 24;
+  }
+
+  ctx.fillStyle = "#334155";
+  ctx.font = `700 16.5px ${fontSans}`;
+  ctx.fillText(`Date: ${billObj.time || ""}`, innerL, ly);
+  ly += 25;
+
+  const custLabel = `Customer: ${billObj.customerName || "Walk-in Grahak"}`;
+  const custLines = wrapCanvasTextLines(ctx, custLabel, leftColW, 2);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `800 17px ${fontSans}`;
+  custLines.forEach((ln, idx) => {
+    ctx.fillText(ln, innerL, ly + idx * 22);
+  });
+  ly += custLines.length * 22 + 4;
+
+  // --- Right Column (Center-Logo Branded UPI QR  OR  Sleek PAID ✓ / PENDING Badge) ---
+  const rightCenterX = innerR - rightColW / 2;
+  let ry = headerTopY;
+
+  if (qrImg) {
+    const qrSize = 148;
+    const qrX = Math.round(rightCenterX - qrSize / 2);
+    const qrY = ry;
+
+    // Subtle crisp frame around QR
+    drawRoundedRectPath(ctx, qrX - 7, qrY - 7, qrSize + 14, qrSize + 14, 14);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+
+    // Branded Circular Store Logo / Monogram in exact center of QR (100% scannable thanks to ecc=H!)
+    const badgeR = 19;
+    const cx = qrX + qrSize / 2;
+    const cy = qrY + qrSize / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, badgeR + 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+
+    if (logoImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(logoImg, cx - badgeR, cy - badgeR, badgeR * 2, badgeR * 2);
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
+      ctx.fillStyle = "#059669";
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `900 13.5px ${fontSans}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(getStoreMonogram(shop.name), cx, cy + 0.5);
+    }
+
+    // Clean caption under QR — NO raw UPI ID shown!
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#064e3b";
+    ctx.font = `900 13.5px ${fontSans}`;
+    const qrCaption = billObj.mode === "UDHAAR" ? `SCAN TO PAY ₹${billObj.total}` : "SCAN TO PAY";
+    ctx.fillText(qrCaption, rightCenterX, qrY + qrSize + 24);
+    ctx.fillStyle = "#64748b";
+    ctx.font = `700 11.5px ${fontSans}`;
+    ctx.fillText("GPay • PhonePe • Paytm", rightCenterX, qrY + qrSize + 41);
+
+    ry = qrY + qrSize + 48;
+  } else {
+    // Minimal Balanced Stamp when QR is OFF or not applicable for this mode
+    const isUdhaar = (billObj.mode || "").toUpperCase() === "UDHAAR";
+    const stampW = 152;
+    const stampH = 88;
+    const sx = Math.round(rightCenterX - stampW / 2);
+    const sy = ry + 16;
+
+    drawRoundedRectPath(ctx, sx, sy, stampW, stampH, 16);
+    ctx.fillStyle = isUdhaar ? "#fff1f2" : "#ecfdf5";
+    ctx.fill();
+    ctx.strokeStyle = isUdhaar ? "#fda4af" : "#6ee7b7";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = isUdhaar ? "#be123c" : "#059669";
+    ctx.font = `900 22px ${fontSans}`;
+    ctx.fillText(isUdhaar ? "UDHAAR" : "PAID ✓", rightCenterX, sy + 34);
+
+    ctx.fillStyle = isUdhaar ? "#9f1239" : "#065f46";
+    ctx.font = `800 13px ${fontSans}`;
+    ctx.fillText(isUdhaar ? "PAYMENT DUE" : `BY ${billObj.mode || "CASH"}`, rightCenterX, sy + 64);
+
+    ry = sy + stampH + 14;
+  }
+
+  let y = Math.max(ly, ry) + 18;
+
+  // 3. Clean Tinted Table Header Band
+  const thH = 42;
+  drawRoundedRectPath(ctx, innerL, y, innerW, thH, 10);
+  ctx.fillStyle = "#f1f5f9";
+  ctx.fill();
+
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `900 16px ${fontSans}`;
+  ctx.textAlign = "left";
+  ctx.fillText("ITEM", innerL + 12, y + thH / 2 + 1);
+  ctx.textAlign = "center";
+  ctx.fillText("QTY", colQtyX, y + thH / 2 + 1);
+  ctx.textAlign = "right";
+  ctx.fillText("RATE", colRateX, y + thH / 2 + 1);
+  ctx.fillText("TOTAL", colTotX - 12, y + thH / 2 + 1);
+
+  y += thH + 8;
+  ctx.textBaseline = "alphabetic";
+
+  // 4. Item Rows (Actual Item Rates Untouched & Crisp!)
+  ctx.font = `700 19.5px ${fontSans}`;
   const measuredItems = (billObj.items || []).map(it => {
     const label = (it.isExchange ? "↩ " : "") + (it.name || "Item");
-    const wrapped = wrapCanvasTextLines(ctx, label, colNameW, 2);
-    const rowH = wrapped.length > 1 ? 66 : 44;
+    const wrapped = wrapCanvasTextLines(ctx, label, colNameW - 10, 2);
+    const rowH = wrapped.length > 1 ? 64 : 44;
     return { it, wrapped, rowH };
   });
 
+  measuredItems.forEach((row, idx) => {
+    const it = row.it;
+    const lineTot = Math.abs(round2Money(it.sell * it.qty));
+    const lineY = y + 25;
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = it.isExchange ? "#be123c" : "#0f172a";
+    ctx.font = `700 19.5px ${fontSans}`;
+    row.wrapped.forEach((ln, li) => {
+      ctx.fillText(ln, innerL + 10, lineY + li * 24);
+    });
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#334155";
+    ctx.font = `700 18.5px ${fontSans}`;
+    ctx.fillText(String(it.qty), colQtyX, lineY);
+
+    ctx.textAlign = "right";
+    ctx.fillText(`₹${Math.abs(it.sell)}`, colRateX, lineY);
+
+    ctx.fillStyle = it.isExchange ? "#be123c" : "#0f172a";
+    ctx.font = `800 19.5px ${fontSans}`;
+    ctx.fillText(`${it.isExchange ? "-₹" : "₹"}${lineTot}`, colTotX - 10, lineY);
+
+    y += row.rowH;
+    if (idx < measuredItems.length - 1) {
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(innerL + 6, y - 3);
+      ctx.lineTo(innerR - 6, y - 3);
+      ctx.stroke();
+    }
+  });
+
+  // Clean divider before summary
+  y += 10;
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(innerL, y);
+  ctx.lineTo(innerR, y);
+  ctx.stroke();
+  y += 28;
+
+  // 5. Summary Lines (Subtotal + ONLY Applied Custom Charges + Round Off + GST)
   const sub = billObj.subtotal !== undefined ? billObj.subtotal : (billObj.origTotal || billObj.total);
   const disc = round2Money(billObj.discount || 0);
   const appliedCharges = Array.isArray(billObj.appliedCharges) ? billObj.appliedCharges : [];
@@ -6754,216 +7020,56 @@ async function renderBillToPngBlob(billObj, includeQr = true) {
     summaryRows.push({ label: "CGST + SGST", value: `₹${billObj.gstBreakdown.cgst} + ₹${billObj.gstBreakdown.sgst}`, color: "#475569", bold: false });
   }
 
-  const headerExtra = (shop.city || OWNER_PHONE ? 26 : 0) + (billObj.isGst ? 26 : 0);
-  const headerH = 198 + headerExtra;
-  const tableHeadH = 44;
-  const itemsTotalH = measuredItems.reduce((s, r) => s + r.rowH, 0) + 12;
-  const summaryH = summaryRows.length * 34 + 92 + (billObj.customerPhone && shop.loyaltyEnabled ? 46 : 0);
-  const qrBlockH = qrImg ? 250 : (shouldDrawQr ? 74 : 0);
-  const footerH = 74;
-
-  const H = Math.max(520, 24 + headerH + tableHeadH + itemsTotalH + summaryH + qrBlockH + footerH + 24);
-  canvas.width = W;
-  canvas.height = H;
-
-  // Outer soft background
-  ctx.fillStyle = "#eef2f7";
-  ctx.fillRect(0, 0, W, H);
-
-  // Main white invoice card
-  const cardH = H - 48;
-  drawRoundedRectPath(ctx, cardX, 24, cardW, cardH, 26);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.stroke();
-
-  // Top emerald accent bar clipped to top of card
-  ctx.save();
-  drawRoundedRectPath(ctx, cardX, 24, cardW, cardH, 26);
-  ctx.clip();
-  const topGrad = ctx.createLinearGradient(cardX, 24, cardX + cardW, 24);
-  topGrad.addColorStop(0, "#064e3b");
-  topGrad.addColorStop(1, "#059669");
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(cardX, 24, cardW, 14);
-  ctx.restore();
-
-  let y = 62;
-
-  // Store Logo or Monogram centered
-  const logoSize = 64;
-  const logoX = (W - logoSize) / 2;
-  if (logoImg) {
-    ctx.save();
-    drawRoundedRectPath(ctx, logoX, y, logoSize, logoSize, 16);
-    ctx.clip();
-    ctx.drawImage(logoImg, logoX, y, logoSize, logoSize);
-    ctx.restore();
-  } else {
-    drawRoundedRectPath(ctx, logoX, y, logoSize, logoSize, 16);
-    ctx.fillStyle = "#059669";
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `900 26px ${fontSans}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(getStoreMonogram(shop.name), W / 2, y + logoSize / 2 + 1);
-  }
-  y += logoSize + 24;
-
-  // Store Name
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#0f172a";
-  ctx.font = `900 30px ${fontSans}`;
-  ctx.fillText((shop.name || "DUKAANSATHI").toUpperCase(), W / 2, y);
-  y += 28;
-
-  // Optional City / Owner Phone
-  const subParts = [];
-  if (shop.city) subParts.push(shop.city);
-  if (OWNER_PHONE) subParts.push(`Ph: ${OWNER_PHONE}`);
-  if (subParts.length) {
-    ctx.fillStyle = "#475569";
-    ctx.font = `700 18px ${fontSans}`;
-    ctx.fillText(subParts.join("  •  "), W / 2, y);
-    y += 26;
-  }
-
-  // Optional GSTIN
-  if (billObj.isGst) {
-    ctx.fillStyle = "#1e40af";
-    ctx.font = `800 18px ${fontMono}`;
-    ctx.fillText(`GSTIN: ${shop.gstin || "UNREGISTERED"}`, W / 2, y);
-    y += 26;
-  }
-
-  // Invoice Meta Strip
-  drawRoundedRectPath(ctx, innerL, y, innerW, 56, 14);
-  ctx.fillStyle = "#f8fafc";
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.stroke();
-
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#0f172a";
-  ctx.font = `800 18px ${fontSans}`;
-  ctx.fillText(`${billObj.isGst ? "TAX INVOICE" : "RETAIL BILL"}  ${billObj.billNo || "#001"}`, innerL + 16, y + 24);
-  ctx.fillStyle = "#475569";
-  ctx.font = `700 16px ${fontSans}`;
-  ctx.fillText(`To: ${billObj.customerName || "Walk-in Grahak"}`, innerL + 16, y + 46);
-
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#475569";
-  ctx.font = `700 16px ${fontSans}`;
-  ctx.fillText(billObj.time || "", innerR - 16, y + 24);
-  const modeBg = billObj.mode === "UDHAAR" ? "#ffe4e6" : "#dcfce7";
-  const modeFg = billObj.mode === "UDHAAR" ? "#9f1239" : "#065f46";
-  ctx.fillStyle = modeBg;
-  drawRoundedRectPath(ctx, innerR - 110, y + 30, 94, 21, 10);
-  ctx.fill();
-  ctx.fillStyle = modeFg;
-  ctx.font = `900 13px ${fontSans}`;
-  ctx.textAlign = "center";
-  ctx.fillText(billObj.mode || "CASH", innerR - 63, y + 45);
-
-  y += 74;
-
-  // Table Header
-  ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([7, 5]);
-  ctx.beginPath(); ctx.moveTo(innerL, y); ctx.lineTo(innerR, y); ctx.stroke();
-  y += 28;
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = `900 17px ${fontSans}`;
-  ctx.textAlign = "left";
-  ctx.fillText("ITEM", innerL, y);
-  ctx.textAlign = "center";
-  ctx.fillText("QTY", colQtyX, y);
-  ctx.textAlign = "right";
-  ctx.fillText("RATE", colRateX, y);
-  ctx.fillText("TOTAL", colTotX, y);
-
-  y += 14;
-  ctx.beginPath(); ctx.moveTo(innerL, y); ctx.lineTo(innerR, y); ctx.stroke();
-  ctx.setLineDash([]);
-  y += 12;
-
-  // Item Rows (Actual Item Prices Intact!)
-  measuredItems.forEach((row, idx) => {
-    const it = row.it;
-    const lineTot = Math.abs(round2Money(it.sell * it.qty));
-    const lineY = y + 24;
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = it.isExchange ? "#be123c" : "#0f172a";
-    ctx.font = `700 20px ${fontSans}`;
-    row.wrapped.forEach((ln, li) => {
-      ctx.fillText(ln, innerL, lineY + li * 24);
-    });
-
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#334155";
-    ctx.font = `700 19px ${fontSans}`;
-    ctx.fillText(String(it.qty), colQtyX, lineY);
-
-    ctx.textAlign = "right";
-    ctx.fillText(`₹${Math.abs(it.sell)}`, colRateX, lineY);
-
-    ctx.fillStyle = it.isExchange ? "#be123c" : "#0f172a";
-    ctx.font = `800 20px ${fontSans}`;
-    ctx.fillText(`${it.isExchange ? "-₹" : "₹"}${lineTot}`, colTotX, lineY);
-
-    y += row.rowH;
-    if (idx < measuredItems.length - 1) {
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(innerL, y - 4); ctx.lineTo(innerR, y - 4); ctx.stroke();
-    }
-  });
-
-  // Dashed divider before summary
-  y += 6;
-  ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([7, 5]);
-  ctx.beginPath(); ctx.moveTo(innerL, y); ctx.lineTo(innerR, y); ctx.stroke();
-  ctx.setLineDash([]);
-  y += 28;
-
-  // Summary Lines (Subtotal + ONLY Applied Custom Charges + Clean Round Off + GST)
   summaryRows.forEach(sr => {
     ctx.fillStyle = sr.color;
-    ctx.font = `${sr.bold ? "800" : "700"} 20px ${fontSans}`;
+    ctx.font = `${sr.bold ? "800" : "700"} 19px ${fontSans}`;
     ctx.textAlign = "left";
-    ctx.fillText(sr.label, innerL, y);
+    ctx.fillText(sr.label, innerL + 6, y);
     ctx.textAlign = "right";
-    ctx.fillText(sr.value, innerR, y);
-    y += 34;
+    ctx.fillText(sr.value, innerR - 6, y);
+    y += 32;
   });
 
-  // Prominent Grand Total Pill Box
+  // 6. Prominent Grand Total Emerald Pill Box
   y += 6;
-  drawRoundedRectPath(ctx, innerL, y, innerW, 64, 16);
+  drawRoundedRectPath(ctx, innerL, y, innerW, 64, 15);
   ctx.fillStyle = "#ecfdf5";
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = "#10b981";
   ctx.stroke();
 
+  ctx.textBaseline = "middle";
   ctx.fillStyle = "#064e3b";
-  ctx.font = `900 24px ${fontSans}`;
+  ctx.font = `900 23px ${fontSans}`;
   ctx.textAlign = "left";
-  ctx.fillText("GRAND TOTAL", innerL + 18, y + 41);
+  ctx.fillText("GRAND TOTAL", innerL + 18, y + 33);
   ctx.textAlign = "right";
-  ctx.font = `900 32px ${fontSans}`;
-  ctx.fillText(`₹ ${billObj.total}`, innerR - 18, y + 43);
-  y += 78;
+  ctx.font = `900 31px ${fontSans}`;
+  ctx.fillText(`₹ ${billObj.total}`, innerR - 18, y + 33);
+  y += 80;
+
+  // 7. Payment Status Pill Row (Reference-inspired)
+  const isUdhaarBill = (billObj.mode || "").toUpperCase() === "UDHAAR";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#475569";
+  ctx.font = `700 17.5px ${fontSans}`;
+  ctx.fillText("Payment Status", innerL + 6, y + 15);
+
+  const stText = isUdhaarBill ? "PENDING • UDHAAR" : `PAID • ${billObj.mode || "CASH"}`;
+  ctx.font = `900 14.5px ${fontSans}`;
+  const stPillW = Math.max(132, Math.round(ctx.measureText(stText).width + 30));
+  const stPillH = 32;
+  const stPillX = innerR - stPillW - 4;
+
+  drawRoundedRectPath(ctx, stPillX, y - 1, stPillW, stPillH, 99);
+  ctx.fillStyle = isUdhaarBill ? "#ffe4e6" : "#dcfce7";
+  ctx.fill();
+  ctx.fillStyle = isUdhaarBill ? "#9f1239" : "#065f46";
+  ctx.textAlign = "center";
+  ctx.fillText(stText, stPillX + stPillW / 2, y + 15);
+  y += 46;
 
   // Optional Loyalty Strip
   if (billObj.customerPhone && shop.loyaltyEnabled) {
@@ -6971,76 +7077,44 @@ async function renderBillToPngBlob(billObj, includeQr = true) {
     ctx.fillStyle = "#fffbeb";
     ctx.fill();
     ctx.fillStyle = "#92400e";
-    ctx.font = `800 17px ${fontSans}`;
+    ctx.font = `800 16px ${fontSans}`;
     ctx.textAlign = "center";
-    ctx.fillText(`Points Earned: +${billObj.pointsEarned || 0} Pts  |  Balance: ${billObj.pointsBalance || 0} Pts`, W / 2, y + 25);
-    y += 48;
+    ctx.textBaseline = "middle";
+    ctx.fillText(`Points Earned: +${billObj.pointsEarned || 0} Pts  |  Balance: ${billObj.pointsBalance || 0} Pts`, W / 2, y + 19);
+    y += 50;
   }
 
-  // Optional UPI Payment QR Block
-  if (qrImg) {
-    y += 6;
-    drawRoundedRectPath(ctx, innerL, y, innerW, 232, 18);
-    ctx.fillStyle = "#f8fafc";
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.stroke();
+  // 8. Clean Footer with Generous Bottom Breathing Room (Zero Cut-Off!)
+  y += 8;
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(innerL, y);
+  ctx.lineTo(innerR, y);
+  ctx.stroke();
 
-    const qrDrawSize = 158;
-    const qrX = innerL + 22;
-    const qrY = y + 37;
-    ctx.fillStyle = "#ffffff";
-    drawRoundedRectPath(ctx, qrX - 8, qrY - 8, qrDrawSize + 16, qrDrawSize + 16, 14);
-    ctx.fill();
-    ctx.drawImage(qrImg, qrX, qrY, qrDrawSize, qrDrawSize);
-
-    const txtX = qrX + qrDrawSize + 28;
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#059669";
-    ctx.font = `900 16px ${fontSans}`;
-    ctx.fillText(billObj.mode === "UDHAAR" ? "SCAN & PAY UDHAAR" : "SCAN & PAY VIA UPI", txtX, y + 76);
-
-    ctx.fillStyle = "#0f172a";
-    ctx.font = `900 30px ${fontSans}`;
-    ctx.fillText(`₹ ${billObj.total}`, txtX, y + 116);
-
-    ctx.fillStyle = "#334155";
-    ctx.font = `700 17px ${fontMono}`;
-    const upiLines = wrapCanvasTextLines(ctx, upi, innerR - txtX - 16, 2);
-    upiLines.forEach((ln, idx) => ctx.fillText(ln, txtX, y + 150 + idx * 22));
-
-    ctx.fillStyle = "#64748b";
-    ctx.font = `700 15px ${fontSans}`;
-    ctx.fillText("GPay • PhonePe • Paytm • BHIM", txtX, y + 202);
-    y += 248;
-  } else if (shouldDrawQr) {
-    // Offline fallback: cleanly show UPI ID text strip even without internet
-    y += 4;
-    drawRoundedRectPath(ctx, innerL, y, innerW, 56, 14);
-    ctx.fillStyle = "#f8fafc";
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.stroke();
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#064e3b";
-    ctx.font = `800 18px ${fontSans}`;
-    ctx.fillText(`UPI Pay: ${upi}`, W / 2, y + 35);
-    y += 70;
-  }
-
-  // Clean Footer
+  ctx.textBaseline = "alphabetic";
   ctx.textAlign = "center";
-  ctx.fillStyle = "#475569";
+  ctx.fillStyle = "#334155";
   ctx.font = `700 17px ${fontSans}`;
-  ctx.fillText("Dhanyavaad! Dobara zaroor padharein.", W / 2, y + 24);
+  ctx.fillText("Dhanyavaad! Dobara zaroor padharein.", W / 2, y + 32);
   ctx.fillStyle = "#94a3b8";
-  ctx.font = `700 14px ${fontSans}`;
-  ctx.fillText("Generated via DukaanSathi", W / 2, y + 48);
+  ctx.font = `700 13.5px ${fontSans}`;
+  ctx.fillText("Generated via DukaanSathi", W / 2, y + 56);
+
+  const finalH = Math.min(scratch.height, Math.ceil(y + 84));
+
+  // Blit exact pure-white edge-to-edge height onto target canvas
+  const targetCanvas = document.getElementById("billImageCanvas") || document.createElement("canvas");
+  targetCanvas.width = W;
+  targetCanvas.height = finalH;
+  const tCtx = targetCanvas.getContext("2d");
+  tCtx.fillStyle = "#ffffff";
+  tCtx.fillRect(0, 0, W, finalH);
+  tCtx.drawImage(scratch, 0, 0, W, finalH, 0, 0, W, finalH);
 
   return await new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), "image/png", 0.96);
+    targetCanvas.toBlob((blob) => resolve(blob), "image/png", 0.96);
   });
 }
 
@@ -7061,6 +7135,14 @@ function triggerPngDownload(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+function setBillShareBusyState(busy) {
+  isGeneratingBillImage = !!busy;
+  const shareBtn = document.getElementById("shareBillImageBtn");
+  const dlBtn = document.getElementById("downloadBillImageBtn");
+  if (shareBtn) shareBtn.classList.toggle("is-busy", !!busy);
+  if (dlBtn) dlBtn.classList.toggle("is-busy", !!busy);
+}
+
 async function shareLastBillAsImage() {
   if (!lastCreatedBill || isGeneratingBillImage) return;
   tapHaptic();
@@ -7072,16 +7154,13 @@ async function shareLastBillAsImage() {
     saveState();
   }
 
-  isGeneratingBillImage = true;
-  const btn = document.getElementById("shareBillImageBtn");
-  const lbl = document.getElementById("shareBillImageLabel");
-  if (btn) btn.classList.add("is-busy");
-  if (lbl) lbl.innerText = "Bill Image ban rahi hai...";
+  setBillShareBusyState(true);
+  showReceiptShareStatus("HD Bill Image ban rahi hai...", "info", 0);
 
   try {
-    const blob = await renderBillToPngBlob(lastCreatedBill, receiptIncludeQrOnImage);
+    const blob = await renderBillToPngBlob(lastCreatedBill);
     if (!blob) {
-      showReceiptShareStatus("Image nahi ban paayi — Text Share use karein", "error");
+      showReceiptShareStatus("Image nahi ban paayi — WhatsApp Text use karein", "error");
       return;
     }
 
@@ -7105,14 +7184,11 @@ async function shareLastBillAsImage() {
       }
     }
 
-    // Fallback for desktop / browsers without Web Share file support: auto-download crisp PNG
     triggerPngDownload(blob, fileName);
     playSuccessChord();
     showReceiptShareStatus("📥 HD Bill Image save ho gayi! WhatsApp mein attach karke bhej dein.", "info", 4500);
   } finally {
-    isGeneratingBillImage = false;
-    if (btn) btn.classList.remove("is-busy");
-    if (lbl) lbl.innerText = "Share Bill Image";
+    setBillShareBusyState(false);
   }
 }
 
@@ -7121,12 +7197,11 @@ async function downloadLastBillImage() {
   tapHaptic();
   playUiTick();
 
-  isGeneratingBillImage = true;
-  const btn = document.getElementById("shareBillImageBtn");
-  if (btn) btn.classList.add("is-busy");
+  setBillShareBusyState(true);
+  showReceiptShareStatus("HD Bill Image save ho rahi hai...", "info", 0);
 
   try {
-    const blob = await renderBillToPngBlob(lastCreatedBill, receiptIncludeQrOnImage);
+    const blob = await renderBillToPngBlob(lastCreatedBill);
     if (!blob) {
       showReceiptShareStatus("Image save nahi ho paayi", "error");
       return;
@@ -7135,9 +7210,132 @@ async function downloadLastBillImage() {
     playSuccessChord();
     showReceiptShareStatus("✅ HD Bill Image (PNG) phone mein save ho gayi!", "ok");
   } finally {
-    isGeneratingBillImage = false;
-    if (btn) btn.classList.remove("is-busy");
+    setBillShareBusyState(false);
   }
+}
+
+function buildSampleBillObject(mode = "CASH") {
+  const shop = getShop();
+  const prods = (shop.products || []).slice(0, 3);
+  const sampleItems = prods.length > 0
+    ? prods.map((p, idx) => ({
+        name: p.name,
+        qty: idx === 1 ? 2 : 1,
+        sell: Number(p.sell) || 50,
+        isExchange: false,
+        gstRate: p.gstRate !== undefined ? p.gstRate : (shop.defaultGstRate || 5)
+      }))
+    : [
+        { name: "Chini (1 Kg)", qty: 1, sell: 45, isExchange: false, gstRate: 5 },
+        { name: "Hing Masala", qty: 2, sell: 25, isExchange: false, gstRate: 5 },
+        { name: "Chai Patti", qty: 1, sell: 125, isExchange: false, gstRate: 5 }
+      ];
+
+  const subtotal = round2Money(sampleItems.reduce((s, i) => s + i.sell * i.qty, 0));
+  const appliedCharges = [];
+  let running = subtotal;
+  const firstCharge = (shop.customBillCharges || [])[0];
+  if (firstCharge) {
+    if (firstCharge.op === "ADD_RS") {
+      running = round2Money(running + 20);
+      appliedCharges.push({ label: firstCharge.name, delta: 20 });
+    } else if (firstCharge.op === "SUB_PCT") {
+      const d = -round2Money(subtotal * 0.05);
+      running = round2Money(running + d);
+      appliedCharges.push({ label: `${firstCharge.name} (-5%)`, delta: d });
+    }
+  }
+
+  const total = Math.max(1, Math.round(running));
+  const discount = round2Money(running - total);
+  const isGst = shop.billingTypeMode === "ONLY_GST";
+  const gstBreakdown = isGst ? computeInclusiveGstSummary(sampleItems, discount, 0) : null;
+
+  return {
+    billNo: isGst ? "GST-001" : "#008",
+    isGst,
+    gstBreakdown,
+    time: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }) + " " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+    total,
+    subtotal,
+    appliedCharges,
+    discount,
+    mode,
+    customerName: mode === "UDHAAR" ? "Ramesh Sharma" : "Walk-in Grahak",
+    customerPhone: "",
+    pointsRedeemed: 0,
+    pointsEarned: 0,
+    pointsBalance: 0,
+    items: sampleItems
+  };
+}
+
+function openSampleBillPreviewModal() {
+  tapHaptic();
+  playUiTick();
+  const rule = getBillQrRuleMode();
+  const startMode = rule === "UDHAAR" ? "UDHAAR" : "CASH";
+  openModal("sampleBillPreviewModal");
+  renderSampleBillPreview(startMode);
+}
+
+async function renderSampleBillPreview(mode = "CASH") {
+  samplePreviewActiveMode = mode;
+  samplePreviewLastBlob = null;
+
+  ["Cash", "Online", "Udhaar"].forEach(m => {
+    const b = document.getElementById("sampleMode" + m + "Btn");
+    if (b) b.classList.toggle("active", mode === m.toUpperCase());
+  });
+
+  const loader = document.getElementById("sampleBillPreviewLoader");
+  const imgEl = document.getElementById("sampleBillPreviewImg");
+  const noteEl = document.getElementById("sampleBillPreviewNote");
+  if (loader) {
+    loader.innerText = "HD Bill preview ban raha hai...";
+    loader.style.display = "block";
+  }
+  if (imgEl) imgEl.style.display = "none";
+
+  const sampleBill = buildSampleBillObject(mode);
+  const blob = await renderBillToPngBlob(sampleBill);
+  if (!blob) {
+    if (loader) loader.innerText = "Preview nahi ban paaya.";
+    return;
+  }
+
+  samplePreviewLastBlob = blob;
+  if (samplePreviewObjectUrl) URL.revokeObjectURL(samplePreviewObjectUrl);
+  samplePreviewObjectUrl = URL.createObjectURL(blob);
+
+  if (imgEl) {
+    imgEl.src = samplePreviewObjectUrl;
+    imgEl.style.display = "block";
+  }
+  if (loader) loader.style.display = "none";
+
+  if (noteEl) {
+    const qrShown = shouldShowQrOnBill(sampleBill);
+    if (qrShown) {
+      noteEl.innerText = `✅ Is ${mode} bill par top-right mein Branded UPI QR dikh raha hai (UPI ID hidden).`;
+    } else if (!hasValidStoreUpi() && getBillQrRuleMode() !== "OFF") {
+      noteEl.innerText = `UPI ID set nahi hai — Profile Edit mein UPI daalte hi QR chalu ho jayega.`;
+    } else {
+      noteEl.innerText = `Rule "${getBillQrRuleMode()}" ke hisaab se ${mode} bill par clean ${mode === "UDHAAR" ? "UDHAAR" : "PAID ✓"} badge dikh raha hai.`;
+    }
+  }
+}
+
+async function downloadSampleBillPreview() {
+  tapHaptic();
+  playUiTick();
+  let blob = samplePreviewLastBlob;
+  if (!blob) {
+    blob = await renderBillToPngBlob(buildSampleBillObject(samplePreviewActiveMode));
+  }
+  if (!blob) return;
+  triggerPngDownload(blob, `Sample_${samplePreviewActiveMode}_Bill.png`);
+  playSuccessChord();
 }
 
 function showUndoToast(b) {
@@ -8082,7 +8280,7 @@ function openModal(id) {
   playUiTick();
   const currentOpen = document.querySelector(".modal-backdrop.open:not(.spotlight-backdrop)");
   if (currentOpen && currentOpen.id !== id) {
-    if (currentOpen.id === "profileModal" && (id === "planDetailsModal" || id === "featureInfoModal" || id === "editStoreProfileModal" || id === "appConfirmModal")) {
+    if (currentOpen.id === "profileModal" && (id === "planDetailsModal" || id === "featureInfoModal" || id === "editStoreProfileModal" || id === "appConfirmModal" || id === "sampleBillPreviewModal")) {
       if (!parentModalStack.includes("profileModal")) parentModalStack.push("profileModal");
     }
     if (currentOpen.id === "shopItemQuickModal" && id === "appConfirmModal") {
@@ -8142,7 +8340,7 @@ function closeModal(id) {
     }
   }
 
-  if ((id === "planDetailsModal" || id === "featureInfoModal" || id === "editStoreProfileModal" || id === "appConfirmModal") && parentModalStack.includes("profileModal")) {
+  if ((id === "planDetailsModal" || id === "featureInfoModal" || id === "editStoreProfileModal" || id === "appConfirmModal" || id === "sampleBillPreviewModal") && parentModalStack.includes("profileModal")) {
     parentModalStack = parentModalStack.filter(m => m !== "profileModal");
     const prof = document.getElementById("profileModal");
     if (prof) {
@@ -8252,8 +8450,9 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v27';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v28';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=28', './app.js?v=28']))); self.skipWaiting(); });
+    self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
   navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }))).catch(() => {});
