@@ -32,6 +32,7 @@ let appConfirmCallback = null;
 let isStaffCodeRevealed = false;
 let isUpiPinEditorOpen = false;
 let isCloudBackupEditorOpen = false;
+let isBillChargesEditorOpen = false;
 let expressBarcodeContext = "BILL";
 let pinLockMode = "OWNER"; // "OWNER" (4-digit PIN) | "STAFF" (6-digit Daily Code)
 let hybridScannerContext = "SHOP"; // "SHOP" | "BILL"
@@ -569,6 +570,7 @@ const DEFAULT_SINGLE_STATE = {
     sevenDaySales: [],
     billsToday: [],
     heldBills: [],
+    customBillCharges: [],
     products: [],
     customers: [],
     suppliers: []
@@ -589,6 +591,7 @@ function loadAndMigrateState() {
   }
 
   if (!Array.isArray(merged.heldBills)) merged.heldBills = [];
+  if (!Array.isArray(merged.customBillCharges)) merged.customBillCharges = [];
   if (!Array.isArray(merged.suppliers)) merged.suppliers = [];
   if (!Array.isArray(merged.customers)) merged.customers = [];
   if (!Array.isArray(merged.products)) merged.products = [];
@@ -637,6 +640,9 @@ const getShop = () => appState.shop;
 
 let cart = [];
 let cartDiscount = 0;
+let cartChargeValues = {};
+let draftChargeValues = {};
+let draftBargainDiscount = 0;
 let isLoyaltyRedeemed = false;
 let isLoyaltyDrawerOpen = false;
 let activeLoyaltyPhone = "";
@@ -653,6 +659,9 @@ let activeJamaCustId = null;
 let activeSuppId = null;
 let selectedVaadaOffsetDays = 1;
 let lastCreatedBill = null;
+let receiptIncludeQrOnImage = true;
+let receiptShareStatusTimer = null;
+let isGeneratingBillImage = false;
 let undoTimeout = null;
 let cashToastTimeout = null;
 let pinBuffer = "";
@@ -1445,16 +1454,19 @@ function holdCurrentBill() {
   if (cart.length === 0) return;
   const shop = getShop();
   if (!shop.heldBills) shop.heldBills = [];
-  const total = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0));
+  const bd = computeCartBillingBreakdown();
   shop.heldBills.unshift({
     id: "hold_" + Date.now(),
     time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-    total,
+    total: bd.finalTotal,
     phone: activeLoyaltyPhone,
+    discount: cartDiscount,
+    chargeValues: JSON.parse(JSON.stringify(cartChargeValues || {})),
     items: JSON.parse(JSON.stringify(cart))
   });
   cart = [];
   cartDiscount = 0;
+  cartChargeValues = {};
   isLoyaltyRedeemed = false;
   isLoyaltyDrawerOpen = false;
   activeLoyaltyPhone = "";
@@ -1488,6 +1500,8 @@ function restoreHeldBill(idx) {
   shop.heldBills.splice(idx, 1);
   if (cart.length > 0) holdCurrentBill();
   cart = target.items;
+  cartDiscount = Number(target.discount) || 0;
+  cartChargeValues = target.chargeValues ? JSON.parse(JSON.stringify(target.chargeValues)) : {};
   activeLoyaltyPhone = target.phone || "";
   document.getElementById("billingLoyaltyPhone").value = activeLoyaltyPhone;
   closeModal("heldBillsModal");
@@ -5178,6 +5192,7 @@ function confirmCalc(mode) {
   closeSpotlightCalc();
   cart = [obj];
   cartDiscount = 0;
+  cartChargeValues = {};
   isLoyaltyRedeemed = false;
   if (mode === "ONLINE") startOnlineQrCheckout();
   else if (mode === "UDHAAR") openUdhaarCheckout();
@@ -5339,6 +5354,7 @@ function renderBilling() {
 
   if (cart.length === 0) {
     cartDiscount = 0;
+    cartChargeValues = {};
     isLoyaltyRedeemed = false;
     isLoyaltyDrawerOpen = false;
     parchi.innerHTML = `<div class="parchi-empty">Parchi khali hai • Item tap karein ya <b>Scan</b> / <b>Mic</b> dabayein</div>`;
@@ -5372,18 +5388,22 @@ function renderBilling() {
     newlyAddedUid = null;
   }
 
-  const subtotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
-  if (cartDiscount > subtotal) cartDiscount = 0;
-  const afterDisc = Math.max(0, subtotal - cartDiscount);
-  const loy = getLoyaltyCalculation(afterDisc);
-  const finalTotal = Math.max(0, Math.round((afterDisc - loy.redeemRs) * 10) / 10);
+  const bd = computeCartBillingBreakdown();
+  if (cartDiscount > bd.afterCharges) cartDiscount = 0;
+  const loy = bd.loy;
+  const finalTotal = bd.finalTotal;
 
   const taxHintEl = document.getElementById("checkoutTaxHint");
   if (isGstActive && finalTotal > 0) {
-    const gstSum = computeInclusiveGstSummary(cart, cartDiscount, loy.redeemRs);
+    const gstSum = computeInclusiveGstSummary(cart, bd.discount, loy.redeemRs);
     taxHintEl.innerText = `(Incl. ₹${gstSum.totalTax} GST)`;
+  } else if (bd.appliedCharges.length > 0 || Math.abs(bd.discount) > 0.001) {
+    const parts = [];
+    if (bd.appliedCharges.length > 0) parts.push(`${bd.appliedCharges.length} Charge`);
+    if (Math.abs(bd.discount) > 0.001) parts.push("Round");
+    taxHintEl.innerText = `(${parts.join(" • ")})`;
   } else {
-    taxHintEl.innerText = "(Chhoot)";
+    taxHintEl.innerText = "(Charges/Round)";
   }
 
   const infoEl = document.getElementById("loyaltyBalanceInfo");
@@ -5402,10 +5422,9 @@ function renderBilling() {
     }
   }
 
-  const origSubtotal = Math.round(cart.reduce((s, i) => s + (i.origSell !== undefined ? i.origSell : i.sell) * i.qty, 0) * 10) / 10;
   document.getElementById("cartTotalDisplay").innerText = "₹ " + finalTotal;
   const origEl = document.getElementById("cartOrigTotalDisplay");
-  if (origSubtotal > finalTotal) { origEl.style.display = "inline"; origEl.innerText = "₹ " + origSubtotal; }
+  if (bd.subtotal > finalTotal) { origEl.style.display = "inline"; origEl.innerText = "₹ " + bd.subtotal; }
   else origEl.style.display = "none";
 
   const rawQ = document.getElementById("billingGridSearchInput").value || "";
@@ -5452,7 +5471,7 @@ function changeCartQty(idx, d) {
   renderBilling();
 }
 function removeCartItem(idx) { playUndoTone(); cart.splice(idx, 1); renderBilling(); }
-function clearCart() { playUndoTone(); cart = []; cartDiscount = 0; isLoyaltyRedeemed = false; isLoyaltyDrawerOpen = false; renderBilling(); }
+function clearCart() { playUndoTone(); cart = []; cartDiscount = 0; cartChargeValues = {}; isLoyaltyRedeemed = false; isLoyaltyDrawerOpen = false; renderBilling(); }
 
 let editingCartIdx = -1;
 function openEditCartItem(idx) {
@@ -5488,91 +5507,352 @@ function saveCartItemEdit() {
   playAddChime();
 }
 
+const BILL_CHARGE_OP_META = {
+  ADD_RS: { badge: "+ ₹", cls: "is-add", unit: "₹" },
+  SUB_RS: { badge: "− ₹", cls: "is-sub", unit: "₹" },
+  ADD_PCT: { badge: "+ %", cls: "is-add", unit: "%" },
+  SUB_PCT: { badge: "− %", cls: "is-sub", unit: "%" },
+  MUL: { badge: "×", cls: "is-math", unit: "×" },
+  DIV: { badge: "÷", cls: "is-math", unit: "÷" }
+};
+
+function round2Money(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
 function getCartOriginalSubtotal() {
-  return Math.round(cart.reduce((s, i) => s + (i.origSell !== undefined ? i.origSell : i.sell) * i.qty, 0) * 10) / 10;
+  return round2Money(cart.reduce((s, i) => s + i.sell * i.qty, 0));
+}
+
+function computeCartBillingBreakdown(customValsOverride = null, discountOverride = null) {
+  const shop = getShop();
+  const subtotal = getCartOriginalSubtotal();
+  const defs = Array.isArray(shop.customBillCharges) ? shop.customBillCharges : [];
+  const vals = customValsOverride !== null ? customValsOverride : (cartChargeValues || {});
+
+  let running = subtotal;
+  const appliedCharges = [];
+  const chargeDeltaMap = {};
+
+  // Pass 1: Percentage (% on Items Subtotal) & Multiply / Divide (skip empty or <= 0 safely!)
+  defs.forEach(ch => {
+    if (ch.op !== "ADD_PCT" && ch.op !== "SUB_PCT" && ch.op !== "MUL" && ch.op !== "DIV") return;
+    const raw = vals[ch.id];
+    const num = (raw === "" || raw === undefined || raw === null) ? 0 : parseFloat(raw);
+    if (!num || isNaN(num) || num <= 0) {
+      chargeDeltaMap[ch.id] = 0;
+      return;
+    }
+    let delta = 0;
+    let displayLabel = ch.name;
+    if (ch.op === "ADD_PCT") {
+      delta = round2Money(subtotal * (num / 100));
+      running = round2Money(running + delta);
+      displayLabel = `${ch.name} (+${num}%)`;
+    } else if (ch.op === "SUB_PCT") {
+      delta = -round2Money(subtotal * (num / 100));
+      running = round2Money(running + delta);
+      displayLabel = `${ch.name} (-${num}%)`;
+    } else if (ch.op === "MUL") {
+      const nextVal = round2Money(running * num);
+      delta = round2Money(nextVal - running);
+      running = nextVal;
+      displayLabel = `${ch.name} (×${num})`;
+    } else if (ch.op === "DIV") {
+      const nextVal = round2Money(running / num);
+      delta = round2Money(nextVal - running);
+      running = nextVal;
+      displayLabel = `${ch.name} (÷${num})`;
+    }
+    chargeDeltaMap[ch.id] = delta;
+    if (Math.abs(delta) >= 0.01 || ((ch.op === "MUL" || ch.op === "DIV") && num !== 1)) {
+      appliedCharges.push({ id: ch.id, name: ch.name, op: ch.op, value: num, delta, label: displayLabel });
+    }
+  });
+
+  // Pass 2: Flat +₹ and −₹ charges
+  defs.forEach(ch => {
+    if (ch.op !== "ADD_RS" && ch.op !== "SUB_RS") return;
+    const raw = vals[ch.id];
+    const num = (raw === "" || raw === undefined || raw === null) ? 0 : parseFloat(raw);
+    if (!num || isNaN(num) || num <= 0) {
+      chargeDeltaMap[ch.id] = 0;
+      return;
+    }
+    const delta = ch.op === "ADD_RS" ? round2Money(num) : -round2Money(num);
+    running = round2Money(running + delta);
+    chargeDeltaMap[ch.id] = delta;
+    appliedCharges.push({ id: ch.id, name: ch.name, op: ch.op, value: num, delta, label: ch.name });
+  });
+
+  const afterCharges = Math.max(0, round2Money(running));
+  const rawDisc = discountOverride !== null ? (Number(discountOverride) || 0) : (Number(cartDiscount) || 0);
+  const discount = rawDisc > afterCharges ? afterCharges : round2Money(rawDisc);
+  const afterDisc = Math.max(0, round2Money(afterCharges - discount));
+  const loy = getLoyaltyCalculation(afterDisc);
+  const finalTotal = Math.max(0, round2Money(afterDisc - loy.redeemRs));
+
+  return {
+    subtotal,
+    afterCharges,
+    appliedCharges,
+    chargeDeltaMap,
+    discount,
+    afterDisc,
+    loy,
+    finalTotal
+  };
+}
+
+function toggleBillChargesEditor() {
+  playUiTick();
+  isBillChargesEditorOpen = !isBillChargesEditorOpen;
+  const el = document.getElementById("billChargesEditorBox");
+  if (el) el.style.display = isBillChargesEditorOpen ? "flex" : "none";
+  if (isBillChargesEditorOpen) {
+    renderBillChargesSettingsList();
+    setTimeout(() => document.getElementById("newChargeNameInput")?.focus(), 90);
+  }
+}
+
+function renderBillChargesSettingsList() {
+  const shop = getShop();
+  const list = Array.isArray(shop.customBillCharges) ? shop.customBillCharges : [];
+  const sumEl = document.getElementById("billChargesSummaryText");
+  if (sumEl) {
+    sumEl.innerText = list.length === 0
+      ? "Koi extra charge nahi (Optional)"
+      : `${list.length} active: ${list.slice(0, 3).map(c => c.name).join(", ")}${list.length > 3 ? "…" : ""}`;
+  }
+
+  const box = document.getElementById("billChargesSettingsList");
+  if (!box) return;
+  if (!list.length) {
+    box.innerHTML = `<small style="color:var(--ink-muted); font-weight:700; text-align:center; padding:4px 0;">Upar preset tap karein ya apna charge naam + rule jodein</small>`;
+    return;
+  }
+  box.innerHTML = list.map(ch => {
+    const meta = BILL_CHARGE_OP_META[ch.op] || BILL_CHARGE_OP_META.ADD_RS;
+    return `
+      <div class="bill-charge-saved-item">
+        <div class="bill-charge-saved-left">
+          <span class="bill-charge-op-pill ${meta.cls}">${meta.badge}</span>
+          <span class="bill-charge-saved-name">${ch.name}</span>
+        </div>
+        <button type="button" class="bill-charge-del-btn" onclick="deleteCustomBillChargeSetting('${ch.id}')" title="Delete Charge" aria-label="Delete Charge">✕</button>
+      </div>
+    `;
+  }).join("");
+}
+
+function addCustomBillChargeSetting() {
+  const nameInp = document.getElementById("newChargeNameInput");
+  const opSel = document.getElementById("newChargeOpSelect");
+  const rawName = (nameInp?.value || "").trim();
+  const op = opSel ? opSel.value : "ADD_RS";
+  if (!rawName) {
+    nameInp?.focus();
+    speak("Charge ka naam likhein, jaise Transport ya Packing.");
+    return;
+  }
+  const cleanName = toHinglishText(rawName);
+  const shop = getShop();
+  if (!Array.isArray(shop.customBillCharges)) shop.customBillCharges = [];
+  const dup = shop.customBillCharges.some(c => c.name.toLowerCase() === cleanName.toLowerCase() && c.op === op);
+  if (dup) {
+    speak(`${cleanName} pehle se joda hua hai.`);
+    return;
+  }
+  shop.customBillCharges.push({ id: "chg_" + Date.now() + Math.random().toString(36).slice(2, 5), name: cleanName, op });
+  if (nameInp) nameInp.value = "";
+  saveState();
+  renderBillChargesSettingsList();
+  playAddChime();
+}
+
+function quickAddPresetBillCharge(name, op) {
+  const shop = getShop();
+  if (!Array.isArray(shop.customBillCharges)) shop.customBillCharges = [];
+  const dup = shop.customBillCharges.some(c => c.name.toLowerCase() === name.toLowerCase() && c.op === op);
+  if (dup) {
+    playUiTick();
+    speak(`${name} pehle se active hai.`);
+    return;
+  }
+  shop.customBillCharges.push({ id: "chg_" + Date.now() + Math.random().toString(36).slice(2, 5), name, op });
+  saveState();
+  renderBillChargesSettingsList();
+  playAddChime();
+}
+
+function deleteCustomBillChargeSetting(chargeId) {
+  const shop = getShop();
+  shop.customBillCharges = (shop.customBillCharges || []).filter(c => c.id !== chargeId);
+  if (cartChargeValues && cartChargeValues[chargeId] !== undefined) {
+    delete cartChargeValues[chargeId];
+  }
+  saveState();
+  renderBillChargesSettingsList();
+  renderBilling();
+  playUndoTone();
+}
+
+function openBillChargesFromModal() {
+  closeModal("bargainModal");
+  if (isStaffMode) {
+    speak("Bill charges sirf Malik Settings se add kar sakte hain.");
+    return;
+  }
+  openProfileModal("SETTINGS");
+  isBillChargesEditorOpen = true;
+  renderProfileModal();
+  const el = document.getElementById("billChargesEditorBox");
+  if (el) {
+    el.style.display = "flex";
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
+function renderBargainCustomCharges() {
+  const wrap = document.getElementById("billChargesLiveSection");
+  if (!wrap) return;
+  const defs = Array.isArray(getShop().customBillCharges) ? getShop().customBillCharges : [];
+  if (!defs.length) {
+    wrap.innerHTML = isStaffMode
+      ? ""
+      : `<button type="button" class="bargain-empty-link" onclick="openBillChargesFromModal()">+ Settings mein Transport / Packing / Commission jodein</button>`;
+    return;
+  }
+  const bd = computeCartBillingBreakdown(draftChargeValues, draftBargainDiscount);
+  wrap.innerHTML = defs.map(ch => {
+    const meta = BILL_CHARGE_OP_META[ch.op] || BILL_CHARGE_OP_META.ADD_RS;
+    const curVal = draftChargeValues[ch.id] !== undefined && draftChargeValues[ch.id] !== "" ? draftChargeValues[ch.id] : "";
+    const d = bd.chargeDeltaMap[ch.id] || 0;
+    const deltaTxt = Math.abs(d) >= 0.01 ? (d > 0 ? `+₹${d}` : `-₹${Math.abs(d)}`) : "—";
+    const deltaCls = d > 0.005 ? "pos" : (d < -0.005 ? "neg" : "");
+    return `
+      <div class="bargain-charge-row">
+        <div class="bargain-charge-meta">
+          <span class="bill-charge-op-pill ${meta.cls}">${meta.badge}</span>
+          <span class="bargain-charge-name">${ch.name}</span>
+        </div>
+        <div class="bargain-charge-right">
+          <input type="number" step="0.01" inputmode="decimal" class="bargain-charge-input" placeholder="0" value="${curVal}" oninput="onBargainChargeInput('${ch.id}', this.value)" />
+          <span id="bargainDelta_${ch.id}" class="bargain-charge-delta ${deltaCls}">${deltaTxt}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function updateBargainRoundDiffBadge(afterCharges, targetVal) {
+  const badge = document.getElementById("bargainRoundDiffBadge");
+  if (!badge) return;
+  const diff = round2Money(afterCharges - targetVal);
+  if (Math.abs(diff) < 0.01) {
+    badge.style.display = "none";
+    badge.innerText = "";
+    return;
+  }
+  badge.style.display = "inline-block";
+  if (diff > 0) {
+    badge.className = "bargain-diff-pill";
+    badge.innerText = `Round/Chhoot: -₹${diff}`;
+  } else {
+    badge.className = "bargain-diff-pill is-plus";
+    badge.innerText = `Round Up: +₹${Math.abs(diff)}`;
+  }
+}
+
+function onBargainChargeInput(chargeId, rawVal) {
+  const cleaned = String(rawVal || "").trim();
+  if (cleaned === "") delete draftChargeValues[chargeId];
+  else draftChargeValues[chargeId] = cleaned;
+
+  const bd = computeCartBillingBreakdown(draftChargeValues, draftBargainDiscount);
+  // Update delta indicators in place without losing input focus!
+  Object.keys(bd.chargeDeltaMap).forEach(cid => {
+    const el = document.getElementById("bargainDelta_" + cid);
+    if (!el) return;
+    const d = bd.chargeDeltaMap[cid] || 0;
+    el.innerText = Math.abs(d) >= 0.01 ? (d > 0 ? `+₹${d}` : `-₹${Math.abs(d)}`) : "—";
+    el.className = "bargain-charge-delta" + (d > 0.005 ? " pos" : (d < -0.005 ? " neg" : ""));
+  });
+
+  const inp = document.getElementById("bargainFinalInput");
+  if (inp) inp.value = bd.afterDisc;
+  updateBargainRoundDiffBadge(bd.afterCharges, bd.afterDisc);
+}
+
+function onBargainFinalManualInput() {
+  const bd = computeCartBillingBreakdown(draftChargeValues, 0);
+  const target = parseFloat(document.getElementById("bargainFinalInput")?.value);
+  if (isNaN(target) || target < 0) return;
+  draftBargainDiscount = round2Money(bd.afterCharges - target);
+  updateBargainRoundDiffBadge(bd.afterCharges, target);
 }
 
 function openBargainModal() {
   if (!cart.length) return;
-  cart.forEach(i => { if (i.origSell === undefined) i.origSell = i.sell; });
-  const origSub = getCartOriginalSubtotal();
-  const currSub = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
-  document.getElementById("bargainOrigLabel").innerText = "₹ " + origSub;
-  document.getElementById("bargainFinalInput").value = Math.max(0, Math.round((currSub - cartDiscount) * 10) / 10);
+  draftChargeValues = JSON.parse(JSON.stringify(cartChargeValues || {}));
+  draftBargainDiscount = Number(cartDiscount) || 0;
+  const bd = computeCartBillingBreakdown(draftChargeValues, draftBargainDiscount);
+
+  document.getElementById("bargainOrigLabel").innerText = "₹ " + bd.subtotal;
   const hint = document.getElementById("bargainRatioHint");
-  if (hint) hint.innerText = "Har item ratio mein adjust hoga";
+  if (hint) hint.innerText = "Item rates same rahenge";
+
+  renderBargainCustomCharges();
+  document.getElementById("bargainFinalInput").value = bd.afterDisc;
+  updateBargainRoundDiffBadge(bd.afterCharges, bd.afterDisc);
   openModal("bargainModal");
 }
 
 function applyQuickBargain(m) {
   playUiTick();
-  const origSub = getCartOriginalSubtotal();
   const inp = document.getElementById("bargainFinalInput");
-  const c = parseFloat(inp.value);
-  const base = isNaN(c) ? origSub : c;
   if (m === "RESET") {
-    inp.value = origSub;
-  } else if (m === "ROUND") {
-    inp.value = Math.floor(base / 10) * 10;
-  } else {
-    inp.value = Math.max(0, Math.round((base - m) * 10) / 10);
+    draftChargeValues = {};
+    draftBargainDiscount = 0;
+    const bd = computeCartBillingBreakdown(draftChargeValues, 0);
+    renderBargainCustomCharges();
+    if (inp) inp.value = bd.subtotal;
+    updateBargainRoundDiffBadge(bd.afterCharges, bd.subtotal);
+    return;
   }
+
+  const bdBase = computeCartBillingBreakdown(draftChargeValues, 0);
+  const c = parseFloat(inp?.value);
+  const base = isNaN(c) ? bdBase.afterCharges : c;
+  let nextVal = base;
+
+  if (m === "ROUND") {
+    // If decimal (e.g. 124.6), round down to whole rupee 124 first; if integer, round down to nearest ₹10 (e.g. 124 -> 120)
+    if (Math.abs(base - Math.floor(base)) >= 0.01) {
+      nextVal = Math.floor(base);
+    } else {
+      nextVal = Math.floor(base / 10) * 10;
+    }
+  } else {
+    nextVal = Math.max(0, round2Money(base - m));
+  }
+
+  if (inp) inp.value = nextVal;
+  draftBargainDiscount = round2Money(bdBase.afterCharges - nextVal);
+  updateBargainRoundDiffBadge(bdBase.afterCharges, nextVal);
 }
 
 function confirmBargainTotal() {
   if (!cart.length) { closeModal("bargainModal"); return; }
-  cart.forEach(i => { if (i.origSell === undefined) i.origSell = i.sell; });
-  const origSub = getCartOriginalSubtotal();
-  const target = parseFloat(document.getElementById("bargainFinalInput").value);
-  if (isNaN(target) || target < 0) {
-    closeModal("bargainModal");
-    return;
-  }
+  const bdBase = computeCartBillingBreakdown(draftChargeValues, 0);
+  const target = parseFloat(document.getElementById("bargainFinalInput")?.value);
 
-  // Exact reset back to original item rates
-  if (Math.abs(target - origSub) < 0.01) {
-    cart.forEach(i => { i.sell = i.origSell; });
-    cartDiscount = 0;
-    closeModal("bargainModal");
-    renderBilling();
-    playUiTick();
-    return;
-  }
-
-  // Distribute target total proportionally across all positive items by original line value ratio
-  const posItems = cart.filter(i => !i.isExchange && i.origSell > 0 && i.qty > 0);
-  const exchangeTotal = cart
-    .filter(i => i.isExchange || i.origSell <= 0)
-    .reduce((s, i) => s + i.origSell * i.qty, 0);
-  const origPosTotal = posItems.reduce((s, i) => s + i.origSell * i.qty, 0);
-
-  if (posItems.length > 0 && origPosTotal > 0) {
-    const posTarget = Math.max(0, target - exchangeTotal);
-    const ratio = posTarget / origPosTotal;
-
-    let largestItem = posItems[0];
-    let largestOrigLine = posItems[0].origSell * posItems[0].qty;
-
-    posItems.forEach(item => {
-      const origLine = item.origSell * item.qty;
-      if (origLine > largestOrigLine) {
-        largestOrigLine = origLine;
-        largestItem = item;
-      }
-      const scaledLine = origLine * ratio;
-      item.sell = Math.max(0, Math.round((scaledLine / item.qty) * 100) / 100);
-    });
-
-    // Absorb any minor rounding penny diff onto the largest item so grand total matches target cleanly
-    const actualSum = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 100) / 100;
-    const diff = Math.round((target - actualSum) * 100) / 100;
-    if (Math.abs(diff) >= 0.01 && largestItem && largestItem.qty > 0) {
-      const adjustedLine = Math.max(0, largestItem.sell * largestItem.qty + diff);
-      largestItem.sell = Math.round((adjustedLine / largestItem.qty) * 100) / 100;
-    }
-    cartDiscount = 0;
+  // Store clean custom charges + exact Round Off / Chhoot separately — NEVER alter actual item prices!
+  cartChargeValues = JSON.parse(JSON.stringify(draftChargeValues || {}));
+  if (!isNaN(target) && target >= 0) {
+    cartDiscount = round2Money(bdBase.afterCharges - target);
   } else {
-    cartDiscount = Math.max(0, origSub - target);
+    cartDiscount = 0;
   }
 
   closeModal("bargainModal");
@@ -5977,10 +6257,7 @@ function saveProductForm(continueNext = false) {
 let isCheckoutProcessing = false;
 
 function getCurrentCartFinalTotal() {
-  const sub = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
-  const afterDisc = Math.max(0, sub - Math.min(sub, cartDiscount));
-  const loy = getLoyaltyCalculation(afterDisc);
-  return Math.max(0, Math.round((afterDisc - loy.redeemRs) * 10) / 10);
+  return computeCartBillingBreakdown().finalTotal;
 }
 
 function renderOnlineQrState(forceEdit = false) {
@@ -6057,15 +6334,14 @@ function finalizeSale(mode, customerId = null) {
     const shop = getShop();
     const bMode = shop.billingTypeMode || "KACHCHA";
     const isGstBill = (bMode === "ONLY_GST") || (bMode === "BOTH" && shop.currentBillMode === "GST");
-    const subtotal = Math.round(cart.reduce((s, i) => s + i.sell * i.qty, 0) * 10) / 10;
-    const origSubtotal = Math.round(cart.reduce((s, i) => s + (i.origSell !== undefined ? i.origSell : i.sell) * i.qty, 0) * 10) / 10;
-    const ratioSavings = Math.max(0, Math.round((origSubtotal - subtotal) * 10) / 10);
-    const discount = Math.min(subtotal, cartDiscount);
-    const afterDisc = Math.max(0, subtotal - discount);
-    const loy = getLoyaltyCalculation(afterDisc);
-    const total = Math.max(0, Math.round((afterDisc - loy.redeemRs) * 10) / 10);
+    const bd = computeCartBillingBreakdown();
+    const subtotal = bd.subtotal;
+    const appliedCharges = bd.appliedCharges;
+    const discount = bd.discount;
+    const loy = bd.loy;
+    const total = bd.finalTotal;
     const rawProfit = cart.reduce((s, i) => s + (i.buy > 0 ? (i.sell - i.buy) * i.qty : 0), 0);
-    const profit = rawProfit > 0 ? Math.max(0, Math.round(rawProfit - discount - loy.redeemRs)) : 0;
+    const profit = rawProfit > 0 ? Math.max(0, Math.round(rawProfit - Math.max(0, discount) - loy.redeemRs)) : 0;
     const gstBreakdown = isGstBill ? computeInclusiveGstSummary(cart, discount, loy.redeemRs) : null;
 
     cart.forEach(c => {
@@ -6128,8 +6404,7 @@ function finalizeSale(mode, customerId = null) {
       time: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }) + " " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
       total,
       subtotal,
-      origTotal: origSubtotal,
-      ratioSavings,
+      appliedCharges: JSON.parse(JSON.stringify(appliedCharges)),
       discount,
       profit,
       mode,
@@ -6146,6 +6421,7 @@ function finalizeSale(mode, customerId = null) {
     lastCreatedBill = billObj;
     cart = [];
     cartDiscount = 0;
+    cartChargeValues = {};
     isLoyaltyRedeemed = false;
     isLoyaltyDrawerOpen = false;
     activeLoyaltyPhone = "";
@@ -6176,8 +6452,84 @@ function reopenLastBillReceipt() {
   openThermalReceiptModal(lastCreatedBill);
 }
 
+function showReceiptShareStatus(text, type = "ok", autoHideMs = 3400) {
+  const el = document.getElementById("receiptShareStatusHint");
+  if (!el) return;
+  clearTimeout(receiptShareStatusTimer);
+  if (!text) {
+    el.style.display = "none";
+    el.innerText = "";
+    return;
+  }
+  el.className = "receipt-share-status" + (type === "info" ? " is-info" : (type === "error" ? " is-error" : ""));
+  el.innerText = text;
+  el.style.display = "block";
+  if (autoHideMs > 0) {
+    receiptShareStatusTimer = setTimeout(() => {
+      el.style.display = "none";
+    }, autoHideMs);
+  }
+}
+
+function hasValidStoreUpi() {
+  const upi = (getShop().upiId || "").trim();
+  return upi.includes("@") && upi.length >= 5;
+}
+
+function syncReceiptQrToggleUI() {
+  const btn = document.getElementById("receiptQrToggleBtn");
+  const lbl = document.getElementById("receiptQrToggleLabel");
+  if (!btn || !lbl) return;
+  const validUpi = hasValidStoreUpi();
+  if (!validUpi) {
+    btn.className = "receipt-qr-toggle no-upi";
+    lbl.innerText = "+ UPI QR";
+    return;
+  }
+  btn.className = "receipt-qr-toggle" + (receiptIncludeQrOnImage ? " active" : "");
+  lbl.innerText = receiptIncludeQrOnImage ? "QR ON" : "QR OFF";
+}
+
+function toggleReceiptImageQr() {
+  tapHaptic();
+  playUiTick();
+  if (!hasValidStoreUpi()) {
+    openAppConfirmModal({
+      title: "Bill Image Mein UPI QR Jodein",
+      message: "Apna UPI ID daalein taaki har Bill Image ke neeche payment QR print ho sake:",
+      inputMode: true,
+      inputType: "text",
+      placeholder: "e.g. yourname@okicici ya 9876543210@ybl",
+      confirmText: "Save UPI & Turn QR ON",
+      onConfirm: (raw) => {
+        const val = String(raw || "").trim();
+        if (!val || !val.includes("@") || val.length < 5) {
+          showReceiptShareStatus("Sahi UPI ID daalein (jaise name@okicici)", "error");
+          return;
+        }
+        getShop().upiId = val;
+        receiptIncludeQrOnImage = true;
+        saveState();
+        renderProfileModal();
+        syncReceiptQrToggleUI();
+        playAddChime();
+        showReceiptShareStatus(`✅ UPI (${val}) save ho gaya • Bill Image mein QR ON hai`, "ok");
+      }
+    });
+    return;
+  }
+  receiptIncludeQrOnImage = !receiptIncludeQrOnImage;
+  syncReceiptQrToggleUI();
+  showReceiptShareStatus(
+    receiptIncludeQrOnImage ? "Bill Image ke neeche UPI Payment QR print hoga" : "Bill Image bina QR ke banegi",
+    "info",
+    2200
+  );
+}
+
 function openThermalReceiptModal(b) {
   const shop = getShop();
+  lastCreatedBill = b;
   document.getElementById("receiptModalHeading").innerText = b.isGst ? "GST Tax Invoice" : "Retail Invoice";
   const modePill = document.getElementById("receiptModePill");
   if (modePill) {
@@ -6185,10 +6537,28 @@ function openThermalReceiptModal(b) {
     modePill.className = "quick-tag-chip " + (b.mode === "UDHAAR" ? "sale" : "new");
   }
   document.getElementById("walkinSharePhone").value = b.customerPhone || "";
+
+  // Auto-enable UPI QR on Bill Image when Store UPI is configured & bill total > 0
+  receiptIncludeQrOnImage = hasValidStoreUpi() && (Number(b.total) > 0);
+  syncReceiptQrToggleUI();
+  showReceiptShareStatus("", "ok", 0);
+
   const rows = b.items.map(i => `<div class="inv-table-row"><div style="font-weight:700;">${i.isExchange ? '↩ ' : ''}${i.name}</div><div style="text-align:center;">${i.qty}</div><div style="text-align:right;">₹${Math.abs(i.sell)}</div><div style="text-align:right; font-weight:800;">${i.isExchange ? '-₹' : '₹'}${Math.abs(Math.round(i.sell * i.qty * 10) / 10)}</div></div>`).join("");
   const sub = b.subtotal !== undefined ? b.subtotal : (b.origTotal || b.total);
-  const disc = b.discount || 0;
-  const ratioSaved = b.ratioSavings || 0;
+  const disc = round2Money(b.discount || 0);
+  const appliedCharges = Array.isArray(b.appliedCharges) ? b.appliedCharges : [];
+  const chargesHtml = appliedCharges.map(ch => {
+    const isPos = ch.delta >= 0;
+    const clr = isPos ? "#1e40af" : "#059669";
+    const valStr = isPos ? `+ ₹${ch.delta}` : `- ₹${Math.abs(ch.delta)}`;
+    return `<div class="inv-summary-line" style="color:${clr}; font-weight:700;"><span>${ch.label || ch.name}</span><span>${valStr}</span></div>`;
+  }).join("");
+
+  const roundLineHtml = Math.abs(disc) >= 0.01
+    ? (disc > 0
+      ? `<div class="inv-summary-line" style="color:#059669; font-weight:700;"><span>Round Off / Chhoot</span><span>- ₹${disc}</span></div>`
+      : `<div class="inv-summary-line" style="color:#1e40af; font-weight:700;"><span>Round Off</span><span>+ ₹${Math.abs(disc)}</span></div>`)
+    : "";
 
   const gstHeaderHtml = b.isGst ? `<div style="font-size:10px; font-weight:800; color:#1e40af; margin-top:2px;">GSTIN: ${shop.gstin || 'UNREGISTERED'}</div>` : "";
   const gstSplitHtml = (b.isGst && b.gstBreakdown) ? `
@@ -6207,8 +6577,8 @@ function openThermalReceiptModal(b) {
     ${rows}
     <div style="margin-top:6px; padding-top:5px; border-top:1.5px dashed #0f172a;">
       <div class="inv-summary-line"><span>Items: ${b.items.length}</span><span>Subtotal: ₹${sub}</span></div>
-      ${ratioSaved > 0 ? `<div class="inv-summary-line" style="color:#059669; font-weight:700;"><span>Total Bachat</span><span>₹${ratioSaved}</span></div>` : ''}
-      ${disc > 0 ? `<div class="inv-summary-line" style="color:#059669; font-weight:700;"><span>Chhoot</span><span>- ₹${disc}</span></div>` : ''}
+      ${chargesHtml}
+      ${roundLineHtml}
       ${b.pointsRedeemed > 0 ? `<div class="inv-summary-line" style="color:#d97706; font-weight:700;"><span>🎁 Pts Redeemed</span><span>- ₹${b.pointsRedeemed}</span></div>` : ''}
       ${gstSplitHtml}
       <div class="inv-summary-line" style="font-size:15.5px; font-weight:900; margin-top:4px; padding-top:4px; border-top:1.5px solid #0f172a;"><span>GRAND TOTAL</span><span>₹${b.total}</span></div>
@@ -6218,14 +6588,556 @@ function openThermalReceiptModal(b) {
   openModal("billReceiptModal");
 }
 
+function buildBillTextSummary(billObj) {
+  const shop = getShop();
+  const lines = billObj.items.map(i => `• ${i.name} | ${i.qty} × ₹${Math.abs(i.sell)} = ${i.isExchange ? '-₹' : '₹'}${Math.abs(round2Money(i.sell * i.qty))}`).join("\n");
+  const extraParts = [];
+  const appliedCharges = Array.isArray(billObj.appliedCharges) ? billObj.appliedCharges : [];
+  const disc = round2Money(billObj.discount || 0);
+  if (appliedCharges.length > 0 || Math.abs(disc) >= 0.01 || (billObj.pointsRedeemed || 0) > 0) {
+    extraParts.push(`Subtotal: ₹${billObj.subtotal !== undefined ? billObj.subtotal : billObj.total}`);
+  }
+  appliedCharges.forEach(ch => {
+    extraParts.push(`${ch.label || ch.name}: ${ch.delta >= 0 ? '+₹' + ch.delta : '-₹' + Math.abs(ch.delta)}`);
+  });
+  if (disc > 0.005) extraParts.push(`Round Off / Chhoot: -₹${disc}`);
+  else if (disc < -0.005) extraParts.push(`Round Off: +₹${Math.abs(disc)}`);
+  if ((billObj.pointsRedeemed || 0) > 0) extraParts.push(`🎁 Points Redeemed: -₹${billObj.pointsRedeemed}`);
+  const extraBlock = extraParts.length ? `\n\n${extraParts.join("\n")}` : "";
+  const loyLine = (billObj.customerPhone && shop.loyaltyEnabled) ? `\n🎁 Points Balance: ${billObj.pointsBalance || 0} Pts` : "";
+  const upiLine = (hasValidStoreUpi() && billObj.mode === "UDHAAR") ? `\n💳 UPI Pay: ${(shop.upiId || "").trim()}` : "";
+  return `🧾 *${shop.name} - Invoice ${billObj.billNo || ''}*\n${lines}${extraBlock}\n\n*Grand Total: ₹${billObj.total}* (${billObj.mode})${loyLine}${upiLine}`;
+}
+
 function shareLastBillOnWhatsApp() {
   if (!lastCreatedBill) return;
-  const shop = getShop(), ph = document.getElementById("walkinSharePhone").value.replace(/\D/g, "");
-  if (ph.length === 10) { autoUpsertCustomer(ph, "", lastCreatedBill.total, lastCreatedBill.items); saveState(); }
-  const lines = lastCreatedBill.items.map(i => `• ${i.name} | ${i.qty} × ₹${Math.abs(i.sell)} = ₹${Math.round(i.sell * i.qty * 10) / 10}`).join("\n");
-  const loyLine = (lastCreatedBill.customerPhone && shop.loyaltyEnabled) ? `\n🎁 Points Balance: ${lastCreatedBill.pointsBalance || 0} Pts` : "";
-  const msg = `🧾 *${shop.name} - Invoice ${lastCreatedBill.billNo || ''}*\n${lines}\n\n*Grand Total: ₹${lastCreatedBill.total}* (${lastCreatedBill.mode})${loyLine}`;
+  const ph = (document.getElementById("walkinSharePhone")?.value || "").replace(/\D/g, "");
+  if (ph.length === 10) {
+    autoUpsertCustomer(ph, "", lastCreatedBill.total, lastCreatedBill.items);
+    saveState();
+  }
+  const msg = buildBillTextSummary(lastCreatedBill);
   window.open(`https://wa.me/${ph.length >= 10 ? "91" + ph : ""}?text=${encodeURIComponent(msg)}`, "_blank");
+}
+
+function wrapCanvasTextLines(ctx, text, maxWidth, maxLines = 2) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  if (!words.length) return [""];
+  const lines = [];
+  let curr = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const test = curr + " " + words[i];
+    if (ctx.measureText(test).width <= maxWidth) {
+      curr = test;
+    } else {
+      lines.push(curr);
+      curr = words[i];
+      if (lines.length === maxLines - 1) break;
+    }
+  }
+  if (lines.length < maxLines) lines.push(curr);
+  if (lines.length === maxLines && words.length > 1) {
+    let last = lines[maxLines - 1];
+    while (last.length > 3 && ctx.measureText(last + "…").width > maxWidth) {
+      last = last.slice(0, -1);
+    }
+    if (ctx.measureText(lines[maxLines - 1]).width > maxWidth) {
+      lines[maxLines - 1] = last + "…";
+    }
+  }
+  return lines;
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+async function fetchCorsSafeQrImage(upiId, shopName, amount) {
+  if (!navigator.onLine) return null;
+  const upiUri = `upi://pay?pa=${upiId}&pn=${shopName}&am=${amount}&cu=INR`;
+  const url = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=${encodeURIComponent(upiUri)}`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2600);
+  try {
+    const res = await fetch(url, { mode: "cors", signal: ctrl.signal });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const img = await new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = objUrl;
+    });
+    URL.revokeObjectURL(objUrl);
+    return img;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function renderBillToPngBlob(billObj, includeQr = true) {
+  const shop = getShop();
+  const canvas = document.getElementById("billImageCanvas") || document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  const W = 760;
+  const padX = 36;
+  const cardX = 24;
+  const cardW = W - cardX * 2;
+  const innerL = cardX + 26;
+  const innerR = cardX + cardW - 26;
+  const innerW = innerR - innerL;
+
+  // Column x positions inside card
+  const colNameW = 295;
+  const colQtyX = innerL + colNameW + 52;
+  const colRateX = innerL + colNameW + 178;
+  const colTotX = innerR;
+
+  const fontSans = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const fontMono = '"Courier New", ui-monospace, Menlo, monospace';
+
+  // Pre-load optional Store Logo and UPI QR image in parallel
+  const upi = (shop.upiId || "").trim();
+  const shouldDrawQr = !!(includeQr && hasValidStoreUpi() && Number(billObj.total) > 0);
+  const [logoImg, qrImg] = await Promise.all([
+    shop.logo ? loadImageElementFromUrl(shop.logo) : Promise.resolve(null),
+    shouldDrawQr ? fetchCorsSafeQrImage(upi, shop.name, billObj.total) : Promise.resolve(null)
+  ]);
+
+  // Measure wrapped item lines accurately to compute exact dynamic canvas height
+  ctx.font = `700 22px ${fontSans}`;
+  const measuredItems = (billObj.items || []).map(it => {
+    const label = (it.isExchange ? "↩ " : "") + (it.name || "Item");
+    const wrapped = wrapCanvasTextLines(ctx, label, colNameW, 2);
+    const rowH = wrapped.length > 1 ? 66 : 44;
+    return { it, wrapped, rowH };
+  });
+
+  const sub = billObj.subtotal !== undefined ? billObj.subtotal : (billObj.origTotal || billObj.total);
+  const disc = round2Money(billObj.discount || 0);
+  const appliedCharges = Array.isArray(billObj.appliedCharges) ? billObj.appliedCharges : [];
+  const summaryRows = [{ label: `Items (${billObj.items.length}) • Subtotal`, value: `₹${sub}`, color: "#334155", bold: false }];
+
+  appliedCharges.forEach(ch => {
+    const isPos = ch.delta >= 0;
+    summaryRows.push({
+      label: ch.label || ch.name,
+      value: isPos ? `+ ₹${ch.delta}` : `- ₹${Math.abs(ch.delta)}`,
+      color: isPos ? "#1d4ed8" : "#059669",
+      bold: true
+    });
+  });
+  if (Math.abs(disc) >= 0.01) {
+    summaryRows.push({
+      label: disc > 0 ? "Round Off / Chhoot" : "Round Off",
+      value: disc > 0 ? `- ₹${disc}` : `+ ₹${Math.abs(disc)}`,
+      color: disc > 0 ? "#059669" : "#1d4ed8",
+      bold: true
+    });
+  }
+  if ((billObj.pointsRedeemed || 0) > 0) {
+    summaryRows.push({ label: "Points Redeemed", value: `- ₹${billObj.pointsRedeemed}`, color: "#b45309", bold: true });
+  }
+  if (billObj.isGst && billObj.gstBreakdown) {
+    summaryRows.push({ label: "Taxable Value", value: `₹${billObj.gstBreakdown.taxable}`, color: "#475569", bold: false });
+    summaryRows.push({ label: "CGST + SGST", value: `₹${billObj.gstBreakdown.cgst} + ₹${billObj.gstBreakdown.sgst}`, color: "#475569", bold: false });
+  }
+
+  const headerExtra = (shop.city || OWNER_PHONE ? 26 : 0) + (billObj.isGst ? 26 : 0);
+  const headerH = 198 + headerExtra;
+  const tableHeadH = 44;
+  const itemsTotalH = measuredItems.reduce((s, r) => s + r.rowH, 0) + 12;
+  const summaryH = summaryRows.length * 34 + 92 + (billObj.customerPhone && shop.loyaltyEnabled ? 46 : 0);
+  const qrBlockH = qrImg ? 250 : (shouldDrawQr ? 74 : 0);
+  const footerH = 74;
+
+  const H = Math.max(520, 24 + headerH + tableHeadH + itemsTotalH + summaryH + qrBlockH + footerH + 24);
+  canvas.width = W;
+  canvas.height = H;
+
+  // Outer soft background
+  ctx.fillStyle = "#eef2f7";
+  ctx.fillRect(0, 0, W, H);
+
+  // Main white invoice card
+  const cardH = H - 48;
+  drawRoundedRectPath(ctx, cardX, 24, cardW, cardH, 26);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.stroke();
+
+  // Top emerald accent bar clipped to top of card
+  ctx.save();
+  drawRoundedRectPath(ctx, cardX, 24, cardW, cardH, 26);
+  ctx.clip();
+  const topGrad = ctx.createLinearGradient(cardX, 24, cardX + cardW, 24);
+  topGrad.addColorStop(0, "#064e3b");
+  topGrad.addColorStop(1, "#059669");
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(cardX, 24, cardW, 14);
+  ctx.restore();
+
+  let y = 62;
+
+  // Store Logo or Monogram centered
+  const logoSize = 64;
+  const logoX = (W - logoSize) / 2;
+  if (logoImg) {
+    ctx.save();
+    drawRoundedRectPath(ctx, logoX, y, logoSize, logoSize, 16);
+    ctx.clip();
+    ctx.drawImage(logoImg, logoX, y, logoSize, logoSize);
+    ctx.restore();
+  } else {
+    drawRoundedRectPath(ctx, logoX, y, logoSize, logoSize, 16);
+    ctx.fillStyle = "#059669";
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `900 26px ${fontSans}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(getStoreMonogram(shop.name), W / 2, y + logoSize / 2 + 1);
+  }
+  y += logoSize + 24;
+
+  // Store Name
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `900 30px ${fontSans}`;
+  ctx.fillText((shop.name || "DUKAANSATHI").toUpperCase(), W / 2, y);
+  y += 28;
+
+  // Optional City / Owner Phone
+  const subParts = [];
+  if (shop.city) subParts.push(shop.city);
+  if (OWNER_PHONE) subParts.push(`Ph: ${OWNER_PHONE}`);
+  if (subParts.length) {
+    ctx.fillStyle = "#475569";
+    ctx.font = `700 18px ${fontSans}`;
+    ctx.fillText(subParts.join("  •  "), W / 2, y);
+    y += 26;
+  }
+
+  // Optional GSTIN
+  if (billObj.isGst) {
+    ctx.fillStyle = "#1e40af";
+    ctx.font = `800 18px ${fontMono}`;
+    ctx.fillText(`GSTIN: ${shop.gstin || "UNREGISTERED"}`, W / 2, y);
+    y += 26;
+  }
+
+  // Invoice Meta Strip
+  drawRoundedRectPath(ctx, innerL, y, innerW, 56, 14);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `800 18px ${fontSans}`;
+  ctx.fillText(`${billObj.isGst ? "TAX INVOICE" : "RETAIL BILL"}  ${billObj.billNo || "#001"}`, innerL + 16, y + 24);
+  ctx.fillStyle = "#475569";
+  ctx.font = `700 16px ${fontSans}`;
+  ctx.fillText(`To: ${billObj.customerName || "Walk-in Grahak"}`, innerL + 16, y + 46);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#475569";
+  ctx.font = `700 16px ${fontSans}`;
+  ctx.fillText(billObj.time || "", innerR - 16, y + 24);
+  const modeBg = billObj.mode === "UDHAAR" ? "#ffe4e6" : "#dcfce7";
+  const modeFg = billObj.mode === "UDHAAR" ? "#9f1239" : "#065f46";
+  ctx.fillStyle = modeBg;
+  drawRoundedRectPath(ctx, innerR - 110, y + 30, 94, 21, 10);
+  ctx.fill();
+  ctx.fillStyle = modeFg;
+  ctx.font = `900 13px ${fontSans}`;
+  ctx.textAlign = "center";
+  ctx.fillText(billObj.mode || "CASH", innerR - 63, y + 45);
+
+  y += 74;
+
+  // Table Header
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath(); ctx.moveTo(innerL, y); ctx.lineTo(innerR, y); ctx.stroke();
+  y += 28;
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `900 17px ${fontSans}`;
+  ctx.textAlign = "left";
+  ctx.fillText("ITEM", innerL, y);
+  ctx.textAlign = "center";
+  ctx.fillText("QTY", colQtyX, y);
+  ctx.textAlign = "right";
+  ctx.fillText("RATE", colRateX, y);
+  ctx.fillText("TOTAL", colTotX, y);
+
+  y += 14;
+  ctx.beginPath(); ctx.moveTo(innerL, y); ctx.lineTo(innerR, y); ctx.stroke();
+  ctx.setLineDash([]);
+  y += 12;
+
+  // Item Rows (Actual Item Prices Intact!)
+  measuredItems.forEach((row, idx) => {
+    const it = row.it;
+    const lineTot = Math.abs(round2Money(it.sell * it.qty));
+    const lineY = y + 24;
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = it.isExchange ? "#be123c" : "#0f172a";
+    ctx.font = `700 20px ${fontSans}`;
+    row.wrapped.forEach((ln, li) => {
+      ctx.fillText(ln, innerL, lineY + li * 24);
+    });
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#334155";
+    ctx.font = `700 19px ${fontSans}`;
+    ctx.fillText(String(it.qty), colQtyX, lineY);
+
+    ctx.textAlign = "right";
+    ctx.fillText(`₹${Math.abs(it.sell)}`, colRateX, lineY);
+
+    ctx.fillStyle = it.isExchange ? "#be123c" : "#0f172a";
+    ctx.font = `800 20px ${fontSans}`;
+    ctx.fillText(`${it.isExchange ? "-₹" : "₹"}${lineTot}`, colTotX, lineY);
+
+    y += row.rowH;
+    if (idx < measuredItems.length - 1) {
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(innerL, y - 4); ctx.lineTo(innerR, y - 4); ctx.stroke();
+    }
+  });
+
+  // Dashed divider before summary
+  y += 6;
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath(); ctx.moveTo(innerL, y); ctx.lineTo(innerR, y); ctx.stroke();
+  ctx.setLineDash([]);
+  y += 28;
+
+  // Summary Lines (Subtotal + ONLY Applied Custom Charges + Clean Round Off + GST)
+  summaryRows.forEach(sr => {
+    ctx.fillStyle = sr.color;
+    ctx.font = `${sr.bold ? "800" : "700"} 20px ${fontSans}`;
+    ctx.textAlign = "left";
+    ctx.fillText(sr.label, innerL, y);
+    ctx.textAlign = "right";
+    ctx.fillText(sr.value, innerR, y);
+    y += 34;
+  });
+
+  // Prominent Grand Total Pill Box
+  y += 6;
+  drawRoundedRectPath(ctx, innerL, y, innerW, 64, 16);
+  ctx.fillStyle = "#ecfdf5";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#10b981";
+  ctx.stroke();
+
+  ctx.fillStyle = "#064e3b";
+  ctx.font = `900 24px ${fontSans}`;
+  ctx.textAlign = "left";
+  ctx.fillText("GRAND TOTAL", innerL + 18, y + 41);
+  ctx.textAlign = "right";
+  ctx.font = `900 32px ${fontSans}`;
+  ctx.fillText(`₹ ${billObj.total}`, innerR - 18, y + 43);
+  y += 78;
+
+  // Optional Loyalty Strip
+  if (billObj.customerPhone && shop.loyaltyEnabled) {
+    drawRoundedRectPath(ctx, innerL, y, innerW, 38, 10);
+    ctx.fillStyle = "#fffbeb";
+    ctx.fill();
+    ctx.fillStyle = "#92400e";
+    ctx.font = `800 17px ${fontSans}`;
+    ctx.textAlign = "center";
+    ctx.fillText(`Points Earned: +${billObj.pointsEarned || 0} Pts  |  Balance: ${billObj.pointsBalance || 0} Pts`, W / 2, y + 25);
+    y += 48;
+  }
+
+  // Optional UPI Payment QR Block
+  if (qrImg) {
+    y += 6;
+    drawRoundedRectPath(ctx, innerL, y, innerW, 232, 18);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.stroke();
+
+    const qrDrawSize = 158;
+    const qrX = innerL + 22;
+    const qrY = y + 37;
+    ctx.fillStyle = "#ffffff";
+    drawRoundedRectPath(ctx, qrX - 8, qrY - 8, qrDrawSize + 16, qrDrawSize + 16, 14);
+    ctx.fill();
+    ctx.drawImage(qrImg, qrX, qrY, qrDrawSize, qrDrawSize);
+
+    const txtX = qrX + qrDrawSize + 28;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#059669";
+    ctx.font = `900 16px ${fontSans}`;
+    ctx.fillText(billObj.mode === "UDHAAR" ? "SCAN & PAY UDHAAR" : "SCAN & PAY VIA UPI", txtX, y + 76);
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = `900 30px ${fontSans}`;
+    ctx.fillText(`₹ ${billObj.total}`, txtX, y + 116);
+
+    ctx.fillStyle = "#334155";
+    ctx.font = `700 17px ${fontMono}`;
+    const upiLines = wrapCanvasTextLines(ctx, upi, innerR - txtX - 16, 2);
+    upiLines.forEach((ln, idx) => ctx.fillText(ln, txtX, y + 150 + idx * 22));
+
+    ctx.fillStyle = "#64748b";
+    ctx.font = `700 15px ${fontSans}`;
+    ctx.fillText("GPay • PhonePe • Paytm • BHIM", txtX, y + 202);
+    y += 248;
+  } else if (shouldDrawQr) {
+    // Offline fallback: cleanly show UPI ID text strip even without internet
+    y += 4;
+    drawRoundedRectPath(ctx, innerL, y, innerW, 56, 14);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#064e3b";
+    ctx.font = `800 18px ${fontSans}`;
+    ctx.fillText(`UPI Pay: ${upi}`, W / 2, y + 35);
+    y += 70;
+  }
+
+  // Clean Footer
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#475569";
+  ctx.font = `700 17px ${fontSans}`;
+  ctx.fillText("Dhanyavaad! Dobara zaroor padharein.", W / 2, y + 24);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = `700 14px ${fontSans}`;
+  ctx.fillText("Generated via DukaanSathi", W / 2, y + 48);
+
+  return await new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), "image/png", 0.96);
+  });
+}
+
+function getBillPngFileName(billObj) {
+  const shopSlug = (getShop().name || "DukaanSathi").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "") || "Bill";
+  const numSlug = (billObj.billNo || "001").replace(/[^a-zA-Z0-9-]+/g, "");
+  return `${shopSlug}_Bill_${numSlug}.png`;
+}
+
+function triggerPngDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function shareLastBillAsImage() {
+  if (!lastCreatedBill || isGeneratingBillImage) return;
+  tapHaptic();
+  playUiTick();
+
+  const ph = (document.getElementById("walkinSharePhone")?.value || "").replace(/\D/g, "");
+  if (ph.length === 10) {
+    autoUpsertCustomer(ph, "", lastCreatedBill.total, lastCreatedBill.items);
+    saveState();
+  }
+
+  isGeneratingBillImage = true;
+  const btn = document.getElementById("shareBillImageBtn");
+  const lbl = document.getElementById("shareBillImageLabel");
+  if (btn) btn.classList.add("is-busy");
+  if (lbl) lbl.innerText = "Bill Image ban rahi hai...";
+
+  try {
+    const blob = await renderBillToPngBlob(lastCreatedBill, receiptIncludeQrOnImage);
+    if (!blob) {
+      showReceiptShareStatus("Image nahi ban paayi — Text Share use karein", "error");
+      return;
+    }
+
+    const fileName = getBillPngFileName(lastCreatedBill);
+    const file = new File([blob], fileName, { type: "image/png" });
+    const shop = getShop();
+    const shareTitle = `${shop.name} - Bill ${lastCreatedBill.billNo || ""}`;
+    const shareCaption = `${shop.name} • Bill ${lastCreatedBill.billNo || ""} • Total ₹${lastCreatedBill.total} (${lastCreatedBill.mode})`;
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: shareTitle, text: shareCaption });
+        playSuccessChord();
+        showReceiptShareStatus("✅ HD Bill Image share ho gayi!", "ok");
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          showReceiptShareStatus("", "ok", 0);
+          return;
+        }
+      }
+    }
+
+    // Fallback for desktop / browsers without Web Share file support: auto-download crisp PNG
+    triggerPngDownload(blob, fileName);
+    playSuccessChord();
+    showReceiptShareStatus("📥 HD Bill Image save ho gayi! WhatsApp mein attach karke bhej dein.", "info", 4500);
+  } finally {
+    isGeneratingBillImage = false;
+    if (btn) btn.classList.remove("is-busy");
+    if (lbl) lbl.innerText = "Share Bill Image";
+  }
+}
+
+async function downloadLastBillImage() {
+  if (!lastCreatedBill || isGeneratingBillImage) return;
+  tapHaptic();
+  playUiTick();
+
+  isGeneratingBillImage = true;
+  const btn = document.getElementById("shareBillImageBtn");
+  if (btn) btn.classList.add("is-busy");
+
+  try {
+    const blob = await renderBillToPngBlob(lastCreatedBill, receiptIncludeQrOnImage);
+    if (!blob) {
+      showReceiptShareStatus("Image save nahi ho paayi", "error");
+      return;
+    }
+    triggerPngDownload(blob, getBillPngFileName(lastCreatedBill));
+    playSuccessChord();
+    showReceiptShareStatus("✅ HD Bill Image (PNG) phone mein save ho gayi!", "ok");
+  } finally {
+    isGeneratingBillImage = false;
+    if (btn) btn.classList.remove("is-busy");
+  }
 }
 
 function showUndoToast(b) {
@@ -6628,6 +7540,7 @@ function openProfileModal(tab = "PLAN") {
   isStaffCodeRevealed = false;
   isUpiPinEditorOpen = false;
   isCloudBackupEditorOpen = false;
+  isBillChargesEditorOpen = false;
   // Render data and activate tab BEFORE opening modal so there is ZERO blank flash or jump!
   renderProfileModal();
   switchProfileTab(tab, true);
@@ -6801,6 +7714,9 @@ function renderProfileModal() {
   if (cloudSum) cloudSum.innerText = OWNER_PHONE ? `Mobile: ${OWNER_PHONE}` : "Mobile number link karein";
   const cloudBox = document.getElementById("cloudBackupEditorBox");
   if (cloudBox) cloudBox.style.display = isCloudBackupEditorOpen ? "flex" : "none";
+  const chgBox = document.getElementById("billChargesEditorBox");
+  if (chgBox) chgBox.style.display = isBillChargesEditorOpen ? "flex" : "none";
+  renderBillChargesSettingsList();
 
   // Per-Day Staff Code (DD-MM-YYYY date + Eye / Eye-Off SVG icon)
   const codeValidToday = shop.staffCode && shop.staffCodeDate === today;
@@ -7336,7 +8252,7 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v25';
+    const CACHE = 'dukaansathi-modular-v27';
     self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css', './app.js']))); self.skipWaiting(); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
