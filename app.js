@@ -1678,20 +1678,20 @@ function switchBottomTab(tabName) {
   document.getElementById("navTabShop").className = "nav-tab mp-nav-pill" + (tabName === "shop" ? " active" : "");
   document.getElementById("navTabBill").className = "nav-tab mp-nav-pill mp-nav-bill" + (tabName === "billing" ? " active" : "");
   document.getElementById("navTabSales").className = "nav-tab mp-nav-pill" + (tabName === "sales" ? " active" : "");
-  const bottomNav = document.getElementById("mainBottomNav");
   const billDock = document.getElementById("billingBottomDock");
   const billFab = document.getElementById("billingFloatingTools");
   if (tabName === "billing") {
-    bottomNav.classList.add("hidden");
     if (billDock) billDock.style.display = "flex";
     if (billFab) billFab.style.display = "flex";
     prewarmBillingAiVision();
   } else {
-    bottomNav.classList.remove("hidden");
     if (billDock) billDock.style.display = "none";
     if (billFab) billFab.style.display = "none";
   }
+  syncSmartBottomDock();
   renderAll();
+  // Re-sync gliding pill once dock width transition settles
+  setTimeout(() => syncLiquidGlidingTabs(document.getElementById("mainBottomNav")), 340);
 }
 
 /* ==================== 7. HYBRID TOP SCANNER (BARCODE + LIVE AI VISUAL PRODUCT SCAN) ==================== */
@@ -6556,6 +6556,7 @@ function renderBilling() {
   const billFab = document.getElementById("billingFloatingTools");
 
   renderTopHeader();
+  syncSmartBottomDock();
 
   const isLoyOpen = !!(cart.length > 0 && shop.loyaltyEnabled && isLoyaltyDrawerOpen);
   if (billDock) {
@@ -11239,6 +11240,26 @@ function toggleLiquidTheme() {
 const LG_TAB_CONTAINERS = ".sales-seg-tabs, .sales-range-pills, .profile-seg-tabs, .welcome-seg-tabs, .lock-mode-switch, .sample-preview-tabs, .delivery-toggle, .bill-mode-switch, .mp-bottom-dock";
 const lgGlideTimers = new WeakMap();
 
+function syncSmartBottomDock() {
+  const bottomNav = document.getElementById("mainBottomNav");
+  if (!bottomNav) return;
+  const isCustomerStore = activeViewName === "customer-store";
+  if (isCustomerStore) {
+    bottomNav.classList.add("hidden");
+    return;
+  }
+  bottomNav.classList.remove("hidden");
+
+  if (activeViewName === "billing") {
+    bottomNav.classList.add("is-bill-compact");
+    bottomNav.classList.toggle("is-morphed-hidden", cart.length > 0);
+  } else {
+    bottomNav.classList.remove("is-bill-compact");
+    bottomNav.classList.remove("is-morphed-hidden");
+  }
+  requestAnimationFrame(() => syncLiquidGlidingTabs(bottomNav));
+}
+
 function syncLiquidGlidingTabs(root = document) {
   const scope = root && root.querySelectorAll ? root : document;
   const containers = [];
@@ -11248,7 +11269,10 @@ function syncLiquidGlidingTabs(root = document) {
   scope.querySelectorAll(LG_TAB_CONTAINERS).forEach(el => containers.push(el));
 
   containers.forEach(box => {
-    if (!box || box.offsetParent === null) return;
+    if (!box) return;
+    const rect = box.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
     const activeBtn = box.querySelector(".active");
     if (!activeBtn || activeBtn.offsetWidth <= 0) return;
 
@@ -11266,20 +11290,29 @@ function syncLiquidGlidingTabs(root = document) {
     const nextW = activeBtn.offsetWidth;
     const nextH = activeBtn.offsetHeight;
 
+    thumb.style.left = activeBtn.offsetLeft + "px";
+    thumb.style.top = nextTop + "px";
     thumb.style.width = nextW + "px";
     thumb.style.height = nextH + "px";
-    thumb.style.transform = `translate3d(${activeBtn.offsetLeft - 4}px, ${nextTop - 4}px, 0)`;
+    thumb.style.transform = "";
 
     if (!thumb.classList.contains("is-ready")) {
       requestAnimationFrame(() => thumb.classList.add("is-ready"));
     } else if (prevLeft !== undefined && prevLeft !== nextLeft) {
+      thumb.classList.remove("is-gliding");
+      void thumb.offsetWidth;
       thumb.classList.add("is-gliding");
       clearTimeout(lgGlideTimers.get(thumb));
-      lgGlideTimers.set(thumb, setTimeout(() => thumb.classList.remove("is-gliding"), 260));
+      lgGlideTimers.set(thumb, setTimeout(() => thumb.classList.remove("is-gliding"), 450));
     }
     thumb.dataset.lastLeft = nextLeft;
   });
 }
+
+if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => requestAnimationFrame(() => syncLiquidGlidingTabs()));
+}
+setTimeout(() => syncLiquidGlidingTabs(), 140);
 
 window.addEventListener("resize", () => requestAnimationFrame(() => syncLiquidGlidingTabs()));
 
@@ -11694,8 +11727,8 @@ function renderPlanDotMatrix(daysLeft, planTier) {
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v35';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=35', './app.js?v=35']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v36';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=36', './app.js?v=36']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
