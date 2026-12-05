@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>DukaanSathi - Saral Vyapaar App</title>
   <link rel="manifest" href='data:application/manifest+json,{"name":"DukaanSathi - Saral Vyapaar","short_name":"DukaanSathi","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#059669","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23059669%22/><text y=%22.9em%22 font-size=%2268%22 x=%2214%22>🏪</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
-  <link rel="stylesheet" href="style.css?v=29" />
+  <link rel="stylesheet" href="style.css?v=31" />
 </head>
 <body data-category="KIRANA">
 
@@ -655,128 +655,269 @@
     </div>
   </div>
 
-  <!-- ==================== 3. MY SALES VIEW ==================== -->
-  <section id="view-sales" class="view motion-view">
-    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; background:#e2e8f0; padding:4px; border-radius:12px;">
-      <button type="button" id="salesTabSheet" class="del-opt active" onclick="switchSalesSubTab('SHEET')">📊 Bikri Sheet</button>
-      <button type="button" id="salesTabCustomers" class="del-opt" onclick="switchSalesSubTab('CUSTOMERS')">👥 Customers</button>
-      <button type="button" id="salesTabGalla" class="del-opt" onclick="switchSalesSubTab('GALLA')">💰 Galla Match</button>
+  <!-- ==================== 3. MY SALES VIEW (PHASE 1 — CLEAN MINIMAL COCKPIT) ==================== -->
+  <section id="view-sales" class="view motion-view sales-view-modern">
+    <!-- Clean 3-Segment Switcher -->
+    <div class="sales-seg-tabs" role="tablist" aria-label="My Sales Sections">
+      <button type="button" id="salesTabSheet" class="sales-seg-opt active" onclick="switchSalesSubTab('SHEET')">Bikri</button>
+      <button type="button" id="salesTabCustomers" class="sales-seg-opt" onclick="switchSalesSubTab('CUSTOMERS')">Customers</button>
+      <button type="button" id="salesTabGalla" class="sales-seg-opt" onclick="switchSalesSubTab('GALLA')">Galla</button>
     </div>
 
-    <!-- SUB-TAB A: PAYMENT DATA SHEET -->
-    <div id="salesPaneSheet" style="display:flex; flex-direction:column; gap:10px;">
-      <div class="sheet-grid-3">
-        <div class="sheet-cell" style="background:var(--gold-tint);">
-          <small style="color:#92400e;">💵 CASH</small>
-          <strong id="sheetCashVal" style="color:#92400e;">₹ 0</strong>
+    <!-- SUB-TAB A: BIKRI SHEET -->
+    <div id="salesPaneSheet" class="sales-pane">
+      <!-- Compact Date Range Bar + Share -->
+      <div class="sales-range-row">
+        <div class="sales-range-pills" role="tablist" aria-label="Date Range">
+          <button type="button" id="salesRangeTodayBtn" class="sales-range-pill active" onclick="setSalesRangeFilter('TODAY')">Aaj</button>
+          <button type="button" id="salesRange7dBtn" class="sales-range-pill" onclick="setSalesRangeFilter('7D')">7 Din</button>
+          <button type="button" id="salesRange30dBtn" class="sales-range-pill" onclick="setSalesRangeFilter('30D')">30 Din</button>
         </div>
-        <div class="sheet-cell" style="background:var(--emerald-tint);">
-          <small style="color:var(--emerald-deep);">📱 ONLINE (UPI)</small>
-          <strong id="sheetOnlineVal" style="color:var(--emerald-deep);">₹ 0</strong>
-        </div>
-        <div class="sheet-cell" style="background:var(--crimson-tint);">
-          <small style="color:var(--crimson-deep);">📕 UDHAAR</small>
-          <strong id="sheetUdhaarVal" style="color:var(--crimson-deep);">₹ 0</strong>
+        <div class="sales-range-actions">
+          <button type="button" id="salesCsvExportBtn" class="sales-mini-csv-btn" onclick="exportSalesCsvReport()" title="Excel / CA CSV Download Karein">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>CSV</span>
+          </button>
+          <button type="button" class="sales-mini-share-btn" onclick="shareTijoriReportWhatsApp()" title="Tijori Report WhatsApp Par Bhejein">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+              <polyline points="16 6 12 2 8 6"></polyline>
+              <line x1="12" y1="2" x2="12" y2="15"></line>
+            </svg>
+            <span>Report</span>
+          </button>
         </div>
       </div>
 
-      <div class="list-card" style="padding:10px 14px; background:var(--surface-soft);">
-        <div>
-          <span class="section-tag">Aaj Ki Kul Bikri</span>
-          <div id="sheetTotalSalesVal" style="font-size:20px; font-weight:900;">₹ 0</div>
+      <!-- Single Unified Hero Summary Card -->
+      <div class="sales-hero-card">
+        <div class="sales-hero-top">
+          <div class="sales-hero-col">
+            <span id="sheetSalesTitleLabel" class="sales-kicker">Aaj Ki Kul Bikri</span>
+            <div id="sheetTotalSalesVal" class="sales-hero-amount">₹ 0</div>
+          </div>
+          <div class="sales-hero-col right" onclick="toggleProfitMask()" role="button" tabindex="0" title="Munafa Dekhein ya Chhupayein">
+            <span class="sales-kicker profit-kicker">
+              <span>Asli Munafa</span>
+              <span id="profitEyeIcon" class="sales-eye-inline" aria-hidden="true"></span>
+            </span>
+            <div id="sheetProfitVal" class="sales-hero-profit">₹ 0</div>
+            <span id="sheetMarginBadge" class="sales-margin-note" style="display:none;"></span>
+          </div>
         </div>
-        <div style="text-align:right;" onclick="toggleProfitMask()">
-          <span class="section-tag">Asli Munafa <span id="profitEyeIcon">👁️</span></span>
-          <div id="sheetProfitVal" style="font-size:19px; font-weight:900; color:var(--emerald-deep);">₹ 0</div>
+
+        <div class="sales-split-3">
+          <div class="sales-split-item">
+            <span class="sales-split-label"><i class="s-dot cash"></i>Cash</span>
+            <strong id="sheetCashVal">₹ 0</strong>
+          </div>
+          <div class="sales-split-item">
+            <span class="sales-split-label"><i class="s-dot online"></i>Online</span>
+            <strong id="sheetOnlineVal">₹ 0</strong>
+          </div>
+          <div class="sales-split-item">
+            <span class="sales-split-label"><i class="s-dot udhaar"></i>Udhaar</span>
+            <strong id="sheetUdhaarVal">₹ 0</strong>
+          </div>
+        </div>
+
+        <!-- Subtle Contextual Strip: Shows ONLY when Vasooli / Kharcha / Charges are non-zero -->
+        <div id="sheetExtraSummaryStrip" class="sales-extra-strip" style="display:none;"></div>
+      </div>
+
+      <!-- Symmetric Action Strip (Auto-Balanced 2 or 3 Pills) -->
+      <div class="sales-actions-bar">
+        <button type="button" class="sales-action-pill" onclick="openKachchaCalc(true)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+            <line x1="8" y1="6" x2="16" y2="6"></line>
+            <line x1="8" y1="11" x2="8.01" y2="11"></line>
+            <line x1="12" y1="11" x2="12.01" y2="11"></line>
+            <line x1="16" y1="11" x2="16.01" y2="11"></line>
+            <line x1="8" y1="15" x2="8.01" y2="15"></line>
+            <line x1="12" y1="15" x2="12.01" y2="15"></line>
+            <line x1="16" y1="15" x2="16.01" y2="15"></line>
+          </svg>
+          <span>Kachcha Bill</span>
+        </button>
+        <button type="button" id="gstCaReportBtn" class="sales-action-pill is-royal" style="display:none;" onclick="shareGstCaReportWhatsApp()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+          <span>GST Report</span>
+        </button>
+        <button type="button" class="sales-action-pill is-emerald" onclick="openTop50Modal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+            <polyline points="17 6 23 6 23 12"></polyline>
+          </svg>
+          <span>Insights</span>
+        </button>
+      </div>
+
+      <!-- Compact Owner-Only Store Stock Value Strip (1-Tap to Insights / Low Stock) -->
+      <div id="salesStockValueCard" class="stock-val-strip" style="display:none;" onclick="openTop50Modal('SELLING')">
+        <div class="stock-val-left">
+          <span class="sales-kicker">Store Stock Value</span>
+          <div class="stock-val-nums">
+            <strong id="salesStockSellVal">₹ 0</strong>
+            <span id="salesStockCostSub" class="stock-val-cost">Cost ₹ 0</span>
+          </div>
+        </div>
+        <div class="stock-val-right">
+          <button type="button" id="salesStockAlertPill" class="stock-alert-pill" style="display:none;" onclick="event.stopPropagation(); jumpToLowStockShop()">Low 0</button>
+          <span class="stock-val-arrow" aria-hidden="true">→</span>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <button type="button" class="back-btn" style="justify-content:center;" onclick="openKachchaCalc(true)">🧮 Kachcha Bill</button>
-        <button type="button" id="gstCaReportBtn" class="back-btn" style="display:none; justify-content:center; background:var(--royal-tint); color:var(--royal-deep);" onclick="shareGstCaReportWhatsApp()">📑 GST CA Report</button>
-        <button type="button" class="back-btn" style="justify-content:center; background:var(--emerald-tint); color:var(--emerald-deep);" onclick="shareTijoriReportWhatsApp()">🏦 Tijori Report</button>
+      <!-- Clean 7-Day Trend Chart Card -->
+      <div class="sales-chart-card">
+        <div class="sales-section-head">
+          <span class="sales-section-title">Pichhle 7 Din</span>
+          <span id="sevenDayAvgLabel" class="sales-section-sub"></span>
+        </div>
+        <div id="sevenDayChartBox" class="chart-box sales-chart-inner"></div>
       </div>
 
-      <div class="section-tag">Pichhle 7 Din Ki Bikri</div>
-      <div id="sevenDayChartBox" class="chart-box"></div>
+      <!-- Smart Bills List with Clean Filter Chips & Inline Search -->
+      <div class="sales-bills-block">
+        <div class="sales-section-head">
+          <span id="billsListHeading" class="sales-section-title">Aaj Ke Bills</span>
+          <span id="billsCountSubLabel" class="sales-section-sub">0 bills</span>
+        </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <div class="section-tag">Aaj Ke Bills</div>
-        <button type="button" style="background:none; border:none; color:var(--gold); font-weight:800; font-size:12px; cursor:pointer;" onclick="openTop50Modal()">🏅 Top 50 Items →</button>
+        <div id="billsFilterControls" class="sales-bills-controls" style="display:none;">
+          <div class="sales-bill-filter-row" role="tablist" aria-label="Bill Mode Filter">
+            <button type="button" id="billFilterAllBtn" class="sales-chip active" onclick="setSalesBillFilter('ALL')">All</button>
+            <button type="button" id="billFilterCashBtn" class="sales-chip" onclick="setSalesBillFilter('CASH')">Cash</button>
+            <button type="button" id="billFilterOnlineBtn" class="sales-chip" onclick="setSalesBillFilter('ONLINE')">Online</button>
+            <button type="button" id="billFilterUdhaarBtn" class="sales-chip" onclick="setSalesBillFilter('UDHAAR')">Udhaar</button>
+            <button type="button" id="billFilterGstBtn" class="sales-chip" style="display:none;" onclick="setSalesBillFilter('GST')">GST</button>
+          </div>
+          <div class="search-bar sales-bill-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="salesBillSearchInput" placeholder="Bill no. ya grahak khojein..." oninput="renderSalesDataSheet()" />
+            <button type="button" id="salesBillSearchClearBtn" class="search-clear-x" style="display:none;" onclick="clearSalesBillSearch()" aria-label="Clear">✕</button>
+          </div>
+        </div>
+
+        <div id="billHistoryList" style="display:flex; flex-direction:column; gap:7px;"></div>
       </div>
-      <div id="billHistoryList" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
 
-    <!-- SUB-TAB B: UNIFIED CUSTOMERS -->
-    <div id="salesPaneCustomers" style="display:none; flex-direction:column; gap:10px;">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-        <div style="display:flex; gap:5px;">
-          <button type="button" id="custFilterAllBtn" class="sample-chip active" onclick="setUnifiedCustomerFilter('ALL')">All</button>
-          <button type="button" id="custFilterUdhaarBtn" class="sample-chip" onclick="setUnifiedCustomerFilter('UDHAAR')">🔴 Udhaar</button>
-          <button type="button" id="custFilterSuppBtn" class="sample-chip" onclick="setUnifiedCustomerFilter('WHOLESALER')">🚚 Wholesaler</button>
+    <!-- SUB-TAB B: UNIFIED CUSTOMERS & WHOLESALERS (PHASE 2 — CLEAN KHATA & PASSBOOK) -->
+    <div id="salesPaneCustomers" class="sales-pane" style="display:none;">
+      <div class="khata-filter-bar">
+        <div class="sales-bill-filter-row" role="tablist" aria-label="Customer Filter">
+          <button type="button" id="custFilterAllBtn" class="sales-chip active" onclick="setUnifiedCustomerFilter('ALL')">All</button>
+          <button type="button" id="custFilterUdhaarBtn" class="sales-chip" onclick="setUnifiedCustomerFilter('UDHAAR')">Udhaar</button>
+          <button type="button" id="custFilterDueBtn" class="sales-chip" onclick="setUnifiedCustomerFilter('DUE')">Vasooli</button>
+          <button type="button" id="custFilterSuppBtn" class="sales-chip" onclick="setUnifiedCustomerFilter('WHOLESALER')">Wholesaler</button>
         </div>
-        <button type="button" class="mini-btn" style="background:var(--emerald); color:#fff; padding:6px 9px; font-size:11px;" onclick="exportCustomersVcf()">📇 .vcf</button>
+        <button type="button" class="khata-vcf-btn" onclick="exportCustomersVcf()" title="Contacts .vcf Export">.vcf</button>
       </div>
 
-      <div id="vaadaDueBanner" style="display:none; background:var(--gold-tint); border:1px solid #f59e0b; padding:9px 12px; border-radius:12px; font-size:12.5px; font-weight:800; color:#92400e;"></div>
+      <button type="button" id="vaadaDueBanner" class="khata-due-banner" style="display:none;" onclick="setUnifiedCustomerFilter('DUE')"></button>
 
-      <div style="display:flex; gap:8px;">
-        <div class="search-bar" style="flex:1;">
-          <span>🔍</span>
+      <div class="khata-search-row">
+        <div class="search-bar sales-bill-search" style="flex:1;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
           <input type="text" id="crmSearchInput" placeholder="Naam ya mobile khojein..." oninput="renderUnifiedCustomers()" />
-          <button type="button" class="mic-mini" onclick="voiceFilterInput('crmSearchInput', renderUnifiedCustomers)">🎤</button>
+          <button type="button" id="crmSearchClearBtn" class="search-clear-x" style="display:none;" onclick="clearCrmSearch()" aria-label="Clear">✕</button>
+          <button type="button" class="mic-mini" onclick="voiceFilterInput('crmSearchInput', renderUnifiedCustomers)" aria-label="Voice Search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+            </svg>
+          </button>
         </div>
-        <button type="button" id="unifiedAddEntityBtn" class="back-btn" style="background:var(--crimson); color:#fff; border:none;" onclick="openAddCustomerModal()">+ Grahak</button>
+        <button type="button" id="unifiedAddEntityBtn" class="khata-add-btn" onclick="openAddCustomerModal()">+ Grahak</button>
       </div>
 
-      <div class="list-card" style="background:var(--crimson-tint); padding:10px 14px;">
-        <span id="unifiedSummaryLabel" class="section-tag" style="color:var(--crimson-deep);">KUL UDHAAR LENA HAI</span>
-        <strong id="unifiedSummaryTotal" style="color:var(--crimson-deep); font-size:20px;">₹ 0</strong>
+      <div id="unifiedSummaryCard" class="khata-summary-card">
+        <div>
+          <span id="unifiedSummaryLabel" class="sales-kicker" style="color:var(--crimson-deep);">Kul Udhaar Lena Hai</span>
+          <small id="unifiedSummaryCount" class="khata-summary-sub">0 accounts</small>
+        </div>
+        <strong id="unifiedSummaryTotal" class="khata-summary-amt">₹ 0</strong>
       </div>
 
-      <div id="unifiedCustomerList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <div id="unifiedCustomerList" style="display:flex; flex-direction:column; gap:7px;"></div>
     </div>
 
-    <!-- SUB-TAB C: GALLA MATCH -->
-    <div id="salesPaneGalla" style="display:none; flex-direction:column; gap:8px;">
-      <div class="sub-header">
-        <button type="button" class="back-btn" onclick="switchSalesSubTab('SHEET')" title="Back">←</button>
-        <div class="screen-title">Galla Match</div>
-        <button type="button" class="wa-share-pill" onclick="sendGallaReportToBusinessNumber()">📲 Share</button>
-      </div>
-
-      <div class="list-card" style="background:var(--royal-tint); padding:8px 12px;">
-        <div>
-          <span class="section-tag" style="color:var(--royal-deep);">GALLA MEIN HONA CHAHIYE</span>
-          <small style="color:var(--royal);">Cash Bikri + Vasooli − Kharcha</small>
+    <!-- SUB-TAB C: GALLA MATCH & KHARCHA BOOK -->
+    <div id="salesPaneGalla" class="sales-pane" style="display:none;">
+      <div class="galla-hero-card">
+        <div class="galla-hero-top">
+          <div>
+            <span class="sales-kicker" style="color:var(--royal-deep);">Galle Mein Hona Chahiye</span>
+            <div id="gallaExpected" class="galla-expected-val">₹ 0</div>
+          </div>
+          <button type="button" class="sales-mini-share-btn" onclick="sendGallaReportToBusinessNumber()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+              <polyline points="16 6 12 2 8 6"></polyline>
+              <line x1="12" y1="2" x2="12" y2="15"></line>
+            </svg>
+            <span>Share</span>
+          </button>
         </div>
-        <strong id="gallaExpected" style="color:var(--royal-deep); font-size:19px;">₹ 0</strong>
+        <div id="gallaFormulaLine" class="galla-formula-line">Opening ₹0 + Cash ₹0</div>
       </div>
 
+      <!-- Compact Kharcha Book Strip + Expandable List -->
+      <div class="kharcha-card">
+        <div class="kharcha-card-head">
+          <div>
+            <span class="sales-section-title">Aaj Ka Kharcha</span>
+            <small id="gallaKharchaTotalBadge" class="kharcha-total-sub">₹ 0 • Koi kharcha nahi</small>
+          </div>
+          <button type="button" class="kharcha-add-btn" onclick="openAddExpenseModal()">+ Kharcha</button>
+        </div>
+        <div id="gallaExpensesList" class="kharcha-list" style="display:none;"></div>
+      </div>
+
+      <!-- Clean Note Counter -->
       <div class="galla-table-card">
-        <div class="galla-row"><span class="denom-pill d-500">₹ 500</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note500" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub500">₹ 0</span></div>
-        <div class="galla-row"><span class="denom-pill d-200">₹ 200</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note200" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub200">₹ 0</span></div>
-        <div class="galla-row"><span class="denom-pill d-100">₹ 100</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note100" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub100">₹ 0</span></div>
-        <div class="galla-row"><span class="denom-pill d-50">₹ 50</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note50" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub50">₹ 0</span></div>
-        <div class="galla-row"><span class="denom-pill d-20">₹ 20</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note20" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub20">₹ 0</span></div>
-        <div class="galla-row"><span class="denom-pill d-10">₹ 10</span><span>×</span><input type="number" min="0" class="galla-count-input" id="note10" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub10">₹ 0</span></div>
-        <div class="galla-row"><span class="denom-pill d-coin">Chillar</span><span style="font-size:11px; color:var(--ink-soft);">Coins (₹)</span><input type="number" min="0" class="galla-count-input" id="chillarCoinsInput" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="subChillar">₹ 0</span></div>
+        <div class="galla-row"><span class="denom-pill d-500">₹ 500</span><span>×</span><input type="number" min="0" inputmode="numeric" class="galla-count-input" id="note500" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub500">₹ 0</span></div>
+        <div class="galla-row"><span class="denom-pill d-200">₹ 200</span><span>×</span><input type="number" min="0" inputmode="numeric" class="galla-count-input" id="note200" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub200">₹ 0</span></div>
+        <div class="galla-row"><span class="denom-pill d-100">₹ 100</span><span>×</span><input type="number" min="0" inputmode="numeric" class="galla-count-input" id="note100" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub100">₹ 0</span></div>
+        <div class="galla-row"><span class="denom-pill d-50">₹ 50</span><span>×</span><input type="number" min="0" inputmode="numeric" class="galla-count-input" id="note50" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub50">₹ 0</span></div>
+        <div class="galla-row"><span class="denom-pill d-20">₹ 20</span><span>×</span><input type="number" min="0" inputmode="numeric" class="galla-count-input" id="note20" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub20">₹ 0</span></div>
+        <div class="galla-row"><span class="denom-pill d-10">₹ 10</span><span>×</span><input type="number" min="0" inputmode="numeric" class="galla-count-input" id="note10" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="sub10">₹ 0</span></div>
+        <div class="galla-row"><span class="denom-pill d-coin">Chillar</span><span style="font-size:11px; color:var(--ink-soft);">Coins (₹)</span><input type="number" min="0" inputmode="numeric" class="galla-count-input" id="chillarCoinsInput" placeholder="0" oninput="calcGalla()" /><span class="galla-row-sub" id="subChillar">₹ 0</span></div>
       </div>
 
-      <div class="form-grid-2">
-        <div class="spec-line-row" style="padding:6px 10px;">
-          <span style="font-size:12px;">− Kharcha (₹)</span>
-          <input type="number" min="0" class="spec-num-box" style="width:70px; height:30px; font-size:14px;" id="gallaExpenseInput" placeholder="0" oninput="calcGalla()" />
+      <div id="gallaVerdict" class="verdict-box match">Galla Match Hai (Ginti: ₹ 0)</div>
+
+      <!-- Clean Footer: Kal Ka Opening + Owner-Only Close Day -->
+      <div id="gallaCloseDayBox" class="galla-close-card">
+        <div class="galla-opening-row">
+          <div>
+            <span class="sales-section-title">Kal Ke Liye Galle Mein</span>
+            <small class="kharcha-total-sub">Kal subah ka opening cash (₹)</small>
+          </div>
+          <input type="number" min="0" inputmode="numeric" class="spec-num-box" style="width:92px; height:36px; font-size:15px;" id="gallaNextOpeningInput" placeholder="0" />
         </div>
-        <div class="spec-line-row" style="padding:6px 10px;">
-          <span style="font-size:12px;">Galle Mein Chhoda</span>
-          <input type="number" min="0" class="spec-num-box" style="width:70px; height:30px; font-size:14px;" id="gallaNextOpeningInput" placeholder="0" oninput="calcGalla()" />
-        </div>
+        <button type="button" id="closeDayActionBtn" class="prod-btn-primary" style="width:100%;" onclick="requestCloseDayAndRollover()">Close Day &amp; Save</button>
       </div>
-
-      <div id="gallaVerdict" class="verdict-box match">✅ GALLA BILKUL MATCH HAI (₹ 0)</div>
-
-      <button type="button" class="full-btn teal" style="padding:11px; font-size:13.5px;" onclick="closeDayAndRollover()">🔒 Close Day & Save</button>
+      <div id="gallaStaffLockNote" class="galla-staff-lock-note" style="display:none;">
+        Din close sirf Malik (Owner PIN) kar sakte hain
+      </div>
     </div>
   </section>
 
@@ -1076,17 +1217,42 @@
   </div>
 </div>
 
-<!-- 2. SMART YAAD-DASHT CUSTOMER HISTORY MODAL -->
+<!-- 2. CUSTOMER PASSBOOK, CALL / EDIT & HISTORY DRAWER -->
 <div id="customerMemoryModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
     <div class="modal-head">
-      <h3 id="memCustTitle">Grahak Yaad-Dasht</h3>
-      <button type="button" class="close-x" onclick="closeModal('customerMemoryModal')">✕</button>
+      <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+        <h3 id="memCustTitle" class="profile-sheet-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Grahak Khata</h3>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+        <button type="button" id="memCustEditBtn" class="receipt-head-icon-btn" onclick="editActivePassbookCustomer()" title="Grahak Edit Karein" aria-label="Edit Customer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+        </button>
+        <button type="button" class="close-x" onclick="closeModal('customerMemoryModal')" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
     </div>
-    <div id="memCustStats" class="list-card" style="background:var(--emerald-tint);"></div>
-    <div class="section-tag">Pichhli Kharidari (Past Items)</div>
-    <div id="memCustItemsList" style="display:flex; flex-direction:column; gap:7px;"></div>
+
+    <div id="memCustStats" class="passbook-hero-card"></div>
+
+    <div class="sales-section-head">
+      <span class="sales-section-title">Hisaab Passbook</span>
+      <span id="memCustLedgerCount" class="sales-section-sub">0 entries</span>
+    </div>
+    <div id="memCustLedgerList" class="passbook-ledger-scroll"></div>
+
+    <div id="memCustItemsSection" style="display:none; flex-direction:column; gap:6px;">
+      <span class="sales-kicker">Regular Items</span>
+      <div id="memCustItemsList" class="passbook-items-chips"></div>
+    </div>
   </div>
 </div>
 
@@ -1184,7 +1350,7 @@
             <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
           </svg>
         </span>
-        <h3 class="profile-sheet-title">Delete Confirm Karein</h3>
+        <h3 id="deletePinTitle" class="profile-sheet-title">Malik PIN Confirm Karein</h3>
       </div>
       <button type="button" class="close-x" onclick="closeModal('deletePinModal')" aria-label="Close">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2166,27 +2332,74 @@
   </div>
 </div>
 
-<!-- 12. WHOLESALER MODALS -->
+<!-- 12. WHOLESALER MODALS (ADD/EDIT + CASH-LINKED PASSBOOK LEDGER) -->
 <div id="addSupplierModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>🚚 Naya Wholesaler Jodein</h3><button type="button" class="close-x" onclick="closeModal('addSupplierModal')">✕</button></div>
+    <div class="modal-head">
+      <h3 id="addSupplierTitle" class="profile-sheet-title">+ Naya Wholesaler</h3>
+      <button type="button" class="close-x" onclick="closeModal('addSupplierModal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
     <input type="text" id="suppNameInput" class="form-input" placeholder="Agency / Vyapari ka naam" />
-    <input type="tel" id="suppPhoneInput" class="form-input" placeholder="Mobile Number" maxlength="10" />
-    <input type="number" id="suppOpeningDueInput" class="form-input" placeholder="Abhi Kitna Baki Hai (₹)" />
-    <button type="button" class="full-btn blue" onclick="saveNewSupplier()">Save Wholesaler</button>
+    <input type="tel" id="suppPhoneInput" class="form-input" placeholder="Mobile Number (Optional)" maxlength="10" inputmode="numeric" />
+    <input type="number" id="suppOpeningDueInput" class="form-input" placeholder="Abhi Kitna Dena Baki Hai (₹)" inputmode="decimal" />
+    <button type="button" id="saveSupplierBtn" class="prod-btn-primary" onclick="saveNewSupplier()">Save Wholesaler</button>
+    <button type="button" id="deleteSupplierBtn" class="prod-delete-safe-btn" style="display:none;" onclick="requestDeleteEditingSupplier()">Is Wholesaler Ko Hatayein</button>
   </div>
 </div>
 
 <div id="supplierTxnModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3 id="suppTxnTitle">Wholesaler Hisaab</h3><button type="button" class="close-x" onclick="closeModal('supplierTxnModal')">✕</button></div>
-    <input type="number" id="suppTxnAmountInput" class="form-input" style="font-size:22px; text-align:center;" placeholder="₹ Rakam Daalein" />
-    <div class="form-grid-2">
-      <button type="button" class="full-btn" style="background:var(--crimson); color:#fff;" onclick="updateSupplierBalance('ADD_BILL')">+ Naya Maal Aaya</button>
-      <button type="button" class="full-btn green" onclick="updateSupplierBalance('PAY')">✔ Payment Diya</button>
+    <div class="modal-head">
+      <h3 id="suppTxnTitle" class="profile-sheet-title">Wholesaler Hisaab</h3>
+      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+        <button type="button" id="suppCallBtn" class="receipt-head-icon-btn" onclick="callActiveSupplier()" title="Call Wholesaler" aria-label="Call Wholesaler" style="display:none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+          </svg>
+        </button>
+        <button type="button" class="receipt-head-icon-btn" onclick="editActiveSupplier()" title="Edit Wholesaler" aria-label="Edit Wholesaler">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+        </button>
+        <button type="button" class="close-x" onclick="closeModal('supplierTxnModal')" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
     </div>
+
+    <div class="supp-bal-strip">
+      <span class="sales-kicker" style="color:var(--royal-deep);">Dena Baki Hai</span>
+      <strong id="suppTxnBalDisplay" style="font-size:21px; font-weight:900; color:var(--royal-deep);">₹ 0</strong>
+    </div>
+
+    <div class="supp-entry-row">
+      <input type="number" id="suppTxnAmountInput" class="form-input" style="font-size:20px; font-weight:900; text-align:center;" inputmode="decimal" placeholder="₹ Rakam" />
+      <input type="text" id="suppTxnNoteInput" class="form-input" style="font-size:13px;" placeholder="Note (e.g. Bill #12)" />
+    </div>
+
+    <div class="supp-action-grid-3">
+      <button type="button" class="supp-act-btn add-bill" onclick="updateSupplierBalance('ADD_BILL')">+ Maal Aaya</button>
+      <button type="button" class="supp-act-btn pay-cash" onclick="updateSupplierBalance('PAY_CASH')">Cash (Galla)</button>
+      <button type="button" class="supp-act-btn pay-online" onclick="updateSupplierBalance('PAY_ONLINE')">Online Diya</button>
+    </div>
+
+    <div class="sales-section-head">
+      <span class="sales-section-title">Passbook History</span>
+      <span id="suppLedgerCount" class="sales-section-sub">0 entries</span>
+    </div>
+    <div id="suppLedgerList" class="passbook-ledger-scroll"></div>
   </div>
 </div>
 
@@ -2398,36 +2611,96 @@
 </div>
 
 <div id="top50Modal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>🏅 Top 50 Selling Items</h3><button type="button" class="close-x" onclick="closeModal('top50Modal')">✕</button></div>
-    <div id="topSellingList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    <div class="modal-head">
+      <h3 class="profile-sheet-title">Store Insights</h3>
+      <button type="button" class="close-x" onclick="closeModal('top50Modal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Compact Stock Valuation Summary (Owner-Only) -->
+    <div id="insightsStockSummaryBox" class="insights-stock-grid" style="display:none;"></div>
+
+    <!-- Clean 3-Mode Insights Switcher -->
+    <div class="sales-seg-tabs" id="insightsTabBar" role="tablist" aria-label="Insights Mode">
+      <button type="button" id="insightTabSelling" class="sales-seg-opt active" onclick="switchInsightsTab('SELLING')">Top Selling</button>
+      <button type="button" id="insightTabProfit" class="sales-seg-opt" onclick="switchInsightsTab('PROFIT')">Top Munafa</button>
+      <button type="button" id="insightTabDead" class="sales-seg-opt" onclick="switchInsightsTab('DEAD')">Dead Stock</button>
+    </div>
+
+    <div id="insightsSubNote" class="insights-sub-note"></div>
+    <div id="topSellingList" class="insights-list-scroll"></div>
   </div>
 </div>
 
 <div id="jamaModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3 id="jamaCustomerTitle">Paise Jama Karein</h3><button type="button" class="close-x" onclick="closeModal('jamaModal')">✕</button></div>
-    <input type="number" id="jamaAmountInput" class="form-input" style="font-size:24px; text-align:center;" placeholder="₹ Kitne paise mile?" />
-    <div class="form-grid-2">
-      <button type="button" class="full-btn gold" onclick="confirmJamaPayment('CASH')">💵 Cash Jama</button>
-      <button type="button" class="full-btn green" onclick="confirmJamaPayment('ONLINE')">📱 Online Jama</button>
+    <div class="modal-head">
+      <h3 id="jamaCustomerTitle" class="profile-sheet-title">Paise Jama Karein</h3>
+      <button type="button" class="close-x" onclick="closeModal('jamaModal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Step 1: Clean Amount Entry -->
+    <div id="jamaEntrySection" style="display:flex; flex-direction:column; gap:9px;">
+      <div id="jamaQuickFillRow" class="jama-quick-row" style="display:none;">
+        <span id="jamaDueHintText" class="sales-section-sub">Baki: ₹0</span>
+        <button type="button" id="jamaFullAmtChip" class="sales-chip active" onclick="fillFullJamaAmount()">Full ₹0</button>
+      </div>
+      <input type="number" id="jamaAmountInput" class="form-input" style="font-size:24px; font-weight:900; text-align:center;" inputmode="decimal" placeholder="₹ Kitne paise mile?" />
+      <input type="text" id="jamaNoteInput" class="form-input" style="font-size:13px;" placeholder="Note (optional, jaise: Partial jama)" />
+      <div class="form-grid-2">
+        <button type="button" class="full-btn gold" onclick="confirmJamaPayment('CASH')">Cash Jama</button>
+        <button type="button" class="full-btn green" onclick="confirmJamaPayment('ONLINE')">Online Jama</button>
+      </div>
+    </div>
+
+    <!-- Step 2: Instant 1-Tap WhatsApp Jama Receipt (Zero Extra Modal!) -->
+    <div id="jamaDoneSection" class="jama-done-card" style="display:none;">
+      <div class="jama-done-title" id="jamaDoneTitle">✅ ₹ 0 Jama Ho Gaye</div>
+      <div class="jama-done-sub" id="jamaDoneSub">Ab baki: ₹ 0</div>
+      <div class="prod-save-actions" style="margin-top:4px;">
+        <button type="button" class="prod-btn-secondary" onclick="closeModal('jamaModal')">Done</button>
+        <button type="button" class="prod-btn-primary" onclick="shareLastJamaReceiptWhatsApp()">WhatsApp Parchi</button>
+      </div>
     </div>
   </div>
 </div>
 
 <div id="addCustomerModal" class="modal-backdrop">
-  <div class="modal-sheet motion-sheet">
+  <div class="modal-sheet motion-sheet prod-sheet-modern">
     <div class="drawer-handle"></div>
-    <div class="modal-head"><h3>+ Naya Grahak Jodein</h3><button type="button" class="close-x" onclick="closeModal('addCustomerModal')">✕</button></div>
+    <div class="modal-head">
+      <h3 id="addCustomerModalTitle" class="profile-sheet-title">+ Naya Grahak</h3>
+      <button type="button" class="close-x" onclick="closeModal('addCustomerModal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
     <div class="item-top-trio">
       <label class="item-square-thumb" style="border-radius:50%;"><input type="file" accept="image/*" capture="user" style="display:none;" onchange="handleCustomerPhotoUpload(event)" /><div id="custPhotoPreview">🤳</div></label>
       <div class="name-box-wrap"><small>Customer Name</small><div class="name-input-row"><input type="text" id="custNameInput" placeholder="Grahak ka naam..." /><button type="button" class="inline-mic-btn" onclick="voiceFillField('custNameInput')">🎤</button></div></div>
     </div>
-    <input type="tel" id="custPhoneInput" class="form-input" placeholder="WhatsApp Mobile Number (10 digit)" maxlength="10" />
+    <input type="tel" id="custPhoneInput" class="form-input" placeholder="WhatsApp Mobile Number (10 digit)" maxlength="10" inputmode="numeric" />
     <input type="text" id="custAddressInput" class="form-input" placeholder="Gali / Mohalla (Optional)" />
-    <button type="button" class="full-btn green" onclick="saveNewCustomer()">Save Customer</button>
+    <div id="custVaadaEditRow" class="spec-line-row" style="display:none; padding:7px 10px;">
+      <span style="font-size:12px;">Vaada Tarikh</span>
+      <input type="date" id="custVaadaDateInput" class="clean-mini-select" />
+    </div>
+    <button type="button" id="saveCustomerBtn" class="prod-btn-primary" onclick="saveNewCustomer()">Save Customer</button>
+    <button type="button" id="deleteCustomerBtn" class="prod-delete-safe-btn" style="display:none;" onclick="requestDeleteEditingCustomer()">Is Grahak Ko Hatayein</button>
   </div>
 </div>
 
@@ -2444,6 +2717,39 @@
 <!-- Core Firebase SDK + Main App Logic -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="app.js?v=29"></script>
+
+<!-- QUICK KHARCHA (EXPENSE) MODAL -->
+<div id="addExpenseModal" class="modal-backdrop">
+  <div class="modal-sheet motion-sheet">
+    <div class="drawer-handle"></div>
+    <div class="modal-head">
+      <h3 class="profile-sheet-title">+ Kharcha Jodein</h3>
+      <button type="button" class="close-x" onclick="closeModal('addExpenseModal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="kharcha-cat-chips" id="expenseCatChips">
+      <button type="button" class="sales-chip active" data-cat="Chai/Nasta" onclick="selectExpenseCategory('Chai/Nasta')">Chai/Nasta</button>
+      <button type="button" class="sales-chip" data-cat="Bijli/Rent" onclick="selectExpenseCategory('Bijli/Rent')">Bijli/Rent</button>
+      <button type="button" class="sales-chip" data-cat="Bhada" onclick="selectExpenseCategory('Bhada')">Bhada</button>
+      <button type="button" class="sales-chip" data-cat="Staff" onclick="selectExpenseCategory('Staff')">Staff</button>
+      <button type="button" class="sales-chip" data-cat="Other" onclick="selectExpenseCategory('Other')">Other</button>
+    </div>
+
+    <input type="number" id="expenseAmountInput" class="form-input" style="font-size:22px; font-weight:900; text-align:center;" inputmode="decimal" placeholder="₹ Rakam Daalein" onkeydown="if(event.key==='Enter') saveNewExpense()" />
+    <input type="text" id="expenseNoteInput" class="form-input" placeholder="Note (optional, jaise: Auto bhada)" onkeydown="if(event.key==='Enter') saveNewExpense()" />
+
+    <div class="prod-save-actions">
+      <button type="button" class="prod-btn-secondary" onclick="closeModal('addExpenseModal')">Cancel</button>
+      <button type="button" class="prod-btn-primary" onclick="saveNewExpense()">Save Kharcha</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=31"></script>
 </body>
 </html>
