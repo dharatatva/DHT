@@ -571,6 +571,8 @@ const DEFAULT_SINGLE_STATE = {
     heldBills: [],
     customBillCharges: [],
     billQrMode: "UDHAAR",
+    calcVoiceMode: "SIMPLE",
+    calcVoiceOrder: "RATE_QTY",
     products: [],
     customers: [],
     suppliers: []
@@ -593,6 +595,8 @@ function loadAndMigrateState() {
   if (!Array.isArray(merged.heldBills)) merged.heldBills = [];
   if (!Array.isArray(merged.customBillCharges)) merged.customBillCharges = [];
   if (!["OFF", "UDHAAR", "ONLINE_UDHAAR", "ALL"].includes(merged.billQrMode)) merged.billQrMode = "UDHAAR";
+  if (!["SIMPLE", "MULTI_ITEM", "LOCK_BURST"].includes(merged.calcVoiceMode)) merged.calcVoiceMode = "SIMPLE";
+  if (!["RATE_QTY", "QTY_RATE"].includes(merged.calcVoiceOrder)) merged.calcVoiceOrder = "RATE_QTY";
   if (!Array.isArray(merged.suppliers)) merged.suppliers = [];
   if (!Array.isArray(merged.customers)) merged.customers = [];
   if (!Array.isArray(merged.products)) merged.products = [];
@@ -5103,14 +5107,188 @@ function promptLooseRupeeAmount() {
   });
 }
 
-/* ==================== 10. MODERN SPOTLIGHT CALCULATOR (WITH BACKSPACE + RATE x QTY) ==================== */
+/* ==================== 10. MODERN SPOTLIGHT CALCULATOR & SMART VOICE ENGINE (v29) ==================== */
+let calcNameLocked = false;
+let calcVoiceRec = null;
+let calcVoiceActive = false;
+let calcVoiceSilenceTimer = null;
+let calcVoiceMaxTimer = null;
+let calcVoiceRestartTimer = null;
+let calcVoiceFadeTimer = null;
+let calcVoiceFinalIdx = -1;
+let calcVoiceAddedUids = [];
+let calcVoiceLastKey = "";
+let calcVoiceLastAt = 0;
+let calcVoiceSimpleCommitted = [];
+let calcVoiceSimpleFinal = "";
+let calcVoiceSimpleInterim = "";
+
+const CALC_LOCKED_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`;
+const CALC_UNLOCKED_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>`;
+
+function getCalcVoiceMode() {
+  const m = getShop().calcVoiceMode || "SIMPLE";
+  return ["SIMPLE", "MULTI_ITEM", "LOCK_BURST"].includes(m) ? m : "SIMPLE";
+}
+
+function getCalcVoiceOrder() {
+  const o = getShop().calcVoiceOrder || "RATE_QTY";
+  return ["RATE_QTY", "QTY_RATE"].includes(o) ? o : "RATE_QTY";
+}
+
+function saveCalcVoiceSettings() {
+  const shop = getShop();
+  const modeSel = document.getElementById("calcVoiceModeSelect");
+  const orderSel = document.getElementById("calcVoiceOrderSelect");
+  const mode = modeSel ? modeSel.value : "SIMPLE";
+  const order = orderSel ? orderSel.value : "RATE_QTY";
+  shop.calcVoiceMode = ["SIMPLE", "MULTI_ITEM", "LOCK_BURST"].includes(mode) ? mode : "SIMPLE";
+  shop.calcVoiceOrder = ["RATE_QTY", "QTY_RATE"].includes(order) ? order : "RATE_QTY";
+  saveState();
+  renderProfileModal();
+  syncCalcHeaderAndLockUI();
+  playAddChime();
+}
+
+function syncCalcHeaderAndLockUI() {
+  const mode = getCalcVoiceMode();
+  const order = getCalcVoiceOrder();
+  const pill = document.getElementById("calcVoiceModePill");
+  const lockBtn = document.getElementById("calcNameLockBtn");
+  const capsule = document.getElementById("calcNameCapsule");
+  const nameInp = document.getElementById("calcCustomNameInput");
+
+  const isLockMode = !calcDirectCheckout && mode === "LOCK_BURST";
+  const isMultiMode = !calcDirectCheckout && mode === "MULTI_ITEM";
+
+  if (!isLockMode) {
+    calcNameLocked = false;
+  }
+
+  if (pill) {
+    if (isLockMode) {
+      pill.style.display = "inline-flex";
+      pill.className = "calc-mode-chip" + (order === "QTY_RATE" ? " is-qty-first" : "");
+      pill.innerText = order === "QTY_RATE" ? "Qty×Rate ⇄" : "Rate×Qty ⇄";
+    } else if (isMultiMode) {
+      pill.style.display = "inline-flex";
+      pill.className = "calc-mode-chip " + (order === "QTY_RATE" ? "is-qty-first" : "is-multi");
+      pill.innerText = order === "QTY_RATE" ? "Multi • Q×R ⇄" : "Multi • R×Q ⇄";
+    } else {
+      pill.style.display = "none";
+    }
+  }
+
+  if (lockBtn) {
+    lockBtn.style.display = isLockMode ? "inline-flex" : "none";
+    lockBtn.classList.toggle("is-locked", !!(isLockMode && calcNameLocked));
+    lockBtn.innerHTML = (isLockMode && calcNameLocked) ? CALC_LOCKED_SVG : CALC_UNLOCKED_SVG;
+  }
+
+  if (capsule) {
+    capsule.classList.toggle("is-name-locked", !!(isLockMode && calcNameLocked));
+  }
+
+  if (nameInp && !calcVoiceActive) {
+    if (isLockMode) {
+      nameInp.placeholder = calcNameLocked
+        ? "Naam locked hai (bol kar rate×qty jodein)"
+        : "Pehle item naam bolein (e.g. Ladies Kurti)";
+    } else if (isMultiMode) {
+      nameInp.placeholder = "Mic dabakar sab items ek saath bolein...";
+    } else {
+      nameInp.placeholder = "Kachcha Saman (optional naam ya bol kar)";
+    }
+  }
+}
+
+function cycleCalcVoiceOrderQuick() {
+  tapHaptic();
+  playUiTick();
+  const shop = getShop();
+  shop.calcVoiceOrder = getCalcVoiceOrder() === "RATE_QTY" ? "QTY_RATE" : "RATE_QTY";
+  saveState();
+  syncCalcHeaderAndLockUI();
+  const isQtyFirst = shop.calcVoiceOrder === "QTY_RATE";
+  showCalcVoiceStrip(
+    isQtyFirst ? "Order: Qty × Rate (e.g. 3 nag 250 ke)" : "Order: Rate × Qty (e.g. 250 ke 3)",
+    calcVoiceActive ? "listening" : "done",
+    calcVoiceActive ? 0 : 2400
+  );
+}
+
+function toggleCalcNameLock() {
+  tapHaptic();
+  playUiTick();
+  const inp = document.getElementById("calcCustomNameInput");
+  const curVal = (inp?.value || "").trim();
+  if (!calcNameLocked) {
+    if (!curVal) {
+      inp?.focus();
+      showCalcVoiceStrip("Pehle item ka naam likhein ya mic se bolein", "done", 2200);
+      return;
+    }
+    inp.value = toHinglishText(curVal);
+    calcNameLocked = true;
+    syncCalcHeaderAndLockUI();
+    showCalcVoiceStrip(`🔒 Locked: ${inp.value} • Ab rate × qty bolein ya type karein`, "done", 2400);
+  } else {
+    calcNameLocked = false;
+    syncCalcHeaderAndLockUI();
+    inp?.focus();
+    try { inp?.select(); } catch (e) {}
+  }
+}
+
+function onCalcNameManualInput() {
+  const inp = document.getElementById("calcCustomNameInput");
+  if (!inp) return;
+  if (calcNameLocked && !inp.value.trim()) {
+    calcNameLocked = false;
+    syncCalcHeaderAndLockUI();
+  }
+}
+
+function showCalcVoiceStrip(text, state = "listening", autoHideMs = 0) {
+  clearTimeout(calcVoiceFadeTimer);
+  const strip = document.getElementById("calcVoiceStrip");
+  const txtEl = document.getElementById("calcVoiceStatusText");
+  const undoBtn = document.getElementById("calcVoiceUndoBtn");
+  if (!strip || !txtEl) return;
+
+  if (!text) {
+    strip.style.display = "none";
+    return;
+  }
+
+  txtEl.innerText = text;
+  strip.className = "calc-voice-strip" + (state === "done" ? " is-done" : "");
+  strip.style.display = "flex";
+  if (undoBtn) {
+    undoBtn.style.display = calcVoiceAddedUids.length > 0 ? "inline-flex" : "none";
+  }
+
+  if (autoHideMs > 0) {
+    calcVoiceFadeTimer = setTimeout(() => {
+      if (!calcVoiceActive) {
+        strip.style.display = "none";
+      }
+    }, autoHideMs);
+  }
+}
+
 function openKachchaCalc(isDirect) {
+  stopCalcVoice(false);
   calcDirectCheckout = isDirect;
   calcStr = "";
   calcMultiplier = null;
+  calcNameLocked = false;
+  calcVoiceAddedUids = [];
   document.getElementById("calcCustomNameInput").value = "";
   document.getElementById("calcExprLabel").innerText = "";
   document.getElementById("calcDisplay").innerText = "₹ 0";
+  showCalcVoiceStrip("", "done", 0);
+
   const pad = document.getElementById("slipCalcPad");
   if (pad) pad.style.display = "grid";
   const actRow = document.getElementById("calcActionRow");
@@ -5125,10 +5303,16 @@ function openKachchaCalc(isDirect) {
   document.getElementById("directKachchaPayRow").style.display = isDirect ? "grid" : "none";
   const titleEl = document.getElementById("calcModalTitle");
   if (titleEl) titleEl.innerText = isDirect ? "Direct Kachcha Bill" : "Quick Amount (+ ₹)";
+  syncCalcHeaderAndLockUI();
   if (!isDirect) document.body.classList.add("calc-spotlight-open");
   openModal("calcModal");
 }
-function closeSpotlightCalc() { document.body.classList.remove("calc-spotlight-open"); closeModal("calcModal"); }
+
+function closeSpotlightCalc() {
+  stopCalcVoice(false);
+  document.body.classList.remove("calc-spotlight-open");
+  closeModal("calcModal");
+}
 function pressCalc(d) { playUiTick(); if (calcStr.length >= 6) return; calcStr += d; refreshCalcScreen(); }
 function pressCalcMultiply() { playUiTick(); const v = Number(calcStr); if (!v) return; calcMultiplier = v; calcStr = ""; refreshCalcScreen(); }
 function clearCalc() { playUiTick(); calcStr = ""; calcMultiplier = null; refreshCalcScreen(); }
@@ -5146,30 +5330,781 @@ function refreshCalcScreen() {
   const c = Number(calcStr) || 0;
   if (calcMultiplier !== null) {
     document.getElementById("calcExprLabel").innerText = `₹${calcMultiplier} × ${c || '?'}`;
-    document.getElementById("calcDisplay").innerText = "₹ " + (calcMultiplier * c);
+    document.getElementById("calcDisplay").innerText = "₹ " + (Math.round(calcMultiplier * c * 100) / 100);
   } else {
     document.getElementById("calcExprLabel").innerText = "";
     document.getElementById("calcDisplay").innerText = "₹ " + c;
   }
 }
-function voiceFillKachchaCalc() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return;
-  const rec = new SR();
-  rec.lang = "en-IN";
-  rec.onresult = (e) => {
-    const raw = e.results[0][0].transcript.trim(), m = normalizeHindiVoice(raw).match(/(\d+)/);
-    if (m) { calcStr = m[1]; calcMultiplier = null; refreshCalcScreen(); }
-    const nm = raw.replace(/\d+/g, "").replace(/\b(rupaye|rupees|rs|ka|ki|ke)\b/gi, "").trim();
-    if (nm) document.getElementById("calcCustomNameInput").value = toHinglishText(nm);
-  };
-  rec.start();
+
+/* ==================== SMART HINGLISH CALCULATOR VOICE PARSER (SIMPLE + MULTI-ITEM + LOCK-NAME BURST) ==================== */
+const CALC_DEVANAGARI_MAP = {
+  "राजमा": "rajma", "चीनी": "chini", "शक्कर": "shakkar", "तेल": "tel", "नमक": "namak",
+  "आटा": "aata", "दूध": "doodh", "दही": "dahi", "पनीर": "paneer", "घी": "ghee",
+  "दाल": "daal", "चावल": "chawal", "चाय": "chai", "पत्ती": "patti", "लक्स": "lux",
+  "साबुन": "sabun", "सर्फ": "surf", "सिर्फ": "sirf", "ब्रेड": "bread", "अंडा": "anda",
+  "आलू": "aalu", "प्याज": "pyaz", "टमाटर": "tamatar", "हल्दी": "haldi", "मिर्च": "mirch",
+  "धनिया": "dhaniya", "जीरा": "jeera", "मसाला": "masala", "बिस्कुट": "biscuit", "पारले": "parle",
+  "लेडीज": "ladies", "कुर्ती": "kurti", "कुर्ता": "kurta", "जींस": "jeans", "साड़ी": "saree",
+  "पैंट": "pant", "शर्ट": "shirt", "सूट": "suit", "दुपट्टा": "dupatta", "प्लाजो": "palazzo",
+  "टॉप": "top", "चप्पल": "chappal", "जूता": "joota", "मोजा": "moja",
+  "नग": "nag", "पीस": "piece", "पीसेस": "pieces", "जोड़ी": "jodi", "दर्जन": "darjan",
+  "किलोग्राम": "kg", "किलो": "kilo", "ग्राम": "gram", "लीटर": "litre", "लिटर": "litre",
+  "पैकेट": "packet", "बोतल": "bottle", "आधा": "aadha", "पाव": "paav", "डेढ़": "dedh",
+  "ढाई": "dhai", "सवा": "sawa", "साढ़े": "sadhe", "पौने": "paune",
+  "सौ": "sau", "हजार": "hazar", "हज़ार": "hazar",
+  "रुपये": "rupaye", "रुपए": "rupaye", "रुपया": "rupaye",
+  "वाले": "wale", "वाला": "wala", "वाली": "wali", "से": "se", "के": "ke", "का": "ka", "की": "ki",
+  "और": "aur", "फिर": "phir", "अब": "ab", "बस": "bas", "हो गया": "done", "डन": "done", "खत्म": "done",
+  "एक": "ek", "दो": "do", "तीन": "teen", "चार": "char", "पांच": "paanch", "पाँच": "paanch",
+  "छह": "chhe", "छे": "chhe", "सात": "saat", "आठ": "aath", "नौ": "nau", "दस": "das",
+  "ग्यारह": "gyarah", "बारह": "barah", "तेरह": "terah", "चौदह": "chaudah", "पंद्रह": "pandrah",
+  "सोलह": "solah", "सत्रह": "satrah", "अठारह": "atharah", "उन्नीस": "unnis",
+  "बीस": "bees", "पच्चीस": "pachis", "तीस": "tees", "पैंतीस": "paitis", "चालीस": "chalis",
+  "पैंतालीस": "paitalis", "पचास": "pachas", "साठ": "saath", "सत्तर": "sattar", "अस्सी": "assi", "नब्बे": "nabbe"
+};
+
+const CALC_COMPOUND_NUMS = [
+  [/\b(?:sadhe|saadhe)\s+(?:ek|1)\s*sau\b/gi, "150"],
+  [/\b(?:sadhe|saadhe)\s+(?:do|2)\s*sau\b/gi, "250"],
+  [/\b(?:sadhe|saadhe)\s+(?:teen|3)\s*sau\b/gi, "350"],
+  [/\b(?:sadhe|saadhe)\s+(?:char|chaar|4)\s*sau\b/gi, "450"],
+  [/\b(?:sadhe|saadhe)\s+(?:panch|paanch|5)\s*sau\b/gi, "550"],
+  [/\b(?:sadhe|saadhe)\s+(?:chhe|6)\s*sau\b/gi, "650"],
+  [/\b(?:sadhe|saadhe)\s+(?:saat|sat|7)\s*sau\b/gi, "750"],
+  [/\b(?:sadhe|saadhe)\s+(?:aath|8)\s*sau\b/gi, "850"],
+  [/\b(?:sadhe|saadhe)\s+(?:nau|9)\s*sau\b/gi, "950"],
+  [/\b(?:dedh|dhed)\s*sau\b/gi, "150"],
+  [/\b(?:dhai|adai|dhaai)\s*sau\b/gi, "250"],
+  [/\b(?:sawa|sava)\s*sau\b/gi, "125"],
+  [/\b(?:sawa|sava)\s+(?:do|2)\s*sau\b/gi, "225"],
+  [/\b(?:sawa|sava)\s+(?:teen|3)\s*sau\b/gi, "325"],
+  [/\b(?:sawa|sava)\s+(?:char|chaar|4)\s*sau\b/gi, "425"],
+  [/\b(?:sawa|sava)\s+(?:panch|paanch|5)\s*sau\b/gi, "525"],
+  [/\b(?:paune|pone)\s*sau\b/gi, "75"],
+  [/\b(?:paune|pone)\s+(?:do|2)\s*sau\b/gi, "175"],
+  [/\b(?:paune|pone)\s+(?:teen|3)\s*sau\b/gi, "275"],
+  [/\b(?:paune|pone)\s+(?:char|chaar|4)\s*sau\b/gi, "375"],
+  [/\b(?:paune|pone)\s+(?:panch|paanch|5)\s*sau\b/gi, "475"],
+  [/\b(?:dedh|dhed)\s*(?:hazar|hajar)\b/gi, "1500"],
+  [/\b(?:dhai|dhaai)\s*(?:hazar|hajar)\b/gi, "2500"]
+];
+
+const CALC_SPOKEN_NUM_MAP = {
+  "ek": "1", "one": "1", "do": "2", "two": "2", "teen": "3", "three": "3",
+  "char": "4", "chaar": "4", "four": "4", "panch": "5", "paanch": "5", "five": "5",
+  "chhe": "6", "chhah": "6", "six": "6", "saat": "7", "sat": "7", "seven": "7",
+  "aath": "8", "ath": "8", "eight": "8", "nau": "9", "nine": "9", "das": "10", "ten": "10",
+  "gyarah": "11", "eleven": "11", "barah": "12", "twelve": "12", "terah": "13", "thirteen": "13",
+  "chaudah": "14", "fourteen": "14", "pandrah": "15", "fifteen": "15",
+  "solah": "16", "sixteen": "16", "satrah": "17", "seventeen": "17",
+  "atharah": "18", "eighteen": "18", "unnis": "19", "nineteen": "19",
+  "bees": "20", "bis": "20", "twenty": "20", "pachis": "25", "pachees": "25",
+  "tees": "30", "thirty": "30", "paitis": "35", "chalis": "40", "forty": "40",
+  "paitalis": "45", "pachas": "50", "fifty": "50", "saath": "60", "sixty": "60",
+  "sattar": "70", "seventy": "70", "assi": "80", "eighty": "80", "nabbe": "90", "ninety": "90"
+};
+
+const CALC_COUNT_UNIT_RE = /^(?:nag|nug|piece|pieces|pcs|pices|peices|pic|pics|jodi|pair|pairs|pkt|packet|packets|bottle|bottles|dabba|box|boxes|set|sets|dozen|darjan)$/i;
+const CALC_WEIGHT_UNIT_RE = /^(?:kilo|kg|kilogram|gram|grams|gm|gms|g|litre|liter|ltr|l|ml|mg)$/i;
+const CALC_CONNECTOR_RE = /^(?:ke|ka|ki|se|wale|wala|wali|rupaye|rupees|rupee|rs|per|into|x|×|guna|by|@|at|for|of|in|mein|me|aur|and|plus|phir|ab|next|change|item|naam|name)$/i;
+const CALC_RATE_HINT_RE = /^(?:se|wale|wala|wali|rupaye|rupees|rupee|rs|@|per)$/i;
+
+function normalizeCalcSpeechText(raw) {
+  let t = String(raw || "")
+    .replace(/[०-९]/g, ch => String(ch.charCodeAt(0) - 0x0966))
+    .replace(/₹/g, " rs ")
+    .replace(/\brs\.?\s*/gi, " rs ")
+    .replace(/[;/|]/g, " , ");
+
+  Object.keys(CALC_DEVANAGARI_MAP).forEach(k => {
+    if (t.includes(k)) t = t.split(k).join(" " + CALC_DEVANAGARI_MAP[k] + " ");
+  });
+
+  // Transliterate any remaining Devanagari product names smoothly
+  if (/[\u0900-\u097F]/.test(t)) {
+    t = toHinglishText(t);
+  }
+
+  t = t.replace(/\s+/g, " ").trim();
+
+  // Compound Hindi hundreds/thousands first
+  CALC_COMPOUND_NUMS.forEach(([re, rep]) => { t = t.replace(re, rep); });
+
+  // Spoken single numbers -> digits (keep "do" after "de" out, otherwise safe for retail speech)
+  t = t.replace(/\b([a-z]+)\b/gi, (m, w) => {
+    const lw = w.toLowerCase();
+    return CALC_SPOKEN_NUM_MAP[lw] !== undefined ? CALC_SPOKEN_NUM_MAP[lw] : m;
+  });
+
+  // Combine "2 sau 50" -> "250", "4 sau 30" -> "430", "3 sau" -> "300", "2 hazar" -> "2000"
+  t = t.replace(/\b(\d)\s*sau\s+(\d{1,2})\b/gi, (_, h, r) => String(Number(h) * 100 + Number(r)));
+  t = t.replace(/\b(\d)\s*sau\b/gi, (_, h) => String(Number(h) * 100));
+  t = t.replace(/\bsau\b/gi, "100");
+  t = t.replace(/\b(\d+)\s*(?:hazar|hajar)\s+(\d{1,3})\b/gi, (_, th, r) => String(Number(th) * 1000 + Number(r)));
+  t = t.replace(/\b(\d+)\s*(?:hazar|hajar)\b/gi, (_, th) => String(Number(th) * 1000));
+
+  // Common Indian ASR fix: "sirf 25" / "sarf 25" -> "Surf 25"
+  t = t.replace(/\b(?:sirf|sarf)\b(?=\s+\d)/gi, "Surf");
+
+  return t.replace(/\s+/g, " ").trim();
 }
+
+function isCalcNumToken(tok) {
+  return /^\d+(?:\.\d+)?$/.test(tok);
+}
+
+function resolveCalcPairFromTokens(tokens, defaultOrder = "RATE_QTY") {
+  // Collect all numbers with their immediate left/right unit & connector context
+  const nums = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (isCalcNumToken(tokens[i])) {
+      const next1 = (tokens[i + 1] || "").toLowerCase();
+      const next2 = (tokens[i + 2] || "").toLowerCase();
+      const prev1 = (tokens[i - 1] || "").toLowerCase();
+      nums.push({
+        val: parseFloat(tokens[i]),
+        idx: i,
+        hasCountUnit: CALC_COUNT_UNIT_RE.test(next1),
+        hasRateHint: CALC_RATE_HINT_RE.test(next1) || CALC_RATE_HINT_RE.test(next2) || prev1 === "rs"
+      });
+    }
+  }
+  if (!nums.length) return null;
+  if (nums.length === 1) {
+    return { sell: nums[0].val, qty: 1, consumed: 1 };
+  }
+
+  const a = nums[0];
+  const b = nums[1];
+
+  // Explicit count unit ("3 nag 250 ke", "2 nag 45 se", "250 ke 3 piece") ALWAYS overrides default order!
+  if (a.hasCountUnit && !b.hasCountUnit) {
+    return { qty: a.val, sell: b.val, consumed: 2 };
+  }
+  if (b.hasCountUnit && !a.hasCountUnit) {
+    return { sell: a.val, qty: b.val, consumed: 2 };
+  }
+
+  // Explicit rate hint ("125 se 12" vs "12 125 se" / "4 400 wale")
+  if (a.hasRateHint && !b.hasRateHint) {
+    return { sell: a.val, qty: b.val, consumed: 2 };
+  }
+  if (b.hasRateHint && !a.hasRateHint) {
+    return { qty: a.val, sell: b.val, consumed: 2 };
+  }
+
+  // Pure pair ("250 ke 3", "400 ke 4", "150 ka 3") -> follow user's chosen order
+  if (defaultOrder === "QTY_RATE") {
+    return { qty: a.val, sell: b.val, consumed: 2 };
+  }
+  return { sell: a.val, qty: b.val, consumed: 2 };
+}
+
+function cleanCalcItemName(wordsArr) {
+  const cleaned = wordsArr
+    .filter(w => w && w !== "," && !CALC_CONNECTOR_RE.test(w) && !CALC_COUNT_UNIT_RE.test(w))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned ? toHinglishText(cleaned) : "";
+}
+
+function extractWeightTagAndStrip(segText) {
+  let working = segText;
+  let weightTag = "";
+
+  const fracPatterns = [
+    [/\b(?:aadha|adha|half)\s*(?:kilo|kg|kilogram)\b/i, "500g"],
+    [/\b(?:paav|pao|pav)\s*(?:kilo|kg|kilogram)?\b/i, "250g"],
+    [/\b(?:dedh|dhed)\s*(?:kilo|kg|kilogram)\b/i, "1.5 Kg"],
+    [/\b(?:dhai|dhaai)\s*(?:kilo|kg|kilogram)\b/i, "2.5 Kg"],
+    [/\b(?:sawa|sava)\s*(?:kilo|kg|kilogram)\b/i, "1.25 Kg"],
+    [/\b(?:aadha|adha|half)\s*(?:litre|liter|ltr)\b/i, "500ml"]
+  ];
+  for (const [re, label] of fracPatterns) {
+    if (re.test(working)) {
+      weightTag = label;
+      working = working.replace(re, " ");
+      break;
+    }
+  }
+
+  if (!weightTag) {
+    const mNumUnit = working.match(/\b(\d+(?:\.\d+)?)\s*(kilo|kg|kilogram|gram|grams|gm|gms|g|litre|liter|ltr|ml)\b/i);
+    if (mNumUnit) {
+      const q = mNumUnit[1];
+      const uRaw = mNumUnit[2].toLowerCase();
+      let uFmt = "Kg";
+      if (/^gram|^gm|^g$/.test(uRaw)) uFmt = "g";
+      else if (/^lit|^ltr$/.test(uRaw)) uFmt = "Ltr";
+      else if (uRaw === "ml") uFmt = "ml";
+      weightTag = (uFmt === "g" || uFmt === "ml") ? `${q}${uFmt}` : `${q} ${uFmt}`;
+      working = working.slice(0, mNumUnit.index) + " " + working.slice(mNumUnit.index + mNumUnit[0].length);
+    }
+  }
+
+  return { working: working.replace(/\s+/g, " ").trim(), weightTag };
+}
+
+function splitImplicitMultiItemSegments(normText) {
+  // First split by explicit commas / conjunctions
+  const coarse = normText
+    .split(/(?:,|\baur\b|\band\b|\bplus\b|\bphir\b)/i)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const segments = [];
+  for (const chunk of coarse) {
+    const toks = chunk.split(/\s+/).filter(Boolean);
+    let buf = [];
+    for (let i = 0; i < toks.length; i++) {
+      const tk = toks[i];
+      buf.push(tk);
+
+      if (!isCalcNumToken(tk)) continue;
+
+      // Peek ahead to decide if this number ends the current item
+      let j = i + 1;
+      const next1 = toks[j] || "";
+
+      // Number followed by weight/count unit stays in the SAME item (e.g. "1 kilo", "2 nag", "250 gram")
+      if (CALC_WEIGHT_UNIT_RE.test(next1) || CALC_COUNT_UNIT_RE.test(next1)) {
+        continue;
+      }
+
+      // Absorb trailing price/rate suffix words like "ka", "ke", "se", "wale", "rupaye"
+      const connStart = j;
+      while (j < toks.length && CALC_CONNECTOR_RE.test(toks[j])) {
+        j++;
+      }
+
+      // If connector is immediately followed by another number (e.g. "250 ke 3", "45 se 2"), stay in SAME item!
+      if (j < toks.length && isCalcNumToken(toks[j])) {
+        continue;
+      }
+
+      // Otherwise, if there is a product-name word ahead, absorb the trailing connectors & split here!
+      if (j < toks.length) {
+        for (let k = connStart; k < j; k++) buf.push(toks[k]);
+        i = j - 1;
+        segments.push(buf.join(" "));
+        buf = [];
+      }
+    }
+    if (buf.length) segments.push(buf.join(" "));
+  }
+  return segments;
+}
+
+function parseCalcMultiItems(raw, defaultOrder = "RATE_QTY") {
+  const norm = normalizeCalcSpeechText(raw);
+  if (!norm) return [];
+  const segs = splitImplicitMultiItemSegments(norm);
+  const items = [];
+
+  for (const seg of segs) {
+    const { working, weightTag } = extractWeightTagAndStrip(seg);
+    const toks = working.split(/\s+/).filter(Boolean);
+    const resolved = resolveCalcPairFromTokens(toks, defaultOrder);
+    if (!resolved || !resolved.sell || resolved.sell <= 0) continue;
+
+    const nameWords = toks.filter(t => !isCalcNumToken(t) && !CALC_WEIGHT_UNIT_RE.test(t));
+    let baseName = cleanCalcItemName(nameWords);
+    if (weightTag) {
+      baseName = baseName ? `${baseName} (${weightTag})` : weightTag;
+    }
+    items.push({
+      name: baseName || "Kachcha Saman",
+      sell: round2Money(resolved.sell),
+      qty: Math.max(0.01, round2Money(resolved.qty))
+    });
+  }
+  return items;
+}
+
+function parseCalcLockBurst(raw, activeLockedName = "", defaultOrder = "RATE_QTY") {
+  const norm = normalizeCalcSpeechText(raw);
+  if (!norm) return { newName: null, entries: [] };
+
+  const toks = norm.replace(/,/g, " , ").split(/\s+/).filter(Boolean);
+  const entries = [];
+  let runningName = activeLockedName || "";
+  let latestNewName = null;
+  let pendingNameWords = [];
+  let i = 0;
+
+  while (i < toks.length) {
+    const tk = toks[i];
+
+    if (tk === ",") {
+      if (pendingNameWords.length > 0) {
+        const nm = cleanCalcItemName(pendingNameWords);
+        if (nm) {
+          runningName = nm;
+          latestNewName = nm;
+        }
+        pendingNameWords = [];
+      }
+      i++;
+      continue;
+    }
+
+    if (!isCalcNumToken(tk)) {
+      if (!CALC_CONNECTOR_RE.test(tk) && !CALC_COUNT_UNIT_RE.test(tk) && !CALC_WEIGHT_UNIT_RE.test(tk)) {
+        pendingNameWords.push(tk);
+      }
+      i++;
+      continue;
+    }
+
+    // We hit a number! First flush any accumulated product-name words as the new locked name
+    if (pendingNameWords.length > 0) {
+      const nm = cleanCalcItemName(pendingNameWords);
+      if (nm) {
+        runningName = nm;
+        latestNewName = nm;
+      }
+      pendingNameWords = [];
+    }
+
+    // Gather a numeric pair (at most 2 numbers separated only by connectors/units)
+    const pairToks = [tk];
+    let numCount = 1;
+    let j = i + 1;
+
+    while (j < toks.length) {
+      const nt = toks[j];
+      if (nt === ",") {
+        j++;
+        break;
+      }
+      if (isCalcNumToken(nt)) {
+        if (numCount < 2) {
+          pairToks.push(nt);
+          numCount++;
+          j++;
+          // Absorb trailing unit/rate hint right after the 2nd number (e.g. "3 nag 250 ke", "4 piece 400 wale", "12 piece 125 se")
+          while (j < toks.length && (CALC_COUNT_UNIT_RE.test(toks[j]) || CALC_RATE_HINT_RE.test(toks[j]) || /^(?:ke|ka|ki)$/i.test(toks[j]))) {
+            pairToks.push(toks[j]);
+            j++;
+          }
+          break;
+        } else {
+          break;
+        }
+      } else if (CALC_COUNT_UNIT_RE.test(nt) || CALC_CONNECTOR_RE.test(nt) || CALC_WEIGHT_UNIT_RE.test(nt)) {
+        // Peek ahead: if another number follows these connectors/units, include them in this pair; if a new item name follows, stop!
+        let k = j;
+        while (k < toks.length && (CALC_COUNT_UNIT_RE.test(toks[k]) || CALC_CONNECTOR_RE.test(toks[k]) || CALC_WEIGHT_UNIT_RE.test(toks[k]))) {
+          k++;
+        }
+        if (k < toks.length && isCalcNumToken(toks[k]) && numCount < 2) {
+          pairToks.push(nt);
+          j++;
+        } else {
+          // Absorb trailing hint words attached to number 1 before stopping
+          if (CALC_COUNT_UNIT_RE.test(nt) || CALC_RATE_HINT_RE.test(nt) || /^(?:ke|ka|ki)$/i.test(nt)) {
+            pairToks.push(nt);
+            j++;
+          }
+          break;
+        }
+      } else {
+        // Next token is a brand new product-name word -> stop pair here
+        break;
+      }
+    }
+
+    const pair = resolveCalcPairFromTokens(pairToks, defaultOrder);
+    if (pair && pair.sell > 0) {
+      entries.push({
+        name: runningName || "Kachcha Saman",
+        sell: round2Money(pair.sell),
+        qty: Math.max(0.01, round2Money(pair.qty))
+      });
+    }
+    i = j;
+  }
+
+  // Flush trailing pure item name (e.g. user said "Ladies Kurti" or "Ab Jeans")
+  if (pendingNameWords.length > 0) {
+    const nm = cleanCalcItemName(pendingNameWords);
+    if (nm) {
+      runningName = nm;
+      latestNewName = nm;
+    }
+  }
+
+  return { newName: latestNewName, entries };
+}
+
+function parseCalcSimpleEntry(raw, defaultOrder = "RATE_QTY") {
+  const norm = normalizeCalcSpeechText(raw);
+  if (!norm) return { name: "", sell: null, qty: 1 };
+  const { working, weightTag } = extractWeightTagAndStrip(norm);
+  const toks = working.replace(/,/g, " ").split(/\s+/).filter(Boolean);
+  const resolved = resolveCalcPairFromTokens(toks, defaultOrder);
+  const nameWords = toks.filter(t => !isCalcNumToken(t) && !CALC_WEIGHT_UNIT_RE.test(t));
+  let nm = cleanCalcItemName(nameWords);
+  if (weightTag) nm = nm ? `${nm} (${weightTag})` : weightTag;
+  return {
+    name: nm,
+    sell: resolved ? round2Money(resolved.sell) : null,
+    qty: resolved ? Math.max(0.01, round2Money(resolved.qty)) : 1
+  };
+}
+
+function addCalcVoiceItemToParchi(entry) {
+  const uid = "u_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+  const obj = {
+    uid,
+    id: "kachcha_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+    name: entry.name || "Kachcha Saman",
+    emoji: "🧾",
+    photo: "",
+    unit: "Pcs",
+    buy: 0,
+    sell: entry.sell,
+    qty: entry.qty,
+    gstRate: getShop().gstEnabled ? (getShop().defaultGstRate || 5) : 0
+  };
+  calcVoiceAddedUids.push(uid);
+  insertItemAtTopOfCart(obj);
+
+  // Mirror last added calculation on the black calc screen for instant visual confirmation
+  if (entry.qty !== 1) {
+    calcMultiplier = entry.sell;
+    calcStr = String(entry.qty);
+  } else {
+    calcMultiplier = null;
+    calcStr = String(entry.sell);
+  }
+  refreshCalcScreen();
+  return uid;
+}
+
+function undoLastCalcVoiceEntry() {
+  if (!calcVoiceAddedUids.length) return;
+  tapHaptic();
+  playUndoTone();
+  const uid = calcVoiceAddedUids.pop();
+  const idx = cart.findIndex(c => c.uid === uid);
+  let removedName = "Entry";
+  if (idx !== -1) {
+    removedName = `${cart[idx].name} (₹${round2Money(cart[idx].sell * cart[idx].qty)})`;
+    cart.splice(idx, 1);
+    renderBilling();
+  }
+  showCalcVoiceStrip(
+    `↩️ Wapas liya: ${removedName}`,
+    calcVoiceActive ? "listening" : "done",
+    calcVoiceActive ? 0 : 2400
+  );
+}
+
+function resetCalcVoiceSilenceTimer(ms) {
+  clearTimeout(calcVoiceSilenceTimer);
+  calcVoiceSilenceTimer = setTimeout(() => {
+    if (calcVoiceActive) stopCalcVoice(true);
+  }, ms);
+}
+
+function stopCalcVoice(fromSilenceOrDone = false) {
+  const wasActive = calcVoiceActive;
+  const mode = getCalcVoiceMode();
+  const simpleText = (wasActive && mode === "SIMPLE")
+    ? mergeSpeechSegments([...calcVoiceSimpleCommitted, calcVoiceSimpleFinal, calcVoiceSimpleInterim])
+    : "";
+
+  calcVoiceActive = false;
+  clearTimeout(calcVoiceSilenceTimer);
+  clearTimeout(calcVoiceMaxTimer);
+  clearTimeout(calcVoiceRestartTimer);
+  if (calcVoiceRec) {
+    const r = calcVoiceRec;
+    calcVoiceRec = null;
+    try { r.onresult = null; r.onerror = null; r.onend = null; r.stop(); } catch (e) {}
+  }
+
+  document.getElementById("calcVoiceMicBtn")?.classList.remove("voice-active");
+  document.getElementById("calcNameCapsule")?.classList.remove("voice-listening-bar");
+  syncCalcHeaderAndLockUI();
+
+  if (wasActive && mode === "SIMPLE" && simpleText) {
+    applySimpleCalcVoiceText(simpleText, true);
+    return;
+  }
+
+  if (fromSilenceOrDone) {
+    if (calcVoiceAddedUids.length > 0) {
+      showCalcVoiceStrip(`✅ ${calcVoiceAddedUids.length} item Parchi mein jud gaye`, "done", 2600);
+    } else {
+      showCalcVoiceStrip("", "done", 0);
+    }
+  } else {
+    showCalcVoiceStrip("", "done", 0);
+  }
+}
+
+function applySimpleCalcVoiceText(rawText, isFinal = false) {
+  const parsed = parseCalcSimpleEntry(rawText, getCalcVoiceOrder());
+  const nameInp = document.getElementById("calcCustomNameInput");
+  if (parsed.name && nameInp) {
+    nameInp.value = parsed.name;
+  }
+  if (parsed.sell !== null && parsed.sell > 0) {
+    if (parsed.qty !== 1) {
+      calcMultiplier = parsed.sell;
+      calcStr = String(parsed.qty);
+    } else {
+      calcMultiplier = null;
+      calcStr = String(parsed.sell);
+    }
+    refreshCalcScreen();
+  }
+  if (isFinal) {
+    const parts = [];
+    if (parsed.name) parts.push(parsed.name);
+    if (parsed.sell) parts.push(parsed.qty !== 1 ? `₹${parsed.sell} × ${parsed.qty}` : `₹${parsed.sell}`);
+    if (parts.length) {
+      playAddChime();
+      showCalcVoiceStrip(`✅ ${parts.join(" • ")} (Add ya Done dabayein)`, "done", 2800);
+    } else {
+      showCalcVoiceStrip("", "done", 0);
+    }
+  }
+}
+
+function processCalcVoiceFinalChunk(cleanSpoken) {
+  const mode = calcDirectCheckout ? "SIMPLE" : getCalcVoiceMode();
+  const order = getCalcVoiceOrder();
+
+  if (mode === "MULTI_ITEM") {
+    const items = parseCalcMultiItems(cleanSpoken, order);
+    if (items.length > 0) {
+      items.forEach(it => addCalcVoiceItemToParchi(it));
+      const summary = items.map(it => it.qty !== 1 ? `${it.name} ${it.qty}×₹${it.sell}` : `${it.name} ₹${it.sell}`).join(", ");
+      showCalcVoiceStrip(`✅ Added: ${summary}`, "listening");
+    } else {
+      showCalcVoiceStrip(`Suna: "${toHinglishText(cleanSpoken)}" • Naam + rate bolein`, "listening");
+    }
+    return;
+  }
+
+  if (mode === "LOCK_BURST") {
+    const nameInp = document.getElementById("calcCustomNameInput");
+    const curLocked = (nameInp?.value || "").trim();
+    const res = parseCalcLockBurst(cleanSpoken, curLocked, order);
+
+    if (res.newName) {
+      if (nameInp) nameInp.value = res.newName;
+      calcNameLocked = true;
+      syncCalcHeaderAndLockUI();
+      if (!res.entries.length) {
+        playAddChime();
+        showCalcVoiceStrip(`🔒 Locked: ${res.newName} • Ab rate × qty bolein`, "listening");
+        return;
+      }
+    }
+
+    if (res.entries.length > 0) {
+      res.entries.forEach(e => addCalcVoiceItemToParchi(e));
+      const last = res.entries[res.entries.length - 1];
+      const lbl = res.entries.map(e => `${e.qty}×₹${e.sell}`).join(", ");
+      showCalcVoiceStrip(`🔒 ${last.name}: +${lbl}`, "listening");
+    } else {
+      showCalcVoiceStrip(`Suna: "${toHinglishText(cleanSpoken)}"`, "listening");
+    }
+  }
+}
+
+function voiceFillKachchaCalc() {
+  tapHaptic();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    speak("Is browser mein voice support nahi hai.");
+    return;
+  }
+
+  // Tapping active red mic again stops cleanly
+  if (calcVoiceActive) {
+    playUiTick();
+    stopCalcVoice(true);
+    return;
+  }
+
+  // Stop any other active mic first
+  stopDirectVoiceBilling();
+  stopActiveVoiceSearch();
+
+  playUiTick();
+  calcVoiceActive = true;
+  calcVoiceLastKey = "";
+  calcVoiceLastAt = 0;
+  calcVoiceSimpleCommitted = [];
+  calcVoiceSimpleFinal = "";
+  calcVoiceSimpleInterim = "";
+
+  const mode = calcDirectCheckout ? "SIMPLE" : getCalcVoiceMode();
+  const order = getCalcVoiceOrder();
+  const micBtn = document.getElementById("calcVoiceMicBtn");
+  const capsule = document.getElementById("calcNameCapsule");
+  if (micBtn) micBtn.classList.add("voice-active");
+  if (capsule) capsule.classList.add("voice-listening-bar");
+
+  if (mode === "MULTI_ITEM") {
+    showCalcVoiceStrip('🎙️ Bolein: "Rajma aadha kilo 45, Lux sabun 20..."', "listening");
+  } else if (mode === "LOCK_BURST") {
+    const curName = (document.getElementById("calcCustomNameInput")?.value || "").trim();
+    if (curName) {
+      calcNameLocked = true;
+      syncCalcHeaderAndLockUI();
+      const ex = order === "QTY_RATE" ? '"3 nag 250 ke, 4 piece 400 wale"' : '"250 ke 3, 400 ke 4"';
+      showCalcVoiceStrip(`🔒 ${curName} • Bolein: ${ex}`, "listening");
+    } else {
+      showCalcVoiceStrip('🎙️ Pehle naam bolein (jaise "Ladies Kurti")...', "listening");
+    }
+  } else {
+    showCalcVoiceStrip('🎙️ Sun raha hoon... (jaise "Dal chawal 80")', "listening");
+  }
+
+  resetCalcVoiceSilenceTimer(7500);
+  clearTimeout(calcVoiceMaxTimer);
+  calcVoiceMaxTimer = setTimeout(() => {
+    if (calcVoiceActive) stopCalcVoice(true);
+  }, 45000);
+
+  const launchCalcRecognizer = () => {
+    if (!calcVoiceActive) return;
+    calcVoiceFinalIdx = -1;
+    calcVoiceSimpleFinal = "";
+    calcVoiceSimpleInterim = "";
+
+    try {
+      const rec = new SR();
+      calcVoiceRec = rec;
+      rec.lang = "en-IN";
+      rec.continuous = true;
+      rec.interimResults = true;
+
+      rec.onresult = (e) => {
+        if (!calcVoiceActive) return;
+        const activeMode = calcDirectCheckout ? "SIMPLE" : getCalcVoiceMode();
+
+        if (activeMode === "SIMPLE") {
+          const finals = [];
+          const interims = [];
+          for (let i = 0; i < e.results.length; i++) {
+            const t = (e.results[i][0]?.transcript || "").trim();
+            if (!t) continue;
+            if (e.results[i].isFinal) finals.push(t);
+            else interims.push(t);
+          }
+          calcVoiceSimpleFinal = mergeSpeechSegments(finals);
+          calcVoiceSimpleInterim = mergeSpeechSegments(interims);
+          const combined = mergeSpeechSegments([
+            ...calcVoiceSimpleCommitted,
+            calcVoiceSimpleFinal,
+            calcVoiceSimpleInterim
+          ]);
+          if (!combined) return;
+          resetCalcVoiceSilenceTimer(3200);
+          const stopReq = PROD_VOICE_STOP_RE.test(combined);
+          const clean = stopReq ? combined.replace(PROD_VOICE_STOP_RE, "").trim() : combined;
+          applySimpleCalcVoiceText(clean, false);
+          showCalcVoiceStrip(`🎙️ ${clean}`, "listening");
+          if (stopReq) {
+            calcVoiceSimpleCommitted = [clean];
+            calcVoiceSimpleFinal = "";
+            calcVoiceSimpleInterim = "";
+            stopCalcVoice(true);
+          }
+          return;
+        }
+
+        // Continuous streaming for MULTI_ITEM and LOCK_BURST
+        let interimBuf = "";
+        for (let i = Math.max(0, e.resultIndex || 0); i < e.results.length; i++) {
+          const res = e.results[i];
+          const txt = (res[0]?.transcript || "").trim();
+          if (!txt) continue;
+
+          resetCalcVoiceSilenceTimer(5500);
+
+          if (res.isFinal && i > calcVoiceFinalIdx) {
+            calcVoiceFinalIdx = i;
+            const stopReq = PROD_VOICE_STOP_RE.test(txt);
+            const cleanSpoken = stopReq ? txt.replace(PROD_VOICE_STOP_RE, "").trim() : txt;
+
+            if (cleanSpoken) {
+              const key = cleanSpoken.toLowerCase();
+              const now = Date.now();
+              if (!(key === calcVoiceLastKey && (now - calcVoiceLastAt) < 1500)) {
+                calcVoiceLastKey = key;
+                calcVoiceLastAt = now;
+                processCalcVoiceFinalChunk(cleanSpoken);
+              }
+            }
+
+            if (stopReq) {
+              stopCalcVoice(true);
+              return;
+            }
+          } else if (!res.isFinal) {
+            interimBuf += txt + " ";
+          }
+        }
+
+        if (interimBuf.trim()) {
+          showCalcVoiceStrip(`🎙️ ${interimBuf.trim()}`, "listening");
+        }
+      };
+
+      rec.onerror = (ev) => {
+        if (!calcVoiceActive) return;
+        const err = ev && ev.error ? ev.error : "";
+        if (err === "not-allowed" || err === "service-not-allowed" || err === "audio-capture") {
+          stopCalcVoice(false);
+          speak("Mic permission allow karein.");
+        }
+      };
+
+      rec.onend = () => {
+        if (!calcVoiceActive) return;
+        const activeMode = calcDirectCheckout ? "SIMPLE" : getCalcVoiceMode();
+        if (activeMode === "SIMPLE") {
+          const piece = mergeSpeechSegments([calcVoiceSimpleFinal, calcVoiceSimpleInterim]);
+          if (piece) {
+            const last = calcVoiceSimpleCommitted[calcVoiceSimpleCommitted.length - 1] || "";
+            if (piece.toLowerCase() !== last.toLowerCase()) calcVoiceSimpleCommitted.push(piece);
+          }
+          calcVoiceSimpleFinal = "";
+          calcVoiceSimpleInterim = "";
+        }
+        clearTimeout(calcVoiceRestartTimer);
+        calcVoiceRestartTimer = setTimeout(() => {
+          if (calcVoiceActive) launchCalcRecognizer();
+        }, 130);
+      };
+
+      rec.start();
+    } catch (e) {
+      stopCalcVoice(true);
+    }
+  };
+
+  launchCalcRecognizer();
+}
+
 function confirmCalc(mode) {
   const c = Number(calcStr) || 0;
   const unitPrice = calcMultiplier !== null ? calcMultiplier : c;
   const qty = calcMultiplier !== null ? (c > 0 ? c : 1) : 1;
-  if (!unitPrice || unitPrice <= 0) { if (mode === "DONE") closeSpotlightCalc(); return; }
+  if (!unitPrice || unitPrice <= 0) {
+    if (mode === "DONE") closeSpotlightCalc();
+    return;
+  }
   const name = toHinglishText(document.getElementById("calcCustomNameInput").value.trim()) || "Kachcha Saman";
   const obj = {
     uid: "u_" + Date.now() + Math.random(),
@@ -5187,11 +6122,17 @@ function confirmCalc(mode) {
     insertItemAtTopOfCart(obj);
     calcStr = "";
     calcMultiplier = null;
-    document.getElementById("calcCustomNameInput").value = "";
+    if (!calcNameLocked) {
+      document.getElementById("calcCustomNameInput").value = "";
+    }
     refreshCalcScreen();
     return;
   }
-  if (mode === "DONE") { insertItemAtTopOfCart(obj); closeSpotlightCalc(); return; }
+  if (mode === "DONE") {
+    insertItemAtTopOfCart(obj);
+    closeSpotlightCalc();
+    return;
+  }
   closeSpotlightCalc();
   cart = [obj];
   cartDiscount = 0;
@@ -5614,31 +6555,6 @@ function toggleBillChargesEditor() {
   if (el) el.style.display = isBillChargesEditorOpen ? "flex" : "none";
   if (isBillChargesEditorOpen) {
     renderBillChargesSettingsList();
-
-  // Bill Image UPI QR Rule (v28)
-  const qrMode = getBillQrRuleMode();
-  const qrSel = document.getElementById("billQrModeSelect");
-  if (qrSel) qrSel.value = qrMode;
-  const qrSumEl = document.getElementById("billQrRuleSummaryText");
-  if (qrSumEl) {
-    const labels = {
-      OFF: "Band hai • PAID ✓ badge dikhega",
-      UDHAAR: "Sirf Udhaar bills par • Scan to Pay",
-      ONLINE_UDHAAR: "Online aur Udhaar bills par",
-      ALL: "Sabhi bills par (Cash, Online, Udhaar)"
-    };
-    qrSumEl.innerText = labels[qrMode] || labels.UDHAAR;
-  }
-  const qrUpiBtn = document.getElementById("billQrUpiQuickBtn");
-  if (qrUpiBtn) {
-    if (hasValidStoreUpi()) {
-      qrUpiBtn.className = "bill-qr-upi-link has-upi";
-      qrUpiBtn.innerText = "UPI: " + (shop.upiId || "").trim();
-    } else {
-      qrUpiBtn.className = "bill-qr-upi-link";
-      qrUpiBtn.innerText = "+ UPI ID Set Karein";
-    }
-  }
     setTimeout(() => document.getElementById("newChargeNameInput")?.focus(), 90);
   }
 }
@@ -7717,6 +8633,11 @@ const FEATURE_INFO_GUIDES = {
     title: "🎁 Loyalty Points Kaise Kaam Karte Hain?",
     body: "<b>OFF:</b> Walk-in billing clean rehti hai aur points boxes chhupe rehte hain.<br><br><b>ON:</b> Grahak ke har ₹ spend par points judte hain aur agle bill mein <b>🎁 Pts</b> se redeem hote hain.",
     voice: "Loyalty points on karne par grahak ki har kharidari par points judte hain aur agli baar bill banate waqt woh apne points se chhoot le sakta hai."
+  },
+  VOICE_CALC: {
+    title: "🎙️ Voice Calculator Modes",
+    body: "<b>Simple:</b> 1 item naam aur rate bol kar bharein, phir Add ya Done dabayein.<br><br><b>Fast Multi-Item (Kirana):</b> Copy-pen ki tarah lagatar sab items bolte jayein (jaise: <i>Rajma aadha kilo 45, Lux sabun 20 ka, Bread 2 nag 45 se</i>) — sab seedha Parchi mein judte jayenge.<br><br><b>Lock-Name Burst (Kapda / Wholesale):</b> Pehle item naam bolein (<i>Ladies Kurti</i>), phir lagatar <i>250 ke 3, 400 ke 4, 125 se 12</i> bolein. Naya naam bolte hi lock badal jayega (jaise <i>Jeans</i>).",
+    voice: "Voice Calculator mein aap Simple, Fast Multi-Item, ya Lock-Name Burst mode chun sakte hain. Fast Multi-Item mein sabhi items ek saath bol kar bill mein jodein, aur Lock-Name Burst mein ek naam lock karke alag-alag rate aur quantity turant add karein."
   }
 };
 
@@ -7915,6 +8836,52 @@ function renderProfileModal() {
   const chgBox = document.getElementById("billChargesEditorBox");
   if (chgBox) chgBox.style.display = isBillChargesEditorOpen ? "flex" : "none";
   renderBillChargesSettingsList();
+
+  // Bill Image UPI QR Rule
+  const qrMode = getBillQrRuleMode();
+  const qrSel = document.getElementById("billQrModeSelect");
+  if (qrSel) qrSel.value = qrMode;
+  const qrSumEl = document.getElementById("billQrRuleSummaryText");
+  if (qrSumEl) {
+    const qrLabels = {
+      OFF: "Band hai • PAID ✓ badge dikhega",
+      UDHAAR: "Sirf Udhaar bills par • Scan to Pay",
+      ONLINE_UDHAAR: "Online aur Udhaar bills par",
+      ALL: "Sabhi bills par (Cash, Online, Udhaar)"
+    };
+    qrSumEl.innerText = qrLabels[qrMode] || qrLabels.UDHAAR;
+  }
+  const qrUpiBtn = document.getElementById("billQrUpiQuickBtn");
+  if (qrUpiBtn) {
+    if (hasValidStoreUpi()) {
+      qrUpiBtn.className = "bill-qr-upi-link has-upi";
+      qrUpiBtn.innerText = "UPI: " + (shop.upiId || "").trim();
+    } else {
+      qrUpiBtn.className = "bill-qr-upi-link";
+      qrUpiBtn.innerText = "+ UPI ID Set Karein";
+    }
+  }
+
+  // Smart Voice Calculator Mode & Speaking Order (v29)
+  const cvMode = getCalcVoiceMode();
+  const cvOrder = getCalcVoiceOrder();
+  const cvSel = document.getElementById("calcVoiceModeSelect");
+  if (cvSel) cvSel.value = cvMode;
+  const cvOrderSel = document.getElementById("calcVoiceOrderSelect");
+  if (cvOrderSel) cvOrderSel.value = cvOrder;
+  const cvOrderRow = document.getElementById("calcVoiceOrderRow");
+  if (cvOrderRow) cvOrderRow.style.display = cvMode === "SIMPLE" ? "none" : "flex";
+  const cvSum = document.getElementById("calcVoiceModeSummaryText");
+  if (cvSum) {
+    const modeLabels = {
+      SIMPLE: "Simple • 1 item bol kar bharein",
+      MULTI_ITEM: "Fast Multi-Item • Copy-pen voice billing",
+      LOCK_BURST: cvOrder === "QTY_RATE"
+        ? "Lock-Name Burst • Qty × Rate (3 nag 250 ke)"
+        : "Lock-Name Burst • Rate × Qty (250 ke 3)"
+    };
+    cvSum.innerText = modeLabels[cvMode] || modeLabels.SIMPLE;
+  }
 
   // Per-Day Staff Code (DD-MM-YYYY date + Eye / Eye-Off SVG icon)
   const codeValidToday = shop.staffCode && shop.staffCodeDate === today;
@@ -8302,7 +9269,7 @@ function openModal(id) {
 }
 
 function closeModal(id) {
-  if (id === "calcModal") document.body.classList.remove("calc-spotlight-open");
+  if (id === "calcModal") { stopCalcVoice(false); document.body.classList.remove("calc-spotlight-open"); }
   if (id === "productModal") {
     stopProdNameVoice();
     activeBarcodeLookupToken++;
@@ -8450,8 +9417,8 @@ window.addEventListener("offline", () => setSyncDot("off"));
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v28';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=28', './app.js?v=28']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v29';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=29', './app.js?v=29']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
