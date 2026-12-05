@@ -9985,3 +9985,496 @@ body[data-theme="lunar"] .mp-round-tick-btn {
   color: #07090e;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 #ffffff;
 }
+
+/* ==========================================================================================
+   v36 LUXURY OBSIDIAN + DEEP EMERALD 2-TONE SYSTEM • UNIFORM CAPSULE INPUTS • LIQUID WAVE TABS
+   ========================================================================================== */
+
+/* ==================== 1. GLOBAL 2-TONE LUXURY PALETTE (OBSIDIAN BLACK + DEEP EMERALD SOFT GLOW) ==================== */
+
+/* A. Primary CTA Buttons across ENTIRE app -> Glossy Obsidian Black Morphing Pill (Right-Aligned Thumb Zone) */
+.welcome-primary-btn,
+.prod-btn-primary,
+.quick-primary-bill-btn,
+.full-btn.green,
+.full-btn.blue,
+.full-btn.teal,
+.full-btn.gold,
+.khata-add-btn,
+.khata-add-btn.is-royal,
+.khata-add-btn.is-crimson,
+.khata-jama-pill,
+.passbook-act-btn.jama,
+.calc-capsule-btn.done,
+.calc-capsule-btn.add,
+.fab-scan-pill {
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 10px 24px -6px rgba(15, 23, 42, 0.34),
+    0 2px 6px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+body[data-theme="lunar"] .welcome-primary-btn,
+body[data-theme="lunar"] .prod-btn-primary,
+body[data-theme="lunar"] .quick-primary-bill-btn,
+body[data-theme="lunar"] .full-btn.green,
+body[data-theme="lunar"] .full-btn.blue,
+body[data-theme="lunar"] .full-btn.teal,
+body[data-theme="lunar"] .full-btn.gold,
+body[data-theme="lunar"] .khata-add-btn,
+body[data-theme="lunar"] .khata-jama-pill,
+body[data-theme="lunar"] .passbook-act-btn.jama,
+body[data-theme="lunar"] .calc-capsule-btn.done {
+  background: #ffffff !important;
+  color: #07090e !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), inset 0 1px 0 #ffffff !important;
+}
+
+/* Keep Danger Confirm Buttons Crisp Crimson */
+.prod-btn-primary.danger,
+body[data-theme="lunar"] .prod-btn-primary.danger {
+  background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 10px 22px -6px rgba(225, 29, 72, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+/* B. Signature Deep Emerald Soft-Glow Secondary Accent (+ Icon, Header WhatsApp, WA Share, Brand Mark, Calc Add) */
+.fab-add-circle,
+.bill-round-add-btn,
+.wa-share-pill,
+.receipt-icon-share-btn.wa,
+.welcome-brand-icon,
+.store-logo-box,
+.profile-avatar-modern,
+.calc-capsule-btn.add,
+body[data-theme="lunar"] .calc-capsule-btn.add {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow:
+    0 10px 22px -4px rgba(5, 150, 105, 0.38),
+    0 2px 6px rgba(5, 150, 105, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+}
+.receipt-icon-share-btn.img {
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+body[data-theme="lunar"] .receipt-icon-share-btn.img {
+  background: #ffffff !important;
+  color: #07090e !important;
+}
+
+/* C. Zero Colour Leakage: Unify Scattered Yellow/Blue/Mint Chips into Crisp Monochrome Frosted Glass */
+.shop-action-chip,
+.shop-action-chip.poster,
+.shop-action-chip.parcha,
+.sales-action-pill,
+.sales-action-pill.is-royal,
+.sales-action-pill.is-emerald,
+.sales-mini-csv-btn,
+.sales-mini-share-btn,
+.khata-vcf-btn,
+.bill-preview-chip,
+.welcome-resend-btn,
+.barcode-gen-btn,
+.quick-edit-icon-btn,
+.profile-edit-pencil-btn,
+.tap-edit-chip,
+.gen-code-btn,
+.mic-mini,
+.prod-mic-btn,
+.barcode-scan-inline-btn,
+.bill-preset-chip,
+.restock-chip,
+.restock-chip.custom,
+.loose-wt-chip,
+.khata-wa-icon,
+.passbook-act-btn.wa {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border: 1px solid rgba(15, 23, 42, 0.11) !important;
+  color: #0f172a !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+body[data-theme="lunar"] .shop-action-chip,
+body[data-theme="lunar"] .shop-action-chip.poster,
+body[data-theme="lunar"] .shop-action-chip.parcha,
+body[data-theme="lunar"] .sales-action-pill,
+body[data-theme="lunar"] .sales-action-pill.is-royal,
+body[data-theme="lunar"] .sales-action-pill.is-emerald,
+body[data-theme="lunar"] .sales-mini-csv-btn,
+body[data-theme="lunar"] .sales-mini-share-btn,
+body[data-theme="lunar"] .khata-vcf-btn,
+body[data-theme="lunar"] .bill-preview-chip,
+body[data-theme="lunar"] .welcome-resend-btn,
+body[data-theme="lunar"] .barcode-gen-btn,
+body[data-theme="lunar"] .quick-edit-icon-btn,
+body[data-theme="lunar"] .profile-edit-pencil-btn,
+body[data-theme="lunar"] .tap-edit-chip,
+body[data-theme="lunar"] .gen-code-btn,
+body[data-theme="lunar"] .mic-mini,
+body[data-theme="lunar"] .prod-mic-btn,
+body[data-theme="lunar"] .barcode-scan-inline-btn,
+body[data-theme="lunar"] .bill-preset-chip,
+body[data-theme="lunar"] .restock-chip,
+body[data-theme="lunar"] .restock-chip.custom,
+body[data-theme="lunar"] .loose-wt-chip,
+body[data-theme="lunar"] .khata-wa-icon,
+body[data-theme="lunar"] .passbook-act-btn.wa {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Keep Active Mic Pulse Red & Active Loose Amt Chip Obsidian */
+.mic-mini.voice-active,
+.prod-mic-btn.voice-active {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #dc2626 !important;
+}
+.loose-wt-chip.amt-chip {
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%) !important;
+  border-color: #07090e !important;
+  color: #ffffff !important;
+}
+body[data-theme="lunar"] .loose-wt-chip.amt-chip {
+  background: #ffffff !important;
+  color: #07090e !important;
+}
+
+/* Clean Monochrome Highlights on Onboarding Step Dots, Category Chips & Product Sell Field */
+.welcome-step-dots span.active {
+  background: #0f172a !important;
+}
+body[data-theme="lunar"] .welcome-step-dots span.active {
+  background: #ffffff !important;
+}
+.cat-choice-btn {
+  border-radius: 999px !important;
+}
+.cat-choice-btn.active {
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%) !important;
+  border-color: #07090e !important;
+  color: #ffffff !important;
+  box-shadow: 0 5px 12px rgba(15, 23, 42, 0.22);
+}
+body[data-theme="lunar"] .cat-choice-btn.active {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #07090e !important;
+}
+.compact-field-card.highlight-sell {
+  background: rgba(16, 185, 129, 0.06) !important;
+  border-color: rgba(16, 185, 129, 0.24) !important;
+}
+.shop-count-pill {
+  background: rgba(15, 23, 42, 0.06) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+  color: #0f172a !important;
+}
+body[data-theme="lunar"] .shop-count-pill {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #f8fafc !important;
+}
+.bill-fab-round.voice,
+.bill-fab-round.calc {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1.5px solid rgba(15, 23, 42, 0.11) !important;
+  color: #0f172a !important;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.14), inset 0 1px 0 #ffffff !important;
+}
+body[data-theme="lunar"] .bill-fab-round.voice,
+body[data-theme="lunar"] .bill-fab-round.calc {
+  background: rgba(18, 25, 40, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+}
+.bill-fab-round.voice.listening {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #ffffff !important;
+}
+.bill-fab-round.scan {
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+}
+.bill-fab-round.scan.scanning-active {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+}
+
+/* ==================== 2. UNIFORM FULL-CAPSULE INPUT BOXES (999px — EXACT MOBILE NUMBER BOX STYLE) ==================== */
+.welcome-input,
+.welcome-phone-box,
+.form-input,
+.compact-num-input,
+.compact-select-input,
+.clean-mini-select,
+.spec-num-box,
+.galla-count-input,
+.bargain-charge-input,
+.search-bar,
+.shop-search-capsule,
+.sales-bill-search,
+.prod-name-capsule,
+.prod-barcode-input-wrap,
+.loyalty-card-input-wrap,
+.receipt-phone-capsule {
+  border-radius: 999px !important;
+  border: 1.5px solid rgba(15, 23, 42, 0.13) !important;
+  background: #ffffff !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.welcome-input,
+.form-input {
+  height: 46px;
+  padding: 0 16px !important;
+}
+.welcome-phone-box {
+  height: 46px;
+  padding: 0 14px 0 5px !important;
+}
+.welcome-cc {
+  border-radius: 999px !important;
+  padding: 6px 11px !important;
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+}
+.compact-num-input,
+.compact-select-input {
+  height: 38px;
+  padding: 0 13px !important;
+}
+.clean-mini-select {
+  height: 34px;
+  padding: 0 12px !important;
+}
+.spec-num-box,
+.galla-count-input,
+.bargain-charge-input {
+  padding: 0 10px !important;
+}
+.welcome-input:focus,
+.form-input:focus,
+.compact-num-input:focus,
+.compact-select-input:focus,
+.clean-mini-select:focus,
+.spec-num-box:focus,
+.galla-count-input:focus,
+.bargain-charge-input:focus,
+.welcome-phone-box:focus-within,
+.search-bar:focus-within,
+.prod-name-capsule:focus-within,
+.prod-barcode-input-wrap:focus-within,
+.receipt-phone-capsule:focus-within {
+  border-color: #0f172a !important;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.09) !important;
+}
+
+body[data-theme="lunar"] .welcome-input,
+body[data-theme="lunar"] .welcome-phone-box,
+body[data-theme="lunar"] .form-input,
+body[data-theme="lunar"] .compact-num-input,
+body[data-theme="lunar"] .compact-select-input,
+body[data-theme="lunar"] .clean-mini-select,
+body[data-theme="lunar"] .spec-num-box,
+body[data-theme="lunar"] .galla-count-input,
+body[data-theme="lunar"] .bargain-charge-input,
+body[data-theme="lunar"] .search-bar,
+body[data-theme="lunar"] .shop-search-capsule,
+body[data-theme="lunar"] .sales-bill-search,
+body[data-theme="lunar"] .prod-name-capsule,
+body[data-theme="lunar"] .prod-barcode-input-wrap,
+body[data-theme="lunar"] .loyalty-card-input-wrap,
+body[data-theme="lunar"] .receipt-phone-capsule {
+  background: rgba(255, 255, 255, 0.065) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+}
+body[data-theme="lunar"] .welcome-cc {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+body[data-theme="lunar"] .welcome-input:focus,
+body[data-theme="lunar"] .form-input:focus,
+body[data-theme="lunar"] .compact-num-input:focus,
+body[data-theme="lunar"] .welcome-phone-box:focus-within,
+body[data-theme="lunar"] .search-bar:focus-within,
+body[data-theme="lunar"] .prod-name-capsule:focus-within {
+  border-color: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14) !important;
+}
+
+/* ==================== 3. COMPACT RIGHT-ALIGNED ACTION PILLS & RIGHT-CLUSTERED BARGAIN INPUT ==================== */
+.welcome-primary-btn,
+.welcome-primary-btn.mp-cta-right {
+  width: auto !important;
+  min-width: 152px;
+  height: 44px !important;
+  padding: 0 22px !important;
+  margin-left: auto !important;
+  align-self: flex-end !important;
+  font-size: 13.5px !important;
+}
+
+/* Compact Right-Aligned Modal Primary Submit Buttons across the entire app */
+#editStoreProfileModal .prod-btn-primary,
+#editCartItemModal .prod-btn-primary,
+#addCustomerModal .prod-btn-primary,
+#addSupplierModal .prod-btn-primary,
+#onlineQrModal #confirmOnlineReceivedBtn,
+#planDetailsModal .full-btn,
+#offerPosterModal .full-btn,
+#featureInfoModal .full-btn,
+#shareStoreModal .full-btn,
+#ordersModal .full-btn {
+  width: auto !important;
+  min-width: 154px;
+  height: 44px !important;
+  padding: 0 22px !important;
+  margin-left: auto !important;
+  align-self: flex-end !important;
+  font-size: 13.5px !important;
+}
+
+/* Right-Aligned Pill Action Pairs (Save & Next | Save Item, Cancel | Confirm, etc.) */
+.prod-save-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  flex-wrap: nowrap;
+}
+.prod-save-actions .prod-btn-secondary,
+.prod-save-actions .prod-btn-primary {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  height: 43px !important;
+  padding: 0 18px !important;
+  font-size: 13px !important;
+}
+.prod-save-actions.single-col .prod-btn-primary {
+  min-width: 150px;
+}
+
+/* Right-Clustered Compact Input + Black Round Tick (Bill Charges & Round Off + Add Kharcha) */
+.mp-bargain-right-bar {
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+.mp-inline-right-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.mp-inline-num-wrap.is-compact-amt {
+  flex: 0 0 auto !important;
+  width: 112px !important;
+  height: 44px !important;
+  padding: 0 12px !important;
+}
+.mp-inline-num-wrap.is-compact-amt .mp-inline-input {
+  font-size: 17.5px !important;
+  text-align: right !important;
+  padding-right: 2px;
+}
+.mp-inline-hint-lbl {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  padding-left: 4px;
+  white-space: nowrap;
+}
+
+/* ==================== 4. LIQUID STRETCH & WAVE MORPHING TABS + FIXED SMART BOTTOM DOCK ==================== */
+
+/* Switch Gliding Thumb from transform-based positioning to left/top so transform drives Elastic Wave Stretch! */
+.lg-glide-thumb {
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  transition:
+    left 0.4s var(--ease-spring),
+    top 0.28s ease,
+    width 0.36s var(--ease-spring),
+    height 0.24s ease,
+    opacity 0.18s ease !important;
+  transform-origin: center center;
+}
+.lg-glide-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(105deg, transparent 22%, rgba(255, 255, 255, 0.32) 50%, transparent 78%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.lg-glide-thumb.is-gliding {
+  animation: lgLiquidWaveStretch 0.44s var(--ease-spring) !important;
+}
+.lg-glide-thumb.is-gliding::before {
+  animation: lgWaveSheen 0.42s ease-out !important;
+}
+
+@keyframes lgLiquidWaveStretch {
+  0%   { transform: scaleX(1) scaleY(1); }
+  34%  { transform: scaleX(1.16) scaleY(0.86); }
+  70%  { transform: scaleX(0.95) scaleY(1.04); }
+  100% { transform: scaleX(1) scaleY(1); }
+}
+@keyframes lgWaveSheen {
+  0%   { transform: translateX(-110%); opacity: 0.9; }
+  100% { transform: translateX(120%); opacity: 0; }
+}
+
+/* Smart Transforming Bottom Navigation Dock (Full-Width on Shop/Sales -> Compact Left Pill on Empty Make Bill -> Morphs into Checkout Pill when Cart >= 1!) */
+.bottom-nav.mp-bottom-dock {
+  transition:
+    opacity 0.24s var(--ease-smooth),
+    transform 0.32s var(--ease-spring),
+    width 0.32s var(--ease-spring),
+    left 0.32s var(--ease-spring),
+    right 0.32s var(--ease-spring),
+    bottom 0.24s ease !important;
+  z-index: 76;
+}
+.bottom-nav.mp-bottom-dock.is-bill-compact {
+  bottom: calc(18px + env(safe-area-inset-bottom)) !important;
+  left: 12px !important;
+  right: 74px !important;
+  width: auto !important;
+  max-width: none !important;
+  transform: none !important;
+}
+@media (min-width: 768px) {
+  .bottom-nav.mp-bottom-dock.is-bill-compact {
+    left: max(12px, calc(50% - 228px)) !important;
+    right: max(74px, calc(50% - 166px)) !important;
+  }
+}
+.bottom-nav.mp-bottom-dock.is-bill-compact .mp-nav-pill {
+  font-size: 11px;
+  gap: 4px;
+  padding: 0 4px;
+}
+.bottom-nav.mp-bottom-dock.is-bill-compact .mp-nav-pill svg {
+  width: 15px;
+  height: 15px;
+}
+.bottom-nav.mp-bottom-dock.is-morphed-hidden {
+  opacity: 0 !important;
+  transform: scale(0.9) !important;
+  pointer-events: none !important;
+}
