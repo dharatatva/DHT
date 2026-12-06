@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>DukaanSathi - Saral Vyapaar App</title>
   <link rel="manifest" href='data:application/manifest+json,{"name":"DukaanSathi - Saral Vyapaar","short_name":"DukaanSathi","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#059669","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23059669%22/><text y=%22.9em%22 font-size=%2268%22 x=%2214%22>🏪</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
-  <link rel="stylesheet" href="style.css?v=37" />
+  <link rel="stylesheet" href="style.css?v=38" />
 </head>
 <body data-category="KIRANA" data-theme="solar">
 
@@ -718,8 +718,15 @@
           <button type="button" id="salesRange30dBtn" class="sales-range-pill" onclick="setSalesRangeFilter('30D')">30 Din</button>
         </div>
         <div class="sales-range-actions">
+          <button type="button" id="salesInsightsTopBtn" class="sales-mini-insights-btn" onclick="openTop50Modal()" title="Store Insights Dekhein">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+              <polyline points="17 6 23 6 23 12"></polyline>
+            </svg>
+            <span>Insights</span>
+          </button>
           <button type="button" id="salesCsvExportBtn" class="sales-mini-csv-btn" onclick="exportSalesCsvReport()" title="Excel / CA CSV Download Karein">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -727,7 +734,7 @@
             <span>CSV</span>
           </button>
           <button type="button" class="sales-mini-share-btn" onclick="shareTijoriReportWhatsApp()" title="Tijori Report WhatsApp Par Bhejein">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
               <polyline points="16 6 12 2 8 6"></polyline>
               <line x1="12" y1="2" x2="12" y2="15"></line>
@@ -773,8 +780,8 @@
         <div id="sheetExtraSummaryStrip" class="sales-extra-strip" style="display:none;"></div>
       </div>
 
-      <!-- Clean Action Strip (Auto-Balanced 1 or 2 Pills) -->
-      <div class="sales-actions-bar">
+      <!-- Contextual GST Report Strip (Shows ONLY when GST Billing is ON — zero empty full-width bar!) -->
+      <div id="salesActionsBar" class="sales-actions-bar" style="display:none;">
         <button type="button" id="gstCaReportBtn" class="sales-action-pill is-royal" style="display:none;" onclick="shareGstCaReportWhatsApp()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -783,13 +790,6 @@
             <line x1="8" y1="17" x2="13" y2="17"></line>
           </svg>
           <span>GST Report</span>
-        </button>
-        <button type="button" class="sales-action-pill is-emerald" onclick="openTop50Modal()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
-            <polyline points="17 6 23 6 23 12"></polyline>
-          </svg>
-          <span>Insights</span>
         </button>
       </div>
 
@@ -1375,12 +1375,12 @@
         </svg>
       </button>
       <button type="button" class="quick-primary-bill-btn" onclick="addQuickItemToBill()">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="10"></circle>
           <line x1="12" y1="8" x2="12" y2="16"></line>
           <line x1="8" y1="12" x2="16" y2="12"></line>
         </svg>
-        <span>Bill Mein Jodein</span>
+        <span>Bill</span>
       </button>
     </div>
   </div>
@@ -1522,12 +1522,15 @@
         <h3 id="calcModalTitle" class="profile-sheet-title">Quick Amount (+ ₹)</h3>
         <button type="button" id="calcVoiceModePill" class="calc-mode-chip" style="display:none;" onclick="cycleCalcVoiceOrderQuick()" title="Bolne ka order badlein">Rate×Qty ⇄</button>
       </div>
-      <button type="button" class="close-x" onclick="closeSpotlightCalc()" aria-label="Close">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
+      <div class="calc-head-right">
+        <button type="button" id="calcHeaderUndoBtn" class="calc-head-undo-pill" style="display:none;" onclick="undoLastCalcManualEntry()" title="Aakhiri added entry wapas lein">↩ Undo</button>
+        <button type="button" class="close-x" onclick="closeSpotlightCalc()" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div id="calcNameCapsule" class="prod-name-capsule calc-name-capsule">
@@ -1757,6 +1760,18 @@
       </div>
 
       <div id="prodSaveActionsRow" class="prod-save-actions">
+        <button type="button" id="prodHoldDeleteBtn" class="prod-delete-safe-btn lg-hold-btn is-inline-hold" style="display:none;" data-hold-label="Hold to Delete">
+          <span class="lg-hold-fill" aria-hidden="true"></span>
+          <span class="lg-hold-content">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+            </svg>
+            <span class="lg-hold-text">Hold to Delete</span>
+          </span>
+        </button>
         <button type="button" id="prodSaveNextBtn" class="prod-btn-secondary" onclick="saveProductForm(true)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -1769,21 +1784,6 @@
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
           <span id="prodSaveDoneLabel">Save Item</span>
-        </button>
-      </div>
-
-      <div id="prodEditDangerZone" class="prod-danger-zone" style="display:none;">
-        <button type="button" id="prodHoldDeleteBtn" class="prod-delete-safe-btn lg-hold-btn" data-hold-label="Hold to Delete Product">
-          <span class="lg-hold-fill" aria-hidden="true"></span>
-          <span class="lg-hold-content">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-              <path d="M10 11v6"></path>
-              <path d="M14 11v6"></path>
-            </svg>
-            <span class="lg-hold-text">Hold to Delete Product</span>
-          </span>
         </button>
       </div>
     </div>
@@ -2877,6 +2877,6 @@
   </div>
 </div>
 
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>
