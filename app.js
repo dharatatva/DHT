@@ -1001,7 +1001,7 @@ async function syncToCloud() {
 
 function exportStoreJsonBackup() {
   const shop = getShop();
-  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 48, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
+  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 49, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
   const blob = new Blob([payload], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -4250,6 +4250,37 @@ function toggleTopSplitScanner() {
 const TOP_SCANNER_ICON_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="8" x2="7" y2="16"></line><line x1="11" y1="8" x2="11" y2="16"></line><line x1="15" y1="8" x2="15" y2="16"></line><line x1="17" y1="8" x2="17" y2="16"></line></svg>`;
 const TOP_SCANNER_CLOSE_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
 
+let spotlightSavedScrollY = null;
+
+function syncSpotlightScrollLock() {
+  const anyOpen =
+    document.body.classList.contains("scanner-spotlight-open") ||
+    document.body.classList.contains("voice-spotlight-open") ||
+    document.body.classList.contains("calc-spotlight-open");
+  const wasLocked = document.documentElement.classList.contains("v49-spotlight-locked");
+
+  if (anyOpen && !wasLocked) {
+    spotlightSavedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    document.documentElement.classList.add("v49-spotlight-locked");
+    document.body.classList.add("v49-spotlight-locked");
+    try { window.scrollTo(0, 0); } catch (e) {}
+  } else if (anyOpen && wasLocked) {
+    try { window.scrollTo(0, 0); } catch (e) {}
+  } else if (!anyOpen && wasLocked) {
+    document.documentElement.classList.remove("v49-spotlight-locked");
+    document.body.classList.remove("v49-spotlight-locked");
+    if (spotlightSavedScrollY !== null && spotlightSavedScrollY > 0) {
+      const restoreY = spotlightSavedScrollY;
+      spotlightSavedScrollY = null;
+      requestAnimationFrame(() => {
+        try { window.scrollTo(0, restoreY); } catch (e) {}
+      });
+    } else {
+      spotlightSavedScrollY = null;
+    }
+  }
+}
+
 function syncTopScannerFabAndFocus(isOpen) {
   const billView = document.getElementById("view-billing");
   const btn = document.getElementById("toggleTopScannerBtn");
@@ -4261,6 +4292,7 @@ function syncTopScannerFabAndFocus(isOpen) {
     btn.title = isOpen ? "Close Scanner" : "Unified Barcode / AI Scan";
     btn.setAttribute("aria-label", isOpen ? "Close Scanner" : "Scan Product");
   }
+  syncSpotlightScrollLock();
 }
 
 function openTopSplitScanner() {
@@ -4275,7 +4307,6 @@ function openTopSplitScanner() {
   const box = document.getElementById("topSplitScannerBox");
   if (box) box.style.display = "flex";
   syncTopScannerFabAndFocus(true);
-  try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
   startTopBillUnifiedEngine(1);
 }
 
@@ -5213,6 +5244,7 @@ function syncBillingStatusRow() {
   if (billView) {
     billView.classList.toggle("voice-focus-mode", showVoice);
   }
+  syncSpotlightScrollLock();
 }
 
 function syncBillingFabVoiceOffset() {
@@ -5227,11 +5259,11 @@ function triggerDirectVoiceBilling() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
     openAppConfirmModal({
-      title: "Quick Item Type Karein",
-      message: "Is browser mein mic support nahi hai. Item likh kar jodein (jaise: 2 Parle, aadha kilo Chini):",
+      title: "Quick Type Items",
+      message: "Voice mic is not supported in this browser. Type items to add (e.g. 2 Parle, 500g Sugar):",
       inputMode: true,
       inputType: "text",
-      placeholder: "2 Parle, aadha kilo Chini",
+      placeholder: "2 Parle, 500g Sugar",
       confirmText: "Add to Bill",
       onConfirm: (t) => {
         if (t && String(t).trim()) parseAndAddVoiceItems(String(t).trim());
@@ -5246,7 +5278,6 @@ function triggerDirectVoiceBilling() {
 
   if (topScannerRunning) closeTopSplitScanner();
   setMorphPayOpen(false, true);
-  try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
 
   voiceKeepAliveActive = true;
   voiceBillLastAddedKey = "";
@@ -5255,7 +5286,7 @@ function triggerDirectVoiceBilling() {
   syncBillingFabVoiceOffset();
 
   const statusEl = document.getElementById("liveVoiceStatusText");
-  if (statusEl) statusEl.innerText = 'Ruk kar bhi bolein: "2 Parle ... aadha kilo Chini"';
+  if (statusEl) statusEl.innerText = 'Listening... e.g. "2 Parle, 500g Sugar"';
   startLiveVoiceWaveTimer();
 
   resetBillingVoiceSilenceTimer(7000);
@@ -5310,7 +5341,7 @@ function startVoiceLoop(SR) {
               if (statusEl) {
                 statusEl.innerText = addedSummary.length
                   ? `✅ Added: ${addedSummary.join(", ")}`
-                  : `Suna: "${toHinglishText(cleanSpoken)}" (match nahi mila)`;
+                  : `Heard: "${toHinglishText(cleanSpoken)}" (no match)`;
               }
             }
           }
@@ -6607,7 +6638,7 @@ function openKachchaCalc(isDirect) {
   syncCalcHeaderAndLockUI();
   if (!isDirect) {
     document.body.classList.add("calc-spotlight-open");
-    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+    syncSpotlightScrollLock();
   }
   openModal("calcModal");
 }
@@ -6616,6 +6647,7 @@ function closeSpotlightCalc() {
   stopCalcVoice(false);
   hideCalcHeaderUndoPill();
   document.body.classList.remove("calc-spotlight-open");
+  syncSpotlightScrollLock();
   closeModal("calcModal");
 }
 function pressCalc(d) {
@@ -12774,7 +12806,7 @@ function openModal(id) {
 }
 
 function closeModal(id) {
-  if (id === "calcModal") { stopCalcVoice(false); document.body.classList.remove("calc-spotlight-open"); }
+  if (id === "calcModal") { stopCalcVoice(false); document.body.classList.remove("calc-spotlight-open"); syncSpotlightScrollLock(); }
   if (id === "productModal") {
     stopProdNameVoice();
     activeBarcodeLookupToken++;
@@ -13235,7 +13267,7 @@ async function loadLanguagePack(lang) {
   if (i18nLoadedPacks[lang] && Object.keys(i18nLoadedPacks[lang]).length > 0) return true;
 
   // 1. Try instant offline localStorage cache first (0ms)
-  const cacheKey = "dukaanLangPack_v48_" + lang;
+  const cacheKey = "dukaanLangPack_v49_" + lang;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -13249,7 +13281,7 @@ async function loadLanguagePack(lang) {
 
   // 2. Lazy-fetch ONLY the chosen ~5KB language JSON file on demand
   try {
-    const resp = await fetch(`./lang/${lang}.json?v=48`, { cache: "default" });
+    const resp = await fetch(`./lang/${lang}.json?v=49`, { cache: "default" });
     if (!resp.ok) return false;
     const data = await resp.json();
     if (data && typeof data === "object" && Object.keys(data).length > 0) {
@@ -13936,7 +13968,7 @@ window.addEventListener("pagehide", releaseLiveHardwareOnBackground);
 
 // Real HTTPS/localhost Service Worker (sw.js) for true offline PWA caching
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("./sw.js?v=48").catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=49").catch(() => {});
 }
 
 const urlParams = new URLSearchParams(window.location.search);
