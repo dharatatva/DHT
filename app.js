@@ -879,8 +879,9 @@ function openWelcomeAuth(tab = "SIGNUP", allowClose = false) {
   const sampleChk = document.getElementById("onboardLoadSampleCheck");
   if (sampleChk) sampleChk.checked = false;
 
-  switchWelcomeAuthTab(tab, true);
   if (overlay) overlay.style.display = "flex";
+  switchWelcomeAuthTab(tab, true);
+  requestAnimationFrame(() => syncLiquidGlidingTabs(overlay));
 }
 
 function closeWelcomeAuth() {
@@ -1197,9 +1198,10 @@ function showPinOverlay(subtitle = "4-Digit PIN daal kar dukaan kholein", mode =
   const shop = getShop();
   document.getElementById("pinLockLogo").innerHTML = renderStoreLogoHtml(shop);
   document.getElementById("pinLockShopName").innerText = shop.name;
+  document.getElementById("pinLockOverlay").style.display = "flex";
   setPinLockMode(mode);
   if (subtitle) document.getElementById("pinLockSubtitle").innerText = subtitle;
-  document.getElementById("pinLockOverlay").style.display = "flex";
+  requestAnimationFrame(() => syncLiquidGlidingTabs(document.getElementById("pinLockOverlay")));
 }
 
 function lockAppPinNow() {
@@ -1681,8 +1683,14 @@ function switchBottomTab(tabName) {
   const billDock = document.getElementById("billingBottomDock");
   const billFab = document.getElementById("billingFloatingTools");
   if (tabName === "billing") {
-    if (billDock) billDock.style.display = "flex";
-    if (billFab) billFab.style.display = "flex";
+    if (billDock) {
+      billDock.style.display = "flex";
+      billDock.classList.toggle("has-cart", cart.length > 0);
+    }
+    if (billFab) {
+      billFab.style.display = "flex";
+      billFab.classList.toggle("has-cart", cart.length > 0);
+    }
     prewarmBillingAiVision();
   } else {
     if (billDock) billDock.style.display = "none";
@@ -1690,8 +1698,10 @@ function switchBottomTab(tabName) {
   }
   syncSmartBottomDock();
   renderAll();
-  // Re-sync gliding pill once dock width transition settles
-  setTimeout(() => syncLiquidGlidingTabs(document.getElementById("mainBottomNav")), 340);
+  if (tabName === "sales") {
+    triggerOneShotWaveSheen(document.querySelector(".sales-hero-card"));
+    animateSalesHeroRoll();
+  }
 }
 
 /* ==================== 7. HYBRID TOP SCANNER (BARCODE + LIVE AI VISUAL PRODUCT SCAN) ==================== */
@@ -8818,12 +8828,23 @@ function switchSalesSubTab(tab) {
   ["Sheet", "Customers", "Galla"].forEach(t => {
     const btn = document.getElementById("salesTab" + t);
     const pane = document.getElementById("salesPane" + t);
-    if (btn) btn.className = "sales-seg-opt" + (tab === t.toUpperCase() ? " active" : "");
-    if (pane) pane.style.display = tab === t.toUpperCase() ? "flex" : "none";
+    const isMatch = tab === t.toUpperCase();
+    if (btn) btn.className = "sales-seg-opt" + (isMatch ? " active" : "");
+    if (pane) {
+      pane.style.display = isMatch ? "flex" : "none";
+      if (isMatch) triggerPaneWave(pane);
+    }
   });
-  if (tab === "SHEET") renderSalesDataSheet();
+  if (tab === "SHEET") {
+    renderSalesDataSheet();
+    triggerOneShotWaveSheen(document.querySelector(".sales-hero-card"));
+    animateSalesHeroRoll();
+  }
   if (tab === "CUSTOMERS") renderUnifiedCustomers();
-  if (tab === "GALLA") renderGalla();
+  if (tab === "GALLA") {
+    renderGalla();
+    triggerOneShotWaveSheen(document.querySelector(".galla-hero-card"));
+  }
   syncLiquidGlidingTabs();
 }
 
@@ -8836,6 +8857,8 @@ function setSalesRangeFilter(range) {
     if (b) b.classList.toggle("active", k === salesRangeFilter);
   });
   renderSalesDataSheet();
+  triggerOneShotWaveSheen(document.querySelector(".sales-hero-card"));
+  animateSalesHeroRoll();
   syncLiquidGlidingTabs();
 }
 
@@ -9808,9 +9831,14 @@ function switchProfileTab(tab, silent = false) {
   ["Plan", "Settings", "Staff"].forEach(t => {
     const tabBtn = document.getElementById("profTab" + t);
     const paneEl = document.getElementById("profPane" + t);
-    if (tabBtn) tabBtn.className = "profile-seg-opt" + (tab === t.toUpperCase() ? " active" : "");
-    if (paneEl) paneEl.style.display = tab === t.toUpperCase() ? "flex" : "none";
+    const isMatch = tab === t.toUpperCase();
+    if (tabBtn) tabBtn.className = "profile-seg-opt" + (isMatch ? " active" : "");
+    if (paneEl) {
+      paneEl.style.display = isMatch ? "flex" : "none";
+      if (isMatch && !silent) triggerPaneWave(paneEl);
+    }
   });
+  if (tab === "PLAN") triggerOneShotWaveSheen(document.querySelector(".plan-status-modern"));
   syncLiquidGlidingTabs();
 }
 
@@ -11249,15 +11277,84 @@ function syncSmartBottomDock() {
     return;
   }
   bottomNav.classList.remove("hidden");
+  bottomNav.classList.remove("is-bill-compact");
 
   if (activeViewName === "billing") {
-    bottomNav.classList.add("is-bill-compact");
     bottomNav.classList.toggle("is-morphed-hidden", cart.length > 0);
   } else {
-    bottomNav.classList.remove("is-bill-compact");
     bottomNav.classList.remove("is-morphed-hidden");
   }
-  requestAnimationFrame(() => syncLiquidGlidingTabs(bottomNav));
+  syncLiquidGlidingTabs(bottomNav);
+}
+
+/* v37 Lightweight 60fps Helpers: One-Shot Sheen + 250ms Rolling Numbers (Sales Only, Zero Billing Delay) */
+const v37RollRafs = new WeakMap();
+const v37SheenTimers = new WeakMap();
+
+function triggerOneShotWaveSheen(el) {
+  if (!el) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  el.classList.remove("v37-sheen-once");
+  void el.offsetWidth;
+  el.classList.add("v37-sheen-once");
+  clearTimeout(v37SheenTimers.get(el));
+  v37SheenTimers.set(el, setTimeout(() => el.classList.remove("v37-sheen-once"), 680));
+}
+
+function triggerPaneWave(el) {
+  if (!el) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  el.classList.remove("v37-pane-wave");
+  void el.offsetWidth;
+  el.classList.add("v37-pane-wave");
+}
+
+function animateMoneyRoll(el, targetVal) {
+  if (!el) return;
+  const to = Math.round(Number(targetVal) || 0);
+  const prevRaf = v37RollRafs.get(el);
+  if (prevRaf) cancelAnimationFrame(prevRaf);
+
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.innerText = "₹ " + to.toLocaleString("en-IN");
+    el.dataset.rollVal = String(to);
+    return;
+  }
+
+  const from = el.dataset.rollVal !== undefined ? (Number(el.dataset.rollVal) || 0) : Math.round(to * 0.65);
+  if (from === to) {
+    el.innerText = "₹ " + to.toLocaleString("en-IN");
+    el.dataset.rollVal = String(to);
+    return;
+  }
+
+  const start = performance.now();
+  const dur = 240;
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const cur = Math.round(from + (to - from) * eased);
+    el.innerText = "₹ " + cur.toLocaleString("en-IN");
+    if (t < 1) {
+      v37RollRafs.set(el, requestAnimationFrame(step));
+    } else {
+      el.innerText = "₹ " + to.toLocaleString("en-IN");
+      el.dataset.rollVal = String(to);
+      v37RollRafs.delete(el);
+    }
+  };
+  v37RollRafs.set(el, requestAnimationFrame(step));
+}
+
+function animateSalesHeroRoll() {
+  const m = getAggregatedSalesMetrics(salesRangeFilter);
+  animateMoneyRoll(document.getElementById("sheetTotalSalesVal"), m.sales);
+  animateMoneyRoll(document.getElementById("sheetCashVal"), m.cash);
+  animateMoneyRoll(document.getElementById("sheetOnlineVal"), m.online);
+  animateMoneyRoll(document.getElementById("sheetUdhaarVal"), m.udhaar);
+  if (!isStaffMode && !appState.hideProfit) {
+    animateMoneyRoll(document.getElementById("sheetProfitVal"), m.profit);
+  }
 }
 
 function syncLiquidGlidingTabs(root = document) {
@@ -11727,8 +11824,8 @@ function renderPlanDotMatrix(daysLeft, planTier) {
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v36';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=36', './app.js?v=36']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v37';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=37', './app.js?v=37']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
