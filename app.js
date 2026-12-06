@@ -132,6 +132,34 @@ function tapHaptic() {
   if (navigator.vibrate) navigator.vibrate(16);
 }
 
+// Always place caret at the right-most end of numeric/text inputs on tap/focus (fixes mid-number tap friction on mobile)
+function placeCaretAtEnd(inp) {
+  if (!inp || typeof inp.setSelectionRange !== "function") return;
+  const apply = () => {
+    try {
+      const len = String(inp.value || "").length;
+      inp.setSelectionRange(len, len);
+    } catch (e) {}
+  };
+  apply();
+  requestAnimationFrame(apply);
+  setTimeout(apply, 25);
+}
+
+function sanitizeDecimalInput(inp) {
+  if (!inp) return;
+  const raw = String(inp.value || "");
+  let clean = raw.replace(/[^0-9.]/g, "");
+  const dotIdx = clean.indexOf(".");
+  if (dotIdx !== -1) {
+    clean = clean.slice(0, dotIdx + 1) + clean.slice(dotIdx + 1).replace(/\./g, "");
+  }
+  if (clean !== raw) {
+    inp.value = clean;
+    placeCaretAtEnd(inp);
+  }
+}
+
 /* ==================== 1. SOOTHING MARIMBA & BELL WEB AUDIO ENGINE ==================== */
 let audioCtx = null;
 function playTone(freq, dur = 0.14, vol = 0.08, delay = 0, wave = "sine") {
@@ -727,6 +755,7 @@ function loadAndMigrateState() {
     const exp = new Date();
     exp.setDate(exp.getDate() + Math.max(0, Number(merged.daysLeft) || 14));
     merged.planExpiresAt = exp.toISOString().slice(0, 10);
+    merged._needsExpiryPersist = true;
   }
 
   if (!merged.billingTypeMode) {
@@ -939,7 +968,7 @@ async function syncToCloud() {
 
 function exportStoreJsonBackup() {
   const shop = getShop();
-  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 44, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
+  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 46, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
   const blob = new Blob([payload], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1057,6 +1086,7 @@ function openAppConfirmModal(opts = {}) {
   const msgEl = document.getElementById("appConfirmMessage");
   const inpWrap = document.getElementById("appConfirmInputWrap");
   const inpEl = document.getElementById("appConfirmInput");
+  const inlineBtn = document.getElementById("appConfirmInlineBtn");
   const okBtn = document.getElementById("appConfirmOkBtn");
   const cancelBtn = document.getElementById("appConfirmCancelBtn");
 
@@ -1070,21 +1100,30 @@ function openAppConfirmModal(opts = {}) {
   const actsRow = document.getElementById("appConfirmActionsRow");
   if (inpWrap && inpEl) {
     if (opts.inputMode) {
+      const isNum = opts.inputType === "number";
       inpWrap.style.display = "flex";
-      if (actsRow) actsRow.style.display = "none";
-      inpEl.type = opts.inputType || "text";
+      inpWrap.classList.toggle("is-text-mode", !isNum);
+      if (actsRow) actsRow.classList.add("v46-hidden");
+      inpEl.type = "text";
+      inpEl.setAttribute("inputmode", isNum ? "decimal" : "text");
       inpEl.placeholder = opts.placeholder || "";
       inpEl.value = opts.defaultValue !== undefined ? String(opts.defaultValue) : "";
+      inpEl.oninput = isNum ? () => sanitizeDecimalInput(inpEl) : null;
       inpEl.onkeydown = (ev) => {
         if (ev.key === "Enter") {
           ev.preventDefault();
           runAppConfirmAction();
         }
       };
+      if (inlineBtn) {
+        inlineBtn.innerText = opts.confirmText || "Confirm";
+      }
     } else {
       inpWrap.style.display = "none";
-      if (actsRow) actsRow.style.display = "grid";
+      inpWrap.classList.remove("is-text-mode");
+      if (actsRow) actsRow.classList.remove("v46-hidden");
       inpEl.value = "";
+      inpEl.oninput = null;
       inpEl.onkeydown = null;
     }
   }
@@ -1095,7 +1134,7 @@ function openAppConfirmModal(opts = {}) {
   if (opts.inputMode && inpEl) {
     setTimeout(() => {
       inpEl.focus();
-      try { inpEl.select(); } catch (e) {}
+      placeCaretAtEnd(inpEl);
     }, 140);
   }
 }
@@ -1533,6 +1572,31 @@ function showPinOverlay(subtitle = "Enter 4-Digit Owner PIN to unlock", mode = "
   requestAnimationFrame(() => syncLiquidGlidingTabs(document.getElementById("pinLockOverlay")));
 }
 
+function lockAppFromHeader() {
+  tapHaptic();
+  playUiTick();
+  if (isStaffMode) {
+    showPinOverlay("Enter 4-Digit Owner PIN to unlock Owner Mode", "OWNER");
+    return;
+  }
+  const shop = getShop();
+  if (shop.appPin && shop.appPin.length === 4) {
+    showPinOverlay("Counter Locked • Owner (4-PIN) or Staff (6-Code)", "OWNER");
+    return;
+  }
+  openProfileModal("SETTINGS");
+  isUpiPinEditorOpen = true;
+  renderProfileModal();
+  setTimeout(() => {
+    const pinInp = document.getElementById("profilePinInput");
+    if (pinInp) {
+      pinInp.scrollIntoView({ behavior: "smooth", block: "center" });
+      pinInp.focus();
+    }
+  }, 160);
+  speak("Set a 4-digit PIN first to lock the app.");
+}
+
 function lockAppPinNow() {
   const shop = getShop();
   if (!shop.appPin || shop.appPin.length !== 4) {
@@ -1966,6 +2030,13 @@ function renderTopHeader() {
   document.getElementById("headerOrdersBtn").style.display = showOrdersPill ? "flex" : "none";
 
   document.getElementById("headerBackToShopBtn").className = "header-back-pill" + (activeViewName !== "shop" ? " show" : "");
+
+  const lockBtn = document.getElementById("headerLockBtn");
+  if (lockBtn) {
+    const hasPin = !!(shop.appPin && shop.appPin.length === 4);
+    lockBtn.classList.toggle("is-pin-active", hasPin || isStaffMode);
+    lockBtn.title = isStaffMode ? "Unlock Owner Mode" : (hasPin ? "Lock App Now" : "Set App Lock PIN");
+  }
 
   const rightPills = document.getElementById("headerRightPills");
   const holdPills = document.getElementById("headerHoldPills");
@@ -3575,11 +3646,13 @@ function openShopItemQuickModal(prodId) {
     </div>
   `;
 
-  // Staff Mode security: hide Quick Restock & Edit Product from staff (allow viewing & billing only)
-  const restockStrip = document.getElementById("quickRestockStrip");
-  if (restockStrip) restockStrip.style.display = isStaffMode ? "none" : "flex";
-  const editBtn = document.querySelector("#shopItemQuickModal .quick-edit-icon-btn");
+  // Staff Mode security: hide Edit & +Qty buttons from staff (allow viewing & billing only)
+  const editBtn = document.getElementById("quickItemEditBtn");
+  const qtyBtn = document.getElementById("quickItemAddQtyBtn");
+  const actionsWrap = document.querySelector("#shopItemQuickModal .quick-actions-minimal");
   if (editBtn) editBtn.style.display = isStaffMode ? "none" : "inline-flex";
+  if (qtyBtn) qtyBtn.style.display = isStaffMode ? "none" : "inline-flex";
+  if (actionsWrap) actionsWrap.classList.toggle("is-staff-only", !!isStaffMode);
 
   renderQuickItemStatsGrid(p);
   openModal("shopItemQuickModal");
@@ -3670,7 +3743,7 @@ function quickRestockActiveItem(delta) {
 }
 
 function promptCustomRestockActiveItem() {
-  if (!activeQuickItemId) return;
+  if (isStaffMode || !activeQuickItemId) return;
   const p = getShop().products.find(item => item.id === activeQuickItemId);
   if (!p) return;
   openAppConfirmModal({
@@ -3679,8 +3752,8 @@ function promptCustomRestockActiveItem() {
     inputMode: true,
     inputType: "number",
     defaultValue: "10",
-    placeholder: "Enter qty",
-    confirmText: "+ Add Stock",
+    placeholder: "Qty",
+    confirmText: "+ Stock",
     onConfirm: (raw) => {
       const val = parseFloat(raw);
       if (!isNaN(val) && val > 0) quickRestockActiveItem(val);
@@ -7985,7 +8058,7 @@ function renderBargainCustomCharges() {
           <span class="bargain-charge-name">${ch.name}</span>
         </div>
         <div class="bargain-charge-right">
-          <input type="number" step="0.01" inputmode="decimal" class="bargain-charge-input" placeholder="0" value="${curVal}" oninput="onBargainChargeInput('${ch.id}', this.value)" />
+          <input type="text" inputmode="decimal" class="bargain-charge-input" placeholder="0" value="${curVal}" onfocus="placeCaretAtEnd(this)" onclick="placeCaretAtEnd(this)" oninput="sanitizeDecimalInput(this); onBargainChargeInput('${ch.id}', this.value)" />
           <span id="bargainDelta_${ch.id}" class="bargain-charge-delta ${deltaCls}">${deltaTxt}</span>
         </div>
       </div>
@@ -11240,11 +11313,14 @@ function renderProfileModal() {
     cityEl.style.display = parts.length ? "block" : "none";
   }
 
+  const liveDaysLeft = computeLivePlanDaysLeft(shop);
   const planLabel = document.getElementById("activePlanLabel");
-  if (planLabel) planLabel.innerText = shop.planName || "Free trial active";
+  if (planLabel) {
+    const isTrialEnded = (!shop.planTier || shop.planTier === "TRIAL") && liveDaysLeft <= 0;
+    planLabel.innerText = isTrialEnded ? "Free trial ended" : (shop.planName || "Free trial active");
+  }
   const staffQuotaHint = document.getElementById("planStaffQuotaHint");
   if (staffQuotaHint) staffQuotaHint.innerText = `Staff limit: ${shop.maxStaffAllowed || 1} active device(s)`;
-  const liveDaysLeft = computeLivePlanDaysLeft(shop);
   const daysLeftEl = document.getElementById("trialDaysLeftVal");
   if (daysLeftEl) daysLeftEl.innerText = liveDaysLeft;
   renderPlanDotMatrix(liveDaysLeft, shop.planTier);
@@ -11255,19 +11331,22 @@ function renderProfileModal() {
     if (card) card.classList.toggle("active-plan", !isTrial && shop.planTier === tier);
   });
 
-  // Minimal Sound Mute Control
+  // Minimal Sound Pill Toggle (Matches Online Order & Loyalty Points)
+  const sndOn = !isAudioMuted;
+  const sndStrip = document.getElementById("soundSettingStrip");
   const sndBtn = document.getElementById("soundMuteIconBtn");
   const sndLabel = document.getElementById("soundMuteLabelText");
   applyColorPaletteUI();
   const langSel = document.getElementById("appLanguageSelect");
   if (langSel) langSel.value = activeAppLang;
+  if (sndStrip) sndStrip.className = "setting-row-modern" + (sndOn ? "" : " is-off");
   if (sndBtn) {
-    sndBtn.innerText = isAudioMuted ? "🔇" : "🔊";
-    sndBtn.className = "dark-icon-toggle" + (isAudioMuted ? " muted" : "");
+    sndBtn.className = "state-pill-toggle" + (sndOn ? " is-on" : "");
+    sndBtn.innerText = sndOn ? "ON" : "OFF";
   }
   if (sndLabel) {
-    sndLabel.innerText = isAudioMuted ? "Sound Mute" : "Sound";
-    sndLabel.style.color = isAudioMuted ? "var(--ink-muted)" : "var(--ink)";
+    sndLabel.innerText = t("set_sound", "Sound");
+    sndLabel.style.color = "";
   }
 
   // Minimal Online Order Toggle
@@ -11292,10 +11371,15 @@ function renderProfileModal() {
   const gstRateSel = document.getElementById("shopDefaultGstRate");
   if (gstRateSel) gstRateSel.value = String(shop.defaultGstRate || 5);
 
-  // Loyalty Points Toggle
+  // Loyalty Points Pill Toggle (Exact visual match with Online Order OFF/ON state!)
   const loyOn = !!shop.loyaltyEnabled;
-  const loySel = document.getElementById("loyaltyEnabledSelect");
-  if (loySel) loySel.value = loyOn ? "ON" : "OFF";
+  const loyStrip = document.getElementById("loyaltySettingStrip");
+  const loyBtn = document.getElementById("loyaltyToggleBtn");
+  if (loyStrip) loyStrip.className = "setting-row-modern stacked" + (loyOn ? "" : " is-off");
+  if (loyBtn) {
+    loyBtn.className = "state-pill-toggle" + (loyOn ? " is-on" : "");
+    loyBtn.innerText = loyOn ? "ON" : "OFF";
+  }
   const loyRow = document.getElementById("loyaltyFieldsRow");
   if (loyRow) loyRow.style.display = loyOn ? "grid" : "none";
   const loySpend = document.getElementById("loyaltySpendInput");
@@ -11303,7 +11387,7 @@ function renderProfileModal() {
   const loyPts = document.getElementById("loyaltyEarnPtsInput");
   if (loyPts) loyPts.value = shop.loyaltyEarnPts || 2;
 
-  // Clean App Lock (4-Digit PIN) Summary + Lock Now / Remove Buttons
+  // Clean App Lock (4-Digit PIN) Summary + Lock Now / Change PIN / Remove Buttons
   const hasPin = !!(shop.appPin && shop.appPin.length === 4);
   const pinInp = document.getElementById("profilePinInput");
   if (pinInp) pinInp.value = shop.appPin || "";
@@ -11311,6 +11395,8 @@ function renderProfileModal() {
   if (upiSum) upiSum.innerText = hasPin ? "PIN: Active (4-Digit Lock)" : "PIN: Not Set";
   const lockNowBtn = document.getElementById("settingsLockNowBtn");
   if (lockNowBtn) lockNowBtn.style.display = hasPin ? "inline-flex" : "none";
+  const setPinBtn = document.getElementById("settingsSetPinBtn");
+  if (setPinBtn) setPinBtn.innerText = hasPin ? "Change PIN" : "Set PIN";
   const removePinBtn = document.getElementById("removePinBtn");
   if (removePinBtn) removePinBtn.style.display = hasPin ? "inline-flex" : "none";
   const upiBox = document.getElementById("upiPinEditorBox");
@@ -11343,12 +11429,13 @@ function renderProfileModal() {
   }
   const qrUpiBtn = document.getElementById("billQrUpiQuickBtn");
   if (qrUpiBtn) {
+    const miniEditSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`;
     if (hasValidStoreUpi()) {
       qrUpiBtn.className = "bill-qr-upi-link has-upi";
-      qrUpiBtn.innerText = "UPI: " + (shop.upiId || "").trim();
+      qrUpiBtn.innerHTML = `${miniEditSvg}<span>${escapeHtml((shop.upiId || "").trim())}</span>`;
     } else {
       qrUpiBtn.className = "bill-qr-upi-link";
-      qrUpiBtn.innerText = "+ Set UPI ID";
+      qrUpiBtn.innerHTML = `<span>+ Set UPI ID</span>`;
     }
   }
 
@@ -11421,7 +11508,6 @@ function openEditStoreProfileModal() {
   if (upi) upi.value = shop.upiId || "";
 
   openModal("editStoreProfileModal");
-  setTimeout(() => nm?.focus(), 140);
 }
 
 function saveStoreProfileModal() {
@@ -11496,9 +11582,17 @@ function saveGstSettings() {
   playAddChime();
 }
 
+function toggleLoyaltyMinimal() {
+  const shop = getShop();
+  shop.loyaltyEnabled = !shop.loyaltyEnabled;
+  saveState();
+  renderProfileModal();
+  renderBilling();
+  playUiTick();
+}
+
 function saveLoyaltySettings() {
   const shop = getShop();
-  shop.loyaltyEnabled = document.getElementById("loyaltyEnabledSelect").value === "ON";
   shop.loyaltySpendPerPoint = Math.max(1, Number(document.getElementById("loyaltySpendInput").value) || 100);
   shop.loyaltyEarnPts = Math.max(1, Number(document.getElementById("loyaltyEarnPtsInput").value) || 2);
   saveState();
@@ -11519,6 +11613,7 @@ function saveShopUpiAndPin() {
     shop.appPin = pinVal;
     isUpiPinEditorOpen = false;
     saveState();
+    renderTopHeader();
     renderProfileModal();
     playAddChime();
     speak("4-digit App PIN saved.");
@@ -11536,6 +11631,7 @@ function clearShopAppPin() {
     shop.appPin = "";
     isUpiPinEditorOpen = false;
     saveState();
+    renderTopHeader();
     renderProfileModal();
     playUndoTone();
     speak("App PIN removed.");
@@ -12889,7 +12985,7 @@ async function loadLanguagePack(lang) {
   if (i18nLoadedPacks[lang] && Object.keys(i18nLoadedPacks[lang]).length > 0) return true;
 
   // 1. Try instant offline localStorage cache first (0ms)
-  const cacheKey = "dukaanLangPack_v45_" + lang;
+  const cacheKey = "dukaanLangPack_v46_" + lang;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -12903,7 +12999,7 @@ async function loadLanguagePack(lang) {
 
   // 2. Lazy-fetch ONLY the chosen ~5KB language JSON file on demand
   try {
-    const resp = await fetch(`./lang/${lang}.json?v=45`, { cache: "default" });
+    const resp = await fetch(`./lang/${lang}.json?v=46`, { cache: "default" });
     if (!resp.ok) return false;
     const data = await resp.json();
     if (data && typeof data === "object" && Object.keys(data).length > 0) {
@@ -13590,7 +13686,7 @@ window.addEventListener("pagehide", releaseLiveHardwareOnBackground);
 
 // Real HTTPS/localhost Service Worker (sw.js) for true offline PWA caching
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("./sw.js?v=45").catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=46").catch(() => {});
 }
 
 const urlParams = new URLSearchParams(window.location.search);
@@ -13600,6 +13696,10 @@ const staffParam = urlParams.get("staff");
 if (storeParam && storeParam.replace(/\D/g, "").length >= 10) {
   initPublicCustomerStore(storeParam.replace(/\D/g, ""));
 } else {
+  if (appState && appState.shop && appState.shop._needsExpiryPersist) {
+    delete appState.shop._needsExpiryPersist;
+    if (appState.shop.isRegistered) saveState();
+  }
   restoreCartDraft();
   initLiquidGlassInteractions();
   renderAll();
