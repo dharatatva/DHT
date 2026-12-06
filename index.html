@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>DukaanSathi - Saral Vyapaar App</title>
   <link rel="manifest" href='data:application/manifest+json,{"name":"DukaanSathi - Saral Vyapaar","short_name":"DukaanSathi","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#059669","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23059669%22/><text y=%22.9em%22 font-size=%2268%22 x=%2214%22>🏪</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
-  <link rel="stylesheet" href="style.css?v=39" />
+  <link rel="stylesheet" href="style.css?v=40" />
 </head>
 <body data-category="KIRANA" data-theme="solar">
 
@@ -255,7 +255,7 @@
   </div>
 
   <!-- Non-Dismissible Dark Overlay for Spotlight Calculator (Closes ONLY via X button) -->
-  <div id="spotlightDarkLayer" class="spotlight-dark-layer"></div>
+  <div id="spotlightDarkLayer" class="spotlight-dark-layer" onclick="onSpotlightDarkLayerClick()"></div>
 
   <!-- Soundbox Visual Toast -->
   <div id="soundboxBanner" class="soundbox-banner">
@@ -589,21 +589,8 @@
     </button>
   </div>
 
-  <!-- CLEAN MINIMAL BOTTOM CHECKOUT DOCK (Voice Chip + Floating Points Card + Premium Checkout Bar ONLY) -->
+  <!-- CLEAN MINIMAL BOTTOM CHECKOUT DOCK (Floating Points Card + Single-Line Status Row + Premium Checkout Bar) -->
   <div id="billingBottomDock" class="bill-bottom-dock" style="display:none;">
-    <!-- Minimal 1-Line Live Voice Pill (No Bulky Frequency Bar) -->
-    <div id="liveVoiceStrip" class="bill-voice-chip v39-voice-pill">
-      <div class="v39-voice-left">
-        <span class="lg-wave-bud-dot" aria-hidden="true"></span>
-        <span id="liveVoiceStatusText" class="v39-voice-text">Sun raha hoon... bolein</span>
-      </div>
-      <div class="v39-voice-right">
-        <span id="liveVoiceTimer" class="lg-wave-timer">0:00</span>
-        <button type="button" class="v39-voice-done" onclick="stopDirectVoiceBilling()">Done</button>
-      </div>
-      <span id="liveVoiceWaveBars" style="display:none;" aria-hidden="true"></span>
-    </div>
-
     <!-- Clean Floating Loyalty Points Glass Card (Opens ONLY on Pts tap) -->
     <div id="loyaltyCheckoutStrip" class="loyalty-card-modern">
       <div class="loyalty-card-input-wrap">
@@ -621,16 +608,29 @@
       </div>
     </div>
 
-    <!-- Optional Floating Loyalty Points Pill (Shows ONLY when Loyalty ON + Cart >= 1) -->
-    <div id="mpPtsFloatRow" class="mp-pts-float-row" style="display:none;">
-      <button type="button" id="checkoutPtsToggleBtn" class="pts-mini-pill mp-pts-chip" style="display:none;" onclick="toggleLoyaltyDrawerStrip()" title="Loyalty Points">
+    <!-- Single-Line Unified Status Row: [ Loyalty Pts ] + [ Voice Pill ] ALWAYS locked to the EXACT same horizontal line -->
+    <div id="mpPtsFloatRow" class="mp-pts-float-row v40-dock-status-row" style="display:none;">
+      <button type="button" id="checkoutPtsToggleBtn" class="pts-mini-pill mp-pts-chip v40-pts-chip" style="display:none;" onclick="toggleLoyaltyDrawerStrip()" title="Loyalty Points">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="20 12 20 22 4 22 4 12"></polyline>
           <rect x="2" y="7" width="20" height="5"></rect>
           <line x1="12" y1="22" x2="12" y2="7"></line>
         </svg>
-        <span>Loyalty Pts</span>
+        <span id="checkoutPtsLabel" class="v40-pts-label">Loyalty Pts</span>
       </button>
+
+      <!-- Minimal 1-Line Live Voice Pill (Same Line, Right After Loyalty Pts) -->
+      <div id="liveVoiceStrip" class="bill-voice-chip v39-voice-pill v40-voice-inline">
+        <div class="v39-voice-left">
+          <span class="lg-wave-bud-dot" aria-hidden="true"></span>
+          <span id="liveVoiceStatusText" class="v39-voice-text">Sun raha hoon... bolein</span>
+        </div>
+        <div class="v39-voice-right">
+          <span id="liveVoiceTimer" class="lg-wave-timer">0:00</span>
+          <button type="button" class="v39-voice-done" onclick="stopDirectVoiceBilling()">Done</button>
+        </div>
+        <span id="liveVoiceWaveBars" style="display:none;" aria-hidden="true"></span>
+      </div>
     </div>
 
     <!-- Floating Total Glass Bud (Rises smoothly when Pay expands so Total stays big, bold & crystal clear!) -->
@@ -2935,6 +2935,6 @@
   </div>
 </div>
 
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>
