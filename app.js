@@ -3564,14 +3564,29 @@ function toggleTopSplitScanner() {
   else openTopSplitScanner();
 }
 
+const TOP_SCANNER_ICON_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="8" x2="7" y2="16"></line><line x1="11" y1="8" x2="11" y2="16"></line><line x1="15" y1="8" x2="15" y2="16"></line><line x1="17" y1="8" x2="17" y2="16"></line></svg>`;
+const TOP_SCANNER_CLOSE_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+
+function syncTopScannerFabAndFocus(isOpen) {
+  const billView = document.getElementById("view-billing");
+  const btn = document.getElementById("toggleTopScannerBtn");
+  if (billView) billView.classList.toggle("scanner-focus-mode", !!isOpen);
+  if (btn) {
+    btn.classList.toggle("scanning-active", !!isOpen);
+    btn.innerHTML = isOpen ? TOP_SCANNER_CLOSE_SVG : TOP_SCANNER_ICON_SVG;
+    btn.title = isOpen ? "Scanner Band Karein" : "Unified Barcode / AI Scan";
+    btn.setAttribute("aria-label", isOpen ? "Close Scanner" : "Scan Product");
+  }
+}
+
 function openTopSplitScanner() {
   closeHybridScanner();
   prewarmBillingAiVision();
   resetTopBillQuickSnapUI();
   const box = document.getElementById("topSplitScannerBox");
-  const btn = document.getElementById("toggleTopScannerBtn");
   if (box) box.style.display = "flex";
-  if (btn) btn.classList.add("scanning-active");
+  syncTopScannerFabAndFocus(true);
+  try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
   startTopBillUnifiedEngine(1);
 }
 
@@ -3627,9 +3642,8 @@ function closeTopSplitScanner() {
   resetTopBillQuickSnapUI();
   stopTopBillUnifiedEnginesOnly();
   const box = document.getElementById("topSplitScannerBox");
-  const btn = document.getElementById("toggleTopScannerBtn");
   if (box) box.style.display = "none";
-  if (btn) btn.classList.remove("scanning-active");
+  syncTopScannerFabAndFocus(false);
 }
 
 async function toggleTopScannerTorch() {
@@ -5564,8 +5578,53 @@ function showCalcVoiceStrip(text, state = "listening", autoHideMs = 0) {
   }
 }
 
+let calcHeaderUndoTimer = null;
+
+function hideCalcHeaderUndoPill() {
+  clearTimeout(calcHeaderUndoTimer);
+  const btn = document.getElementById("calcHeaderUndoBtn");
+  if (btn) btn.style.display = "none";
+}
+
+function showCalcHeaderUndoPill(autoHideMs = 3500) {
+  const btn = document.getElementById("calcHeaderUndoBtn");
+  if (!btn) return;
+  clearTimeout(calcHeaderUndoTimer);
+  if (!calcVoiceAddedUids.length) {
+    btn.style.display = "none";
+    return;
+  }
+  btn.style.display = "inline-flex";
+  if (autoHideMs > 0) {
+    calcHeaderUndoTimer = setTimeout(() => {
+      btn.style.display = "none";
+    }, autoHideMs);
+  }
+}
+
+function undoLastCalcManualEntry() {
+  if (!calcVoiceAddedUids.length) {
+    hideCalcHeaderUndoPill();
+    return;
+  }
+  tapHaptic();
+  playUndoTone();
+  const uid = calcVoiceAddedUids.pop();
+  const idx = cart.findIndex(c => c.uid === uid);
+  if (idx !== -1) {
+    cart.splice(idx, 1);
+    renderBilling();
+  }
+  if (calcVoiceAddedUids.length > 0) {
+    showCalcHeaderUndoPill(3200);
+  } else {
+    hideCalcHeaderUndoPill();
+  }
+}
+
 function openKachchaCalc(isDirect) {
   stopCalcVoice(false);
+  hideCalcHeaderUndoPill();
   calcDirectCheckout = isDirect;
   calcStr = "";
   calcMultiplier = null;
@@ -5600,6 +5659,7 @@ function openKachchaCalc(isDirect) {
 
 function closeSpotlightCalc() {
   stopCalcVoice(false);
+  hideCalcHeaderUndoPill();
   document.body.classList.remove("calc-spotlight-open");
   closeModal("calcModal");
 }
@@ -6417,9 +6477,8 @@ function confirmCalc(mode) {
       document.getElementById("calcCustomNameInput").value = "";
     }
     refreshCalcScreen();
-    const lineAmt = round2Money(unitPrice * qty);
-    const detail = qty !== 1 ? `${qty} × ₹${unitPrice} = ₹${lineAmt}` : `₹${lineAmt}`;
-    showCalcVoiceStrip(`✅ Added: ${name} (${detail}) • Parchi: ${cart.length}`, "done", 2800);
+    // Clean header Undo pill only — NEVER pop the black voice audio chamber on manual keypad + Add!
+    showCalcHeaderUndoPill(3500);
     return;
   }
   if (mode === "DONE") {
@@ -7257,14 +7316,14 @@ function openProductModal(id = null, code = "", scanMeta = null) {
     tempProdAiEmb = p.aiEmb || null;
     document.getElementById("prodPhotoPreview").innerHTML = p.photo ? `<img src="${p.photo}" />` : PROD_PHOTO_PLACEHOLDER_HTML;
 
-    if (actionsRow) actionsRow.className = "prod-save-actions single-col";
+    const holdDelBtn = document.getElementById("prodHoldDeleteBtn");
+    if (holdDelBtn) holdDelBtn.style.display = isStaffMode ? "none" : "inline-flex";
+    if (actionsRow) actionsRow.className = isStaffMode ? "prod-save-actions single-col" : "prod-save-actions is-edit-split";
     if (saveNextBtn) saveNextBtn.style.display = "none";
-    if (saveDoneLbl) saveDoneLbl.innerText = "Update Item";
-    const dangerZone = document.getElementById("prodEditDangerZone");
-    if (dangerZone) dangerZone.style.display = isStaffMode ? "none" : "flex";
+    if (saveDoneLbl) saveDoneLbl.innerText = "Update";
   } else {
-    const dangerZone = document.getElementById("prodEditDangerZone");
-    if (dangerZone) dangerZone.style.display = "none";
+    const holdDelBtn = document.getElementById("prodHoldDeleteBtn");
+    if (holdDelBtn) holdDelBtn.style.display = "none";
     document.getElementById("prodModalHeading").innerText = "Add Product";
     document.getElementById("prodNameInput").value = (scanMeta && scanMeta.autoName) ? scanMeta.autoName : "";
     document.getElementById("prodSellInput").value = (scanMeta && scanMeta.autoSell) ? scanMeta.autoSell : "";
@@ -7323,7 +7382,8 @@ function openProductModal(id = null, code = "", scanMeta = null) {
     }, 180);
   } else if (scanMeta && scanMeta.dataFound) {
     setTimeout(() => document.getElementById("prodSellInput").focus(), 160);
-  } else if (!scanMeta || !scanMeta.checkingOnline) {
+  } else if (!id && (!scanMeta || !scanMeta.checkingOnline)) {
+    // Auto-focus keyboard ONLY when adding a new product — never jump keyboard when opening Edit Product!
     setTimeout(() => document.getElementById("prodNameInput").focus(), 140);
   }
 }
@@ -8940,7 +9000,9 @@ function renderSalesDataSheet() {
     }
   }
 
+  const salesActsBar = document.getElementById("salesActionsBar");
   const gstBtn = document.getElementById("gstCaReportBtn");
+  if (salesActsBar) salesActsBar.style.display = shop.gstEnabled ? "flex" : "none";
   if (gstBtn) gstBtn.style.display = shop.gstEnabled ? "inline-flex" : "none";
   renderSalesStockValueStrip();
 
@@ -10632,6 +10694,7 @@ function openTop50Modal(initialTab = "SELLING") {
   activeInsightsTab = (isStaffMode && initialTab === "PROFIT") ? "SELLING" : initialTab;
   renderStoreInsightsModal();
   openModal("top50Modal");
+  requestAnimationFrame(() => syncLiquidGlidingTabs(document.getElementById("top50Modal")));
 }
 
 function switchInsightsTab(tab) {
@@ -10685,7 +10748,7 @@ function renderStoreInsightsModal() {
 
   // Tabs visibility & active state
   const profTab = document.getElementById("insightTabProfit");
-  if (profTab) profTab.style.display = isStaffMode ? "none" : "inline-flex";
+  if (profTab) profTab.style.display = isStaffMode ? "none" : "flex";
   const tabBar = document.getElementById("insightsTabBar");
   if (tabBar) tabBar.style.gridTemplateColumns = isStaffMode ? "repeat(2, 1fr)" : "repeat(3, 1fr)";
 
@@ -11824,8 +11887,8 @@ function renderPlanDotMatrix(daysLeft, planTier) {
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v37';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=37', './app.js?v=37']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v38';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=38', './app.js?v=38']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
