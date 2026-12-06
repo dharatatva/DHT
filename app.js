@@ -184,18 +184,20 @@ function playTone(freq, dur = 0.14, vol = 0.08, delay = 0, wave = "sine") {
   } catch (e) {}
 }
 
-const playUiTick = () => playTone(620, 0.06, 0.04, 0, "sine");
+const playUiTick = () => playTone(620, 0.055, 0.038, 0, "sine");
+// Crisp, soothing retail POS scanner ping (warm supermarket beep without harshness)
+const playRetailScanBeep = (freq = 2180, dur = 0.095, vol = 0.085) => {
+  playTone(freq, dur, vol, 0, "sine");
+  playTone(freq * 1.5, dur * 0.65, vol * 0.18, 0.008, "sine");
+};
 const playAddChime = () => {
-  playTone(587.33, 0.14, 0.08, 0, "sine");
-  playTone(880, 0.17, 0.08, 0.07, "sine");
+  playRetailScanBeep(1960, 0.085, 0.075);
 };
 const playMarimbaScanMatch = () => {
-  playTone(659.25, 0.11, 0.075, 0, "sine");
-  playTone(987.77, 0.16, 0.075, 0.06, "sine");
+  playRetailScanBeep(2240, 0.095, 0.09);
 };
 const playRepeatScanChime = () => {
-  playTone(783.99, 0.1, 0.07, 0, "sine");
-  playTone(1174.66, 0.15, 0.07, 0.055, "sine");
+  playRetailScanBeep(2420, 0.085, 0.085);
 };
 const playAttentionBell = () => {
   playTone(783.99, 0.15, 0.085, 0, "sine");
@@ -503,35 +505,55 @@ function openMediaVaultDb() {
   return dsMediaDbPromise;
 }
 
+let mediaHydrationDone = false;
+
 async function persistProductMediaToIdb(shop) {
   const idb = await openMediaVaultDb();
   if (!idb || !shop || !Array.isArray(shop.products)) return;
   try {
     const tx = idb.transaction("media", "readwrite");
     const store = tx.objectStore("media");
-    const activeIds = new Set();
+    const keepIds = new Set();
     shop.products.forEach(p => {
       if (!p || !p.id) return;
-      const hasRealPhoto = typeof p.photo === "string" && p.photo.length > 0 && !p.photo.startsWith("idb:");
+      const isIdbRef = typeof p.photo === "string" && p.photo.startsWith("idb:");
+      const hasRealPhoto = typeof p.photo === "string" && p.photo.length > 0 && !isIdbRef;
       const hasAi = Array.isArray(p.aiEmb) && p.aiEmb.length > 0;
-      if (hasRealPhoto || hasAi) {
-        activeIds.add(p.id);
-        store.put({ id: p.id, photo: hasRealPhoto ? p.photo : "", aiEmb: hasAi ? p.aiEmb : null });
+      // CRITICAL: Never treat unhydrated "idb:..." pointers as deleted! Preserve them in IndexedDB.
+      if (isIdbRef) {
+        keepIds.add(p.id);
+        return;
+      }
+      if (hasRealPhoto) {
+        keepIds.add(p.id);
+        store.put({ id: p.id, photo: p.photo, aiEmb: hasAi ? p.aiEmb : null });
+      } else if (hasAi) {
+        keepIds.add(p.id);
+        const existingReq = store.get(p.id);
+        existingReq.onsuccess = () => {
+          const prev = existingReq.result || {};
+          store.put({ id: p.id, photo: prev.photo || "", aiEmb: p.aiEmb });
+        };
       }
     });
-    // Clean up deleted/removed product photos in background
-    const keysReq = store.getAllKeys();
-    keysReq.onsuccess = () => {
-      (keysReq.result || []).forEach(k => {
-        if (!activeIds.has(k)) store.delete(k);
-      });
-    };
+    // Only purge orphaned/removed photos AFTER initial boot hydration has safely completed!
+    if (mediaHydrationDone) {
+      const keysReq = store.getAllKeys();
+      keysReq.onsuccess = () => {
+        (keysReq.result || []).forEach(k => {
+          if (!keepIds.has(k)) store.delete(k);
+        });
+      };
+    }
   } catch (e) {}
 }
 
 async function hydrateMediaFromIdb() {
   const idb = await openMediaVaultDb();
-  if (!idb) return;
+  if (!idb) {
+    mediaHydrationDone = true;
+    return;
+  }
   try {
     const records = await new Promise((resolve) => {
       const tx = idb.transaction("media", "readonly");
@@ -556,11 +578,22 @@ async function hydrateMediaFromIdb() {
         hydrated = true;
       }
     });
+    // Also hydrate any active cart items referencing hydrated products
+    (cart || []).forEach(c => {
+      const rec = c && c.id ? map[c.id] : null;
+      if (rec && rec.photo && (!c.photo || c.photo.startsWith("idb:"))) {
+        c.photo = rec.photo;
+        hydrated = true;
+      }
+    });
     if (hydrated) {
       if (activeViewName === "shop") renderMyShopCatalog();
       else if (activeViewName === "billing") renderBilling();
     }
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    mediaHydrationDone = true;
+  }
 }
 
 /* ==================== 3. 8 MULTI-BUSINESS PRESETS (WITH isDemo FLAG) & SINGLE-STORE MODEL ==================== */
@@ -968,7 +1001,7 @@ async function syncToCloud() {
 
 function exportStoreJsonBackup() {
   const shop = getShop();
-  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 46, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
+  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 47, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
   const blob = new Blob([payload], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1627,8 +1660,19 @@ function checkPinCooldown(subElId) {
   return false;
 }
 
+function triggerPinDotsShake(dotsId) {
+  const row = document.getElementById(dotsId);
+  if (!row) return;
+  row.classList.remove("is-shake");
+  void row.offsetWidth;
+  row.classList.add("is-shake");
+  setTimeout(() => row.classList.remove("is-shake"), 360);
+}
+
 function recordPinFailure(subElId, baseMsg) {
   pinFailedAttempts++;
+  if (navigator.vibrate) navigator.vibrate([24, 40, 24]);
+  triggerPinDotsShake(subElId === "deletePinSubtitle" ? "deletePinDotsDisplay" : "pinDotsDisplay");
   const el = document.getElementById(subElId);
   if (pinFailedAttempts >= 5) {
     pinFailedAttempts = 0;
@@ -1642,6 +1686,7 @@ function recordPinFailure(subElId, baseMsg) {
 
 function pressPinKey(d) {
   if (checkPinCooldown("pinLockSubtitle")) return;
+  tapHaptic();
   playUiTick();
   const maxLen = pinLockMode === "STAFF" ? 6 : 4;
   if (pinBuffer.length >= maxLen) return;
@@ -1792,12 +1837,14 @@ async function verifyAndLoginStaffCode(code, fromDirectLink = false, inlineHintI
 }
 
 function clearPinInput() {
+  tapHaptic();
   playUiTick();
   pinBuffer = "";
   updatePinDots();
 }
 
 function backspacePinKey() {
+  tapHaptic();
   playUiTick();
   if (!pinBuffer.length) return;
   pinBuffer = pinBuffer.slice(0, -1);
@@ -3577,9 +3624,16 @@ function renderQuickItemStatsGrid(p) {
     `;
   } else {
     statsGrid.className = "quick-stats-grid";
+    const plusSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`;
     statsGrid.innerHTML = `
       <div class="quick-stat-box rate-box"><small>Rate</small><strong>₹${p.sell}/${p.unit}</strong></div>
-      <div class="quick-stat-box ${isLow ? 'low-box' : ''}"><small>Stock</small><strong>${p.stock} ${p.unit}</strong></div>
+      <div class="quick-stat-box stock-box ${isLow ? 'low-box' : ''}" onclick="promptCustomRestockActiveItem()" title="Add Stock Quantity">
+        <div class="quick-buy-head">
+          <small>Stock</small>
+          <button type="button" class="quick-stock-plus-btn" onclick="event.stopPropagation(); promptCustomRestockActiveItem()" title="Add Stock" aria-label="Add Stock">${plusSvg}</button>
+        </div>
+        <strong>${p.stock} ${p.unit}</strong>
+      </div>
       <div class="quick-stat-box buy-box buy-stat-box" onclick="toggleQuickBuyPriceReveal(event)" title="Buy Price Dekhein / Chhupayein">
         <div class="quick-buy-head buy-stat-head">
           <small>Buy Price</small>
@@ -3646,12 +3700,10 @@ function openShopItemQuickModal(prodId) {
     </div>
   `;
 
-  // Staff Mode security: hide Edit & +Qty buttons from staff (allow viewing & billing only)
+  // Staff Mode security: hide Edit button from staff (allow viewing & billing only)
   const editBtn = document.getElementById("quickItemEditBtn");
-  const qtyBtn = document.getElementById("quickItemAddQtyBtn");
   const actionsWrap = document.querySelector("#shopItemQuickModal .quick-actions-minimal");
   if (editBtn) editBtn.style.display = isStaffMode ? "none" : "inline-flex";
-  if (qtyBtn) qtyBtn.style.display = isStaffMode ? "none" : "inline-flex";
   if (actionsWrap) actionsWrap.classList.toggle("is-staff-only", !!isStaffMode);
 
   renderQuickItemStatsGrid(p);
@@ -3819,6 +3871,7 @@ function openOwnerPinVerifyModal(title, subtitle, onSuccess) {
 
 function pressDeletePinKey(d) {
   if (checkPinCooldown("deletePinSubtitle")) return;
+  tapHaptic();
   playUiTick();
   if (deletePinBuffer.length >= 4) return;
   deletePinBuffer += d;
@@ -3845,12 +3898,14 @@ function pressDeletePinKey(d) {
 }
 
 function clearDeletePinInput() {
+  tapHaptic();
   playUiTick();
   deletePinBuffer = "";
   updateDeletePinDots();
 }
 
 function backspaceDeletePinKey() {
+  tapHaptic();
   playUiTick();
   if (!deletePinBuffer.length) return;
   deletePinBuffer = deletePinBuffer.slice(0, -1);
@@ -7602,7 +7657,7 @@ function renderParchiAndCheckout() {
         </div>
       `;
     }).join("");
-    parchi.innerHTML = `<div class="parchi-header-strip"><span class="section-tag">${t("bill_items", "BILL ITEMS")} (${cart.length})</span>${modeToggleHtml}<button type="button" class="saaf-mini-btn" onclick="clearCart()">${t("btn_clear", "Clear")}</button></div>${rowsHtml}`;
+    parchi.innerHTML = `<div class="parchi-header-strip"><span class="section-tag">${t("bill_items", "BILL ITEMS")} (${cart.length})</span>${modeToggleHtml}<div class="parchi-head-actions"><button type="button" class="parchi-viewall-btn" onclick="openFullBillDrawer()">View All</button><button type="button" class="saaf-mini-btn" onclick="clearCart()">${t("btn_clear", "Clear")}</button></div></div>${rowsHtml}`;
     newlyAddedUid = null;
   }
   syncBillingStatusRow();
@@ -7648,6 +7703,69 @@ function renderParchiAndCheckout() {
   const origEl = document.getElementById("cartOrigTotalDisplay");
   if (bd.subtotal > finalTotal) { origEl.style.display = "inline"; origEl.innerText = "₹ " + bd.subtotal; }
   else origEl.style.display = "none";
+
+  // Keep Full-Height View All Bill Drawer live-synced whenever open
+  const fullMod = document.getElementById("fullBillDrawerModal");
+  if (fullMod && fullMod.classList.contains("open")) {
+    if (cart.length === 0) closeModal("fullBillDrawerModal");
+    else renderFullBillDrawer();
+  }
+}
+
+function openFullBillDrawer() {
+  if (!cart.length) return;
+  tapHaptic();
+  playUiTick();
+  renderFullBillDrawer();
+  openModal("fullBillDrawerModal");
+}
+
+function renderFullBillDrawer() {
+  const listEl = document.getElementById("fullBillItemsList");
+  const cntEl = document.getElementById("fullBillCountBadge");
+  const totEl = document.getElementById("fullBillTotalVal");
+  const subEl = document.getElementById("fullBillSubHint");
+  if (!listEl) return;
+
+  if (cntEl) cntEl.innerText = String(cart.length);
+  const bd = computeCartBillingBreakdown();
+  if (totEl) totEl.innerText = "₹ " + formatInrAmount(bd.finalTotal);
+  if (subEl) {
+    const qtySum = Math.round(cart.reduce((s, i) => s + (i.isExchange ? 0 : (Number(i.qty) || 0)), 0) * 100) / 100;
+    subEl.innerText = `${cart.length} item${cart.length === 1 ? "" : "s"} • Qty ${qtySum}`;
+  }
+
+  if (!cart.length) {
+    listEl.innerHTML = `<div class="parchi-empty">Bill is empty.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = cart.map((item, idx) => {
+    const lineTotal = Math.round(item.sell * item.qty * 10) / 10;
+    const exCls = item.isExchange ? " exchange-row" : "";
+    const hasThumb = item.photo && typeof item.photo === "string" && !item.photo.startsWith("idb:");
+    const thumb = hasThumb ? `<img src="${item.photo}" alt="" />` : (item.emoji || '📦');
+    const unitLbl = item.unit || "Pcs";
+    const rateTag = `${item.isExchange ? 'Return • ' : ''}₹${Math.abs(item.sell)} / ${escapeHtml(unitLbl)}`;
+    return `
+      <div class="parchi-row${exCls}">
+        <div class="parchi-item-tap" onclick="openEditCartItem(${idx})">
+          <div class="parchi-thumb">${thumb}</div>
+          <div class="parchi-name-col">
+            <span class="parchi-name-text">${item.isExchange ? '↩ ' : ''}${escapeHtml(item.name)}</span>
+            <span class="parchi-unit-rate">${rateTag}</span>
+          </div>
+        </div>
+        <div class="qty-stepper">
+          <button type="button" onclick="changeCartQty(${idx}, -1)">−</button>
+          <span>${item.qty}</span>
+          <button type="button" onclick="changeCartQty(${idx}, 1)">+</button>
+        </div>
+        <div class="parchi-price">${item.isExchange ? '-₹' + Math.abs(lineTotal) : '₹' + lineTotal}</div>
+        <button type="button" class="del-only-btn" onclick="removeCartItem(${idx})" aria-label="Remove Item">${MINI_TRASH_SVG}</button>
+      </div>
+    `;
+  }).join("");
 }
 
 // Product Grid Builder (called ONLY on search, catalog change, or full view refresh!)
@@ -7839,6 +7957,14 @@ const BILL_CHARGE_OP_META = {
 
 function round2Money(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function formatInrAmount(n) {
+  const num = round2Money(n);
+  const isInt = Math.abs(num - Math.round(num)) < 0.005;
+  return num.toLocaleString("en-IN", isInt
+    ? { maximumFractionDigits: 0 }
+    : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function getCartOriginalSubtotal() {
@@ -10332,7 +10458,7 @@ function renderSalesDataSheet() {
       <div class="sales-bill-card">
         <div class="sales-bill-main" onclick="openBillReceiptById('${safeBid}')">
           <div class="sales-bill-top">
-            <span class="sales-bill-amt">₹${b.total}</span>
+            <span class="sales-bill-amt">₹${formatInrAmount(b.total)}</span>
             <span class="sales-bill-no">${escapeHtml(b.billNo || "")}</span>
             <span class="sales-mode-tag ${modeCls}">${modeText}</span>
           </div>
@@ -12400,11 +12526,24 @@ function toggleProfitMask() { if (!isStaffMode) { appState.hideProfit = !appStat
 function openShareStoreModal() { document.getElementById("shareDirectPhoneInput").value = ""; openModal("shareStoreModal"); }
 const getPublicStoreUrl = () => `${window.location.href.split("?")[0]}?store=${OWNER_PHONE}`;
 function shareStoreToDirectNumber() {
-  const num = document.getElementById("shareDirectPhoneInput").value.replace(/\D/g, "");
-  if (num.length < 10) return;
+  const inp = document.getElementById("shareDirectPhoneInput");
+  const num = (inp ? inp.value : "").replace(/\D/g, "");
+  const msg = `🛒 *${getShop().name}* - Online Catalog:\n${getPublicStoreUrl()}`;
+  if (!num.length) {
+    closeModal("shareStoreModal");
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    return;
+  }
+  if (num.length < 10) {
+    playUndoTone();
+    speak("Enter a 10-digit mobile number, or leave it blank to pick any contact on WhatsApp.");
+    if (inp) inp.focus();
+    return;
+  }
   autoUpsertCustomer(num);
   saveState();
-  window.open(`https://wa.me/91${num}?text=${encodeURIComponent(`🛒 *${getShop().name}* - Online Catalog:\n${getPublicStoreUrl()}`)}`, "_blank");
+  closeModal("shareStoreModal");
+  window.open(`https://wa.me/91${num}?text=${encodeURIComponent(msg)}`, "_blank");
 }
 function shareStoreToWhatsAppGroup() { window.open(`https://wa.me/?text=${encodeURIComponent(`🛒 *${getShop().name}* - Online Catalog:\n${getPublicStoreUrl()}`)}`, "_blank"); }
 
@@ -12514,6 +12653,9 @@ function openModal(id) {
     if (currentOpen.id === "shopItemQuickModal" && id === "appConfirmModal") {
       if (!parentModalStack.includes("shopItemQuickModal")) parentModalStack.push("shopItemQuickModal");
     }
+    if (currentOpen.id === "fullBillDrawerModal" && (id === "editCartItemModal" || id === "appConfirmModal")) {
+      if (!parentModalStack.includes("fullBillDrawerModal")) parentModalStack.push("fullBillDrawerModal");
+    }
     if (currentOpen.id === "customerMemoryModal" && (id === "addCustomerModal" || id === "jamaModal")) {
       if (!parentModalStack.includes("customerMemoryModal")) parentModalStack.push("customerMemoryModal");
     }
@@ -12573,6 +12715,19 @@ function closeModal(id) {
       qm.classList.add("open");
       syncMotionBackdropState();
       return;
+    }
+  }
+
+  if ((id === "editCartItemModal" || id === "appConfirmModal") && parentModalStack.includes("fullBillDrawerModal")) {
+    parentModalStack = parentModalStack.filter(m => m !== "fullBillDrawerModal");
+    if (cart.length > 0) {
+      renderFullBillDrawer();
+      const fm = document.getElementById("fullBillDrawerModal");
+      if (fm) {
+        fm.classList.add("open");
+        syncMotionBackdropState();
+        return;
+      }
     }
   }
 
@@ -12985,7 +13140,7 @@ async function loadLanguagePack(lang) {
   if (i18nLoadedPacks[lang] && Object.keys(i18nLoadedPacks[lang]).length > 0) return true;
 
   // 1. Try instant offline localStorage cache first (0ms)
-  const cacheKey = "dukaanLangPack_v46_" + lang;
+  const cacheKey = "dukaanLangPack_v47_" + lang;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -12999,7 +13154,7 @@ async function loadLanguagePack(lang) {
 
   // 2. Lazy-fetch ONLY the chosen ~5KB language JSON file on demand
   try {
-    const resp = await fetch(`./lang/${lang}.json?v=46`, { cache: "default" });
+    const resp = await fetch(`./lang/${lang}.json?v=47`, { cache: "default" });
     if (!resp.ok) return false;
     const data = await resp.json();
     if (data && typeof data === "object" && Object.keys(data).length > 0) {
@@ -13686,7 +13841,7 @@ window.addEventListener("pagehide", releaseLiveHardwareOnBackground);
 
 // Real HTTPS/localhost Service Worker (sw.js) for true offline PWA caching
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("./sw.js?v=46").catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=47").catch(() => {});
 }
 
 const urlParams = new URLSearchParams(window.location.search);
