@@ -3586,6 +3586,7 @@ function syncTopScannerFabAndFocus(isOpen) {
 }
 
 function openTopSplitScanner() {
+  stopDirectVoiceBilling();
   closeHybridScanner();
   prewarmBillingAiVision();
   resetTopBillQuickSnapUI();
@@ -4285,9 +4286,53 @@ let voiceBillFinalizedIndex = -1;
 let voiceBillLastAddedKey = "";
 let voiceBillLastAddedAt = 0;
 
+function onSpotlightDarkLayerClick() {
+  // Never dismiss Calculator via backdrop tap (closes only via X); smoothly dismiss Voice Spotlight on backdrop tap
+  if (document.body.classList.contains("calc-spotlight-open")) return;
+  if (document.body.classList.contains("voice-spotlight-open")) {
+    tapHaptic();
+    playUiTick();
+    stopDirectVoiceBilling();
+  }
+}
+
+function syncBillingStatusRow() {
+  const shop = getShop();
+  const isBilling = activeViewName === "billing";
+  const showLoyalty = !!(isBilling && cart.length > 0 && shop.loyaltyEnabled);
+  const showVoice = !!(isBilling && voiceKeepAliveActive);
+
+  const row = document.getElementById("mpPtsFloatRow");
+  const ptsBtn = document.getElementById("checkoutPtsToggleBtn");
+  const ptsLbl = document.getElementById("checkoutPtsLabel");
+  const voiceStrip = document.getElementById("liveVoiceStrip");
+  const billView = document.getElementById("view-billing");
+
+  if (row) {
+    row.style.display = (showLoyalty || showVoice) ? "flex" : "none";
+    row.classList.toggle("has-both", showLoyalty && showVoice);
+  }
+  if (ptsBtn) {
+    ptsBtn.style.display = showLoyalty ? "inline-flex" : "none";
+    ptsBtn.className = "pts-mini-pill mp-pts-chip v40-pts-chip" + (isLoyaltyDrawerOpen ? " active" : "");
+  }
+  if (ptsLbl) {
+    ptsLbl.innerText = (showLoyalty && showVoice) ? "Pts" : "Loyalty Pts";
+  }
+  if (voiceStrip) {
+    voiceStrip.classList.toggle("active", showVoice);
+  }
+
+  document.body.classList.toggle("voice-spotlight-open", showVoice);
+  if (billView) {
+    billView.classList.toggle("voice-focus-mode", showVoice);
+  }
+}
+
 function syncBillingFabVoiceOffset() {
   const billFab = document.getElementById("billingFloatingTools");
   if (billFab) billFab.classList.toggle("has-voice", !!voiceKeepAliveActive);
+  syncBillingStatusRow();
 }
 
 function triggerDirectVoiceBilling() {
@@ -4313,10 +4358,13 @@ function triggerDirectVoiceBilling() {
     return;
   }
 
+  if (topScannerRunning) closeTopSplitScanner();
+  setMorphPayOpen(false, true);
+  try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+
   voiceKeepAliveActive = true;
   voiceBillLastAddedKey = "";
   voiceBillLastAddedAt = 0;
-  document.getElementById("liveVoiceStrip")?.classList.add("active");
   document.getElementById("directVoiceMicBtn")?.classList.add("listening");
   syncBillingFabVoiceOffset();
 
@@ -5642,6 +5690,8 @@ function undoLastCalcManualEntry() {
 }
 
 function openKachchaCalc(isDirect) {
+  stopDirectVoiceBilling();
+  if (topScannerRunning) closeTopSplitScanner();
   stopCalcVoice(false);
   hideCalcHeaderUndoPill();
   calcDirectCheckout = isDirect;
@@ -6680,16 +6730,10 @@ function renderBilling() {
     parchi.innerHTML = `<div class="parchi-empty">Parchi khali hai • Item tap karein ya <b>Scan</b> / <b>Mic</b> dabayein</div>`;
     checkoutBar.classList.remove("show");
     loyaltyStrip.classList.remove("show");
-    const mpPtsRowEmpty = document.getElementById("mpPtsFloatRow");
-    if (mpPtsRowEmpty) mpPtsRowEmpty.style.display = "none";
     setMorphPayOpen(false, true);
   } else {
     if (activeViewName === "billing") {
       checkoutBar.classList.add("show");
-      const mpPtsRow = document.getElementById("mpPtsFloatRow");
-      if (mpPtsRow) mpPtsRow.style.display = shop.loyaltyEnabled ? "flex" : "none";
-      ptsBtn.style.display = shop.loyaltyEnabled ? "inline-flex" : "none";
-      ptsBtn.className = "pts-mini-pill mp-pts-chip" + (isLoyaltyDrawerOpen ? " active" : "");
       loyaltyStrip.classList.toggle("show", !!(shop.loyaltyEnabled && isLoyaltyDrawerOpen));
     }
     const rowsHtml = cart.map((item, idx) => {
@@ -6717,6 +6761,7 @@ function renderBilling() {
     parchi.innerHTML = `<div class="parchi-header-strip"><span class="section-tag">Parchi (${cart.length})</span>${modeToggleHtml}<button type="button" class="saaf-mini-btn" onclick="clearCart()">Saaf</button></div>${rowsHtml}`;
     newlyAddedUid = null;
   }
+  syncBillingStatusRow();
 
   const bd = computeCartBillingBreakdown();
   if (cartDiscount > bd.afterCharges) cartDiscount = 0;
@@ -11808,6 +11853,9 @@ function setMorphPayOpen(open, silent = false) {
     tapHaptic();
     playUiTick();
   }
+  if (next && voiceKeepAliveActive) {
+    stopDirectVoiceBilling();
+  }
   morphPayExpanded = next;
   if (shell) shell.classList.toggle("is-pay-open", next);
   if (optsWrap) optsWrap.setAttribute("aria-hidden", next ? "false" : "true");
@@ -11919,8 +11967,8 @@ function renderPlanDotMatrix(daysLeft, planTier) {
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v39';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=39', './app.js?v=39']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v40';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=40', './app.js?v=40']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
