@@ -10478,3 +10478,316 @@ body[data-theme="lunar"] .prod-name-capsule:focus-within {
   transform: scale(0.9) !important;
   pointer-events: none !important;
 }
+
+/* ==========================================================================================
+   v37 FLOATING INSET DRAWERS • BIG BOTTOM PIN/LOGIN • 60FPS GPU WAVE • FULL-WIDTH MAKE BILL NAV
+   ========================================================================================== */
+
+/* ==================== 1. FLOATING INSET DRAWERS & CARDS (LEFT / RIGHT / BOTTOM SPACE + 4 ROUNDED CORNERS) ==================== */
+.modal-backdrop:not(.fullscreen-scanner-modal) {
+  padding: calc(12px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)) 10px !important;
+  background: rgba(15, 23, 42, 0.44);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.modal-backdrop.spotlight-backdrop {
+  background: transparent !important;
+}
+.modal-backdrop:not(.fullscreen-scanner-modal) .modal-sheet {
+  width: 100% !important;
+  max-width: 458px !important;
+  border-radius: 28px !important;
+  padding: 12px 16px 18px 16px !important;
+  max-height: calc(91dvh - 20px) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow:
+    0 24px 52px -12px rgba(15, 23, 42, 0.28),
+    0 4px 14px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+body[data-theme="lunar"] .modal-backdrop:not(.fullscreen-scanner-modal) .modal-sheet {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow:
+    0 26px 56px -10px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+/* Clean Floating Inset Card Rhythm inside Views & Modals */
+.modal-sheet .profile-hero-modern,
+.modal-sheet .settings-group-modern,
+.modal-sheet .staff-card-modern,
+.modal-sheet .quick-item-hero,
+.modal-sheet .passbook-hero-card,
+.modal-sheet .qr-ready-card,
+.modal-sheet .qr-upi-setup-card,
+.modal-sheet .plan-status-modern,
+.modal-sheet .plan-tile-modern {
+  border-radius: 22px !important;
+  border: 1px solid rgba(15, 23, 42, 0.075);
+  box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.08);
+}
+body[data-theme="lunar"] .modal-sheet .profile-hero-modern,
+body[data-theme="lunar"] .modal-sheet .settings-group-modern,
+body[data-theme="lunar"] .modal-sheet .staff-card-modern,
+body[data-theme="lunar"] .modal-sheet .quick-item-hero,
+body[data-theme="lunar"] .modal-sheet .passbook-hero-card,
+body[data-theme="lunar"] .modal-sheet .qr-ready-card,
+body[data-theme="lunar"] .modal-sheet .qr-upi-setup-card,
+body[data-theme="lunar"] .modal-sheet .plan-status-modern,
+body[data-theme="lunar"] .modal-sheet .plan-tile-modern {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* ==================== 2. BOTTOM-ANCHORED BIG-KEYPAD PIN LOCK & FLOATING INSET LOGIN ==================== */
+.pin-lock-overlay.v37-lock-stage {
+  background: radial-gradient(circle at 50% 18%, #152238 0%, #090e18 58%, #04070d 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(28px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)) 10px !important;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.v37-lock-hero {
+  width: 100%;
+  max-width: 458px;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 12px 8px 6px 8px;
+  text-align: center;
+}
+.v37-lock-hero .pin-logo-modern {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  font-size: 24px;
+  box-shadow: 0 14px 30px rgba(16, 185, 129, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+.v37-lock-hero .pin-shop-title {
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.4px;
+}
+.v37-lock-hero .pin-shop-sub {
+  color: rgba(203, 213, 225, 0.86);
+  font-size: 13px;
+  font-weight: 700;
+}
+.v37-lock-hero .v37-hero-dots {
+  gap: 16px;
+  margin: 4px 0 0 0;
+}
+.v37-lock-hero .v37-hero-dots span {
+  width: 15px;
+  height: 15px;
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.08);
+}
+.v37-lock-hero .v37-hero-dots span.filled {
+  background: #10b981;
+  border-color: #34d399;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25);
+}
+
+/* Bottom Floating Inset Keypad Card (Touches Left/Right/Bottom with Exact Flight-Card Inset Space!) */
+.pin-lock-card.v37-lock-sheet {
+  width: 100% !important;
+  max-width: 458px !important;
+  border-radius: 28px !important;
+  padding: 16px 14px 14px 14px !important;
+  gap: 13px !important;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  flex-shrink: 0;
+}
+body[data-theme="lunar"] .pin-lock-card.v37-lock-sheet {
+  background: linear-gradient(180deg, rgba(20, 27, 42, 0.98) 0%, rgba(12, 16, 26, 0.99) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Big Wide Thumb-Friendly Keypad Keys (PIN Lock + Delete PIN Modal) */
+.v37-big-keypad {
+  gap: 9px !important;
+}
+.v37-big-keypad .pin-key,
+#deletePinModal .pin-keypad-modern .pin-key {
+  height: 62px !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  border-radius: 20px !important;
+  background: rgba(15, 23, 42, 0.055);
+  border: 1px solid rgba(15, 23, 42, 0.065);
+}
+.v37-big-keypad .pin-key:active,
+#deletePinModal .pin-keypad-modern .pin-key:active {
+  transform: scale(0.94);
+  background: rgba(15, 23, 42, 0.12);
+}
+.v37-big-keypad .pin-key.util,
+#deletePinModal .pin-keypad-modern .pin-key.util {
+  background: transparent;
+  border-color: transparent;
+  font-size: 14px !important;
+}
+body[data-theme="lunar"] .v37-big-keypad .pin-key,
+body[data-theme="lunar"] #deletePinModal .pin-keypad-modern .pin-key {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+body[data-theme="lunar"] .v37-big-keypad .pin-key.util,
+body[data-theme="lunar"] #deletePinModal .pin-keypad-modern .pin-key.util {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* Bottom-Anchored Floating Inset Welcome / Sign Up / Login Overlay */
+.welcome-auth-overlay {
+  align-items: flex-end !important;
+  justify-content: center !important;
+  padding: calc(18px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)) 10px !important;
+}
+.welcome-auth-card {
+  width: 100% !important;
+  max-width: 458px !important;
+  border-radius: 28px !important;
+  padding: 20px 16px 18px 16px !important;
+  margin-top: auto;
+  box-shadow:
+    0 24px 52px -12px rgba(15, 23, 42, 0.2),
+    0 4px 14px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+
+/* ==================== 3. LIGHTWEIGHT 60FPS GPU WAVE & ONE-SHOT LIGHT SHEEN (ZERO BLUR LAG / ZERO BATTERY DRAIN) ==================== */
+@keyframes v37WaveSheetIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.965);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.003);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes v37WaveViewIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes v37OneShotSheenSweep {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(165%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.motion-sheet {
+  animation: v37WaveSheetIn 0.3s var(--ease-spring) both !important;
+  will-change: transform, opacity;
+}
+.motion-view {
+  animation: v37WaveViewIn 0.24s var(--ease-smooth) both !important;
+  will-change: transform, opacity;
+}
+.v37-pane-wave {
+  animation: v37WaveViewIn 0.22s var(--ease-smooth) both;
+}
+
+/* One-shot subtle glass light wave (runs ONCE per transition, then idles at 0% GPU!) */
+.sales-hero-card,
+.galla-hero-card,
+.plan-status-modern.di-obsidian-card {
+  position: relative;
+  overflow: hidden;
+}
+.v37-sheen-once::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.26) 50%, transparent 100%);
+  animation: v37OneShotSheenSweep 0.62s var(--ease-smooth) forwards;
+}
+body[data-theme="solar"] .v37-sheen-once::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.14) 50%, transparent 100%);
+}
+
+/* ==================== 4. 100% BUG-FREE FULL-WIDTH BOTTOM NAVIGATION ON MAKE BILL (ZERO OVERLAP / ZERO 2-LINE WRAP) ==================== */
+
+/* Keep Bottom Navigation ALWAYS identical full-width across Shop, Make Bill (0 items) & Sales — zero resize jump! */
+.bottom-nav.mp-bottom-dock {
+  bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+  left: 50% !important;
+  right: auto !important;
+  width: calc(100% - 20px) !important;
+  max-width: 458px !important;
+  transform: translate3d(-50%, 0, 0) !important;
+  transition: opacity 0.22s var(--ease-smooth), transform 0.28s var(--ease-spring) !important;
+}
+.bottom-nav.mp-bottom-dock.is-morphed-hidden {
+  opacity: 0 !important;
+  transform: translate3d(-50%, 16px, 0) scale(0.95) !important;
+  pointer-events: none !important;
+}
+.mp-bottom-dock .mp-nav-pill {
+  white-space: nowrap !important;
+  flex-wrap: nowrap !important;
+  padding: 0 8px !important;
+  font-size: 12px !important;
+}
+.mp-bottom-dock .mp-nav-pill span {
+  white-space: nowrap !important;
+}
+
+/* Right-Side 3 Round Buttons (Scan • Mic • Calc): Sit cleanly ABOVE full-width Bottom Nav when Cart = 0, glide smoothly down beside Checkout Pill when Cart >= 1! */
+.bill-floating-stack {
+  bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+  transition: bottom 0.28s var(--ease-spring) !important;
+}
+.bill-floating-stack.has-cart {
+  bottom: calc(18px + env(safe-area-inset-bottom)) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-sheet,
+  .motion-view,
+  .v37-pane-wave,
+  .v37-sheen-once::after,
+  .bill-floating-stack,
+  .bottom-nav.mp-bottom-dock {
+    animation: none !important;
+    transition: none !important;
+  }
+}
