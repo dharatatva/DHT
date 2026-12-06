@@ -1001,7 +1001,7 @@ async function syncToCloud() {
 
 function exportStoreJsonBackup() {
   const shop = getShop();
-  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 47, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
+  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 48, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
   const blob = new Blob([payload], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -2075,6 +2075,11 @@ function renderTopHeader() {
   document.getElementById("headerOrderCount").innerText = orderCount;
   const showOrdersPill = !!(shop.onlineOrdersEnabled && orderCount > 0);
   document.getElementById("headerOrdersBtn").style.display = showOrdersPill ? "flex" : "none";
+
+  const waShareBtn = document.getElementById("headerWaShareBtn");
+  if (waShareBtn) {
+    waShareBtn.style.display = shop.onlineOrdersEnabled ? "flex" : "none";
+  }
 
   document.getElementById("headerBackToShopBtn").className = "header-back-pill" + (activeViewName !== "shop" ? " show" : "");
 
@@ -4290,6 +4295,115 @@ function retryFullScannerCamera() {
   startUnifiedCameraEngine(unifiedZoomLevel || 1);
 }
 
+async function lookupManualBarcodeIntoProductModal(code) {
+  const token = ++activeBarcodeLookupToken;
+  const setBanner = (cls, htmlStr) => {
+    const prodMod = document.getElementById("productModal");
+    if (!prodMod || !prodMod.classList.contains("open") || editingProdId) return;
+    if (normalizeBarcodeStr(document.getElementById("prodBarcodeInput")?.value) !== code) return;
+    const banner = document.getElementById("prodScanContextBanner");
+    if (banner) {
+      banner.className = "prod-scan-banner show " + cls;
+      banner.innerHTML = htmlStr;
+    }
+  };
+
+  const prefix7 = code.slice(0, 7);
+  if (INDIAN_BARCODE_PREFIXES[prefix7]) {
+    const nameEl = document.getElementById("prodNameInput");
+    if (nameEl && !nameEl.value.trim()) nameEl.value = INDIAN_BARCODE_PREFIXES[prefix7];
+    setBanner("found", `<span>✅ Auto-detected: <strong>${escapeHtml(INDIAN_BARCODE_PREFIXES[prefix7])}</strong> • Rate daalein</span>`);
+    return;
+  }
+
+  const info = await fetchUniversalBarcodeData(code);
+  if (token !== activeBarcodeLookupToken) return;
+  const prodMod = document.getElementById("productModal");
+  if (!prodMod || !prodMod.classList.contains("open") || editingProdId) return;
+  if (normalizeBarcodeStr(document.getElementById("prodBarcodeInput")?.value) !== code) return;
+
+  if (info && info.name) {
+    const nameEl = document.getElementById("prodNameInput");
+    if (nameEl && !nameEl.value.trim()) nameEl.value = info.name;
+    if (info.imageUrl && !tempProdPhoto) {
+      tempProdPhoto = info.imageUrl;
+      const prev = document.getElementById("prodPhotoPreview");
+      if (prev) prev.innerHTML = `<img src="${info.imageUrl}" />`;
+      document.getElementById("prodPhotoThumbLabel")?.classList.add("has-photo");
+    }
+    setBanner("found", `<span>✅ Auto-detected: <strong>${escapeHtml(info.name)}</strong> • Rate daalein</span>`);
+    document.getElementById("prodSellInput")?.focus();
+  } else {
+    setBanner("manual", `<span>Barcode locked: <strong>${escapeHtml(code)}</strong> • Naam aur Rate daalein</span><button type="button" class="mini-btn wa" style="padding:5px 9px; font-size:11px; white-space:nowrap;" onclick="triggerProductModalCamera()">📸 Photo</button>`);
+  }
+}
+
+function handleManualBarcodeSubmitted(rawCode, ctx = "BILL", prevHybridCtx = "SHOP") {
+  const clean = normalizeBarcodeStr(rawCode);
+  if (!clean) return;
+  tapHaptic();
+
+  // Case 1: Linking barcode directly into an open Add / Edit Product form
+  if (ctx !== "BILL" && prevHybridCtx === "FORM_BARCODE") {
+    playMarimbaScanMatch();
+    const bcInp = document.getElementById("prodBarcodeInput");
+    if (bcInp) bcInp.value = clean;
+    tempProdBarcode = clean;
+    checkProductFormBarcodeDuplicate();
+    const banner = document.getElementById("prodScanContextBanner");
+    if (banner) {
+      banner.className = "prod-scan-banner show found";
+      banner.innerHTML = `<span>Barcode linked: <strong>${escapeHtml(clean)}</strong></span>`;
+    }
+    return;
+  }
+
+  const matched = findProductByBarcode(clean);
+
+  // Case 2: Make Bill Scanner -> Manual Barcode Entry
+  if (ctx === "BILL" || prevHybridCtx === "BILL") {
+    if (matched) {
+      if (activeViewName !== "billing") switchBottomTab("billing");
+      addProductToCart(matched.id, 1, { isScan: true });
+      if (topScannerRunning) {
+        setTopBillHudStatus(`+1 ${matched.name} • ₹${matched.sell}`, true);
+      }
+      speak(`${matched.name} added to bill.`);
+      return;
+    }
+    if (isStaffMode) {
+      playUndoTone();
+      if (topScannerRunning) setTopBillHudStatus(`Unknown code: ${clean} • Ask Store Owner to add`);
+      speak("Item not found in store. Only Store Owner can add new products.");
+      return;
+    }
+    if (topScannerRunning) closeTopSplitScanner();
+    playAttentionBell();
+    openExpressBarcodeModal(clean, "BILL");
+    return;
+  }
+
+  // Case 3: My Shop Scanner -> Manual Barcode Entry
+  if (matched) {
+    playMarimbaScanMatch();
+    openShopItemQuickModal(matched.id);
+    return;
+  }
+  if (isStaffMode) {
+    playUndoTone();
+    speak("Item not found in store. Only Store Owner can add new products.");
+    return;
+  }
+  playAttentionBell();
+  openProductModal(null, clean, {
+    scannedCode: clean,
+    checkingOnline: navigator.onLine,
+    dataFound: false,
+    origin: "BARCODE"
+  });
+  lookupManualBarcodeIntoProductModal(clean);
+}
+
 function promptManualBarcodeEntry(ctx = "BILL") {
   tapHaptic();
   playUiTick();
@@ -4304,14 +4418,7 @@ function promptManualBarcodeEntry(ctx = "BILL") {
     placeholder: "e.g. 8901058...",
     confirmText: "Find Item",
     onConfirm: (raw) => {
-      const clean = normalizeBarcodeStr(raw);
-      if (!clean) return;
-      if (isBill) {
-        handleTopBarcodeScanned(clean);
-      } else {
-        hybridScannerContext = prevHybridCtx || "SHOP";
-        handleShopBarcodeDetected(clean);
-      }
+      handleManualBarcodeSubmitted(raw, isBill ? "BILL" : "SHOP", prevHybridCtx);
     }
   });
 }
@@ -11519,8 +11626,6 @@ function renderProfileModal() {
   if (pinInp) pinInp.value = shop.appPin || "";
   const upiSum = document.getElementById("upiPinSummaryText");
   if (upiSum) upiSum.innerText = hasPin ? "PIN: Active (4-Digit Lock)" : "PIN: Not Set";
-  const lockNowBtn = document.getElementById("settingsLockNowBtn");
-  if (lockNowBtn) lockNowBtn.style.display = hasPin ? "inline-flex" : "none";
   const setPinBtn = document.getElementById("settingsSetPinBtn");
   if (setPinBtn) setPinBtn.innerText = hasPin ? "Change PIN" : "Set PIN";
   const removePinBtn = document.getElementById("removePinBtn");
@@ -11553,17 +11658,7 @@ function renderProfileModal() {
     };
     qrSumEl.innerText = qrLabels[qrMode] || qrLabels.UDHAAR;
   }
-  const qrUpiBtn = document.getElementById("billQrUpiQuickBtn");
-  if (qrUpiBtn) {
-    const miniEditSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`;
-    if (hasValidStoreUpi()) {
-      qrUpiBtn.className = "bill-qr-upi-link has-upi";
-      qrUpiBtn.innerHTML = `${miniEditSvg}<span>${escapeHtml((shop.upiId || "").trim())}</span>`;
-    } else {
-      qrUpiBtn.className = "bill-qr-upi-link";
-      qrUpiBtn.innerHTML = `<span>+ Set UPI ID</span>`;
-    }
-  }
+
 
   // Smart Voice Calculator Mode & Speaking Order (v29)
   const cvMode = getCalcVoiceMode();
@@ -12662,7 +12757,7 @@ function openModal(id) {
     if (currentOpen.id === "supplierTxnModal" && id === "addSupplierModal") {
       if (!parentModalStack.includes("supplierTxnModal")) parentModalStack.push("supplierTxnModal");
     }
-    if (currentOpen.id === "productModal" && id === "shopQrScannerModal") {
+    if (currentOpen.id === "productModal" && (id === "shopQrScannerModal" || id === "appConfirmModal")) {
       if (!parentModalStack.includes("productModal")) parentModalStack.push("productModal");
     }
     if (currentOpen.id === "shopQrScannerModal") {
@@ -12698,7 +12793,7 @@ function closeModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.remove("open");
 
-  if (id === "shopQrScannerModal" && parentModalStack.includes("productModal")) {
+  if ((id === "shopQrScannerModal" || id === "appConfirmModal") && parentModalStack.includes("productModal")) {
     parentModalStack = parentModalStack.filter(m => m !== "productModal");
     const prodMod = document.getElementById("productModal");
     if (prodMod) {
@@ -13140,7 +13235,7 @@ async function loadLanguagePack(lang) {
   if (i18nLoadedPacks[lang] && Object.keys(i18nLoadedPacks[lang]).length > 0) return true;
 
   // 1. Try instant offline localStorage cache first (0ms)
-  const cacheKey = "dukaanLangPack_v47_" + lang;
+  const cacheKey = "dukaanLangPack_v48_" + lang;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -13154,7 +13249,7 @@ async function loadLanguagePack(lang) {
 
   // 2. Lazy-fetch ONLY the chosen ~5KB language JSON file on demand
   try {
-    const resp = await fetch(`./lang/${lang}.json?v=47`, { cache: "default" });
+    const resp = await fetch(`./lang/${lang}.json?v=48`, { cache: "default" });
     if (!resp.ok) return false;
     const data = await resp.json();
     if (data && typeof data === "object" && Object.keys(data).length > 0) {
@@ -13841,7 +13936,7 @@ window.addEventListener("pagehide", releaseLiveHardwareOnBackground);
 
 // Real HTTPS/localhost Service Worker (sw.js) for true offline PWA caching
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("./sw.js?v=47").catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=48").catch(() => {});
 }
 
 const urlParams = new URLSearchParams(window.location.search);
