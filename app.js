@@ -2997,7 +2997,12 @@ function renderMyShopCatalog() {
   document.getElementById("shopCatalogTitle").innerText = String(list.length);
   updateLiquidSearchBud("shopSearchInput", rawQuery, list.length, "item");
   document.getElementById("shopCatalogGrid").innerHTML = list.length === 0
-    ? `<div class="parchi-empty" style="grid-column:span 4; padding:26px 8px;">Koi item nahi mila. Neeche <b>Scan</b> ya <b>+</b> se naya item jodein.</div>`
+    ? `<div class="ds-empty-state" style="grid-column:span 4;">
+        <span class="ds-empty-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg></span>
+        <div class="ds-empty-title">${rawQuery.trim() ? 'Koi item nahi mila' : 'Abhi koi item nahi hai'}</div>
+        <div class="ds-empty-sub">${rawQuery.trim() ? 'Doosra naam khojein ya naya item jodein.' : 'Apni dukaan ka pehla item Scan ya + se jodein.'}</div>
+        <button type="button" class="ds-empty-cta" onclick="openProductModal(null, '')">+ Add Item</button>
+      </div>`
     : list.map(p => `
       <div class="photo-tile" onclick="openShopItemQuickModal('${p.id}')">
         ${p.tag === "NEW" ? `<span class="tile-badge new">NEW</span>` : p.tag === "CLEARANCE" ? `<span class="tile-badge sale">SALE</span>` : ''}
@@ -3570,6 +3575,7 @@ const TOP_SCANNER_CLOSE_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" f
 function syncTopScannerFabAndFocus(isOpen) {
   const billView = document.getElementById("view-billing");
   const btn = document.getElementById("toggleTopScannerBtn");
+  document.body.classList.toggle("scanner-spotlight-open", !!isOpen);
   if (billView) billView.classList.toggle("scanner-focus-mode", !!isOpen);
   if (btn) {
     btn.classList.toggle("scanning-active", !!isOpen);
@@ -5552,28 +5558,41 @@ function onCalcNameManualInput() {
 function showCalcVoiceStrip(text, state = "listening", autoHideMs = 0) {
   clearTimeout(calcVoiceFadeTimer);
   const strip = document.getElementById("calcVoiceStrip");
-  const txtEl = document.getElementById("calcVoiceStatusText");
-  const undoBtn = document.getElementById("calcVoiceUndoBtn");
-  if (!strip || !txtEl) return;
+  if (strip) strip.style.display = "none";
+
+  const inp = document.getElementById("calcCustomNameInput");
+  const capsule = document.getElementById("calcNameCapsule");
 
   if (!text) {
-    strip.style.display = "none";
+    if (capsule) capsule.classList.remove("v39-voice-flash");
+    if (!calcVoiceActive) syncCalcHeaderAndLockUI();
     return;
   }
 
-  txtEl.innerText = text;
-  strip.className = "calc-voice-strip lg-wave-chamber is-compact" + (state === "done" ? " is-done" : "");
-  strip.style.display = "flex";
-  if (state !== "done") pulseLiquidVoiceWave("calcVoiceWaveBars");
-  if (undoBtn) {
-    undoBtn.style.display = calcVoiceAddedUids.length > 0 ? "inline-flex" : "none";
+  // Inline voice feedback directly inside the input box placeholder (ZERO extra frequency bar / ZERO layout jump!)
+  const cleanMsg = String(text).replace(/^[🎙️✅🔒↩️\s]+/, "").trim();
+  if (inp) {
+    if (state === "listening") {
+      inp.placeholder = cleanMsg || "Sun raha hoon... bolein";
+    } else if (!inp.value.trim()) {
+      inp.placeholder = cleanMsg || "Kachcha Saman (optional naam ya bol kar)";
+    }
+  }
+
+  if (capsule && state === "done") {
+    capsule.classList.remove("v39-voice-flash");
+    void capsule.offsetWidth;
+    capsule.classList.add("v39-voice-flash");
+    setTimeout(() => capsule.classList.remove("v39-voice-flash"), 900);
+  }
+
+  if (calcVoiceAddedUids.length > 0) {
+    showCalcHeaderUndoPill(calcVoiceActive ? 0 : 3800);
   }
 
   if (autoHideMs > 0) {
     calcVoiceFadeTimer = setTimeout(() => {
-      if (!calcVoiceActive) {
-        strip.style.display = "none";
-      }
+      if (!calcVoiceActive) syncCalcHeaderAndLockUI();
     }, autoHideMs);
   }
 }
@@ -6300,23 +6319,26 @@ function voiceFillKachchaCalc() {
   const order = getCalcVoiceOrder();
   const micBtn = document.getElementById("calcVoiceMicBtn");
   const capsule = document.getElementById("calcNameCapsule");
+  const nameInpEl = document.getElementById("calcCustomNameInput");
   if (micBtn) micBtn.classList.add("voice-active");
   if (capsule) capsule.classList.add("voice-listening-bar");
 
   if (mode === "MULTI_ITEM") {
-    showCalcVoiceStrip('🎙️ Bolein: "Rajma aadha kilo 45, Lux sabun 20..."', "listening");
+    if (nameInpEl) nameInpEl.value = "";
+    showCalcVoiceStrip('Sun raha hoon... items bolein (jaise "Rajma 45, Sabun 20")', "listening");
   } else if (mode === "LOCK_BURST") {
-    const curName = (document.getElementById("calcCustomNameInput")?.value || "").trim();
+    const curName = (nameInpEl?.value || "").trim();
     if (curName) {
       calcNameLocked = true;
       syncCalcHeaderAndLockUI();
-      const ex = order === "QTY_RATE" ? '"3 nag 250 ke, 4 piece 400 wale"' : '"250 ke 3, 400 ke 4"';
-      showCalcVoiceStrip(`🔒 ${curName} • Bolein: ${ex}`, "listening");
+      const ex = order === "QTY_RATE" ? '"3 nag 250 ke"' : '"250 ke 3"';
+      showCalcVoiceStrip(`Sun raha hoon... ${ex}`, "listening");
     } else {
-      showCalcVoiceStrip('🎙️ Pehle naam bolein (jaise "Ladies Kurti")...', "listening");
+      showCalcVoiceStrip('Sun raha hoon... pehle naam bolein', "listening");
     }
   } else {
-    showCalcVoiceStrip('🎙️ Sun raha hoon... (jaise "Dal chawal 80")', "listening");
+    if (nameInpEl) nameInpEl.value = "";
+    showCalcVoiceStrip('Sun raha hoon... bolein (jaise "Dal chawal 80")', "listening");
   }
 
   resetCalcVoiceSilenceTimer(7500);
@@ -9052,7 +9074,12 @@ function renderSalesDataSheet() {
 
   const listEl = document.getElementById("billHistoryList");
   if (!allBills.length) {
-    listEl.innerHTML = `<div class="parchi-empty">Aaj abhi koi bill nahi bana hai.</div>`;
+    listEl.innerHTML = `<div class="ds-empty-state">
+      <span class="ds-empty-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><line x1="8" y1="8" x2="16" y2="8"></line><line x1="8" y1="12" x2="14" y2="12"></line></svg></span>
+      <div class="ds-empty-title">Aaj koi bill nahi bana</div>
+      <div class="ds-empty-sub">Make Bill par jakar apna pehla bill banayein.</div>
+      <button type="button" class="ds-empty-cta" onclick="switchBottomTab('billing')">Make Bill</button>
+    </div>`;
     return;
   }
   if (!filtered.length) {
@@ -9271,7 +9298,12 @@ function renderUnifiedCustomers() {
   const WA_MINI_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.96 1.38-.51.08-1.15.11-1.85-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.37 1.46.3.15.47.12.65-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.5.22.57.35.08.13.08.73-.16 1.41z"/></svg>`;
 
   listEl.innerHTML = custs.length === 0
-    ? `<div class="parchi-empty">Koi grahak nahi mila.</div>`
+    ? `<div class="ds-empty-state">
+        <span class="ds-empty-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span>
+        <div class="ds-empty-title">Koi grahak nahi mila</div>
+        <div class="ds-empty-sub">Udhaar ya regular grahak ka khata yahan jodein.</div>
+        <button type="button" class="ds-empty-cta" onclick="openAddCustomerModal(null)">+ Add Grahak</button>
+      </div>`
     : custs.map(c => {
       const ptsTxt = shop.loyaltyEnabled ? ` • ${c.points || 0} Pts` : "";
       const isOverdue = !!(c.balance > 0 && c.vaadaDate && c.vaadaDate <= todayStr);
@@ -9847,17 +9879,17 @@ function openPlanDetailsModal(tierKey) {
 
 const FEATURE_INFO_GUIDES = {
   GST: {
-    title: "🏛️ Billing Type Kaise Kaam Karta Hai?",
+    title: "Billing Type Guide",
     body: "<b>Kachcha:</b> Sirf normal parchi banti hai; GST inputs chhupe rehte hain.<br><br><b>Kachcha + GST:</b> Settings mein GSTIN aur GST% set karke Make Bill mein ek tap mein Kachcha ya GST bill bana sakte hain.<br><br><b>Only GST:</b> Har bill seedha GST invoice ke roop mein banta hai.",
     voice: "Billing type mein aap Kachcha, Kachcha aur GST, ya Only GST chun sakte hain. Kachcha chunte hi GST ke input boxes chhupe rehte hain."
   },
   LOYALTY: {
-    title: "🎁 Loyalty Points Kaise Kaam Karte Hain?",
+    title: "Loyalty Points Guide",
     body: "<b>OFF:</b> Walk-in billing clean rehti hai aur points boxes chhupe rehte hain.<br><br><b>ON:</b> Grahak ke har ₹ spend par points judte hain aur agle bill mein <b>🎁 Pts</b> se redeem hote hain.",
     voice: "Loyalty points on karne par grahak ki har kharidari par points judte hain aur agli baar bill banate waqt woh apne points se chhoot le sakta hai."
   },
   VOICE_CALC: {
-    title: "🎙️ Voice Calculator Modes",
+    title: "Voice Calculator Modes",
     body: "<b>Simple:</b> 1 item naam aur rate bol kar bharein, phir Add ya Done dabayein.<br><br><b>Fast Multi-Item (Kirana):</b> Copy-pen ki tarah lagatar sab items bolte jayein (jaise: <i>Rajma aadha kilo 45, Lux sabun 20 ka, Bread 2 nag 45 se</i>) — sab seedha Parchi mein judte jayenge.<br><br><b>Lock-Name Burst (Kapda / Wholesale):</b> Pehle item naam bolein (<i>Ladies Kurti</i>), phir lagatar <i>250 ke 3, 400 ke 4, 125 se 12</i> bolein. Naya naam bolte hi lock badal jayega (jaise <i>Jeans</i>).",
     voice: "Voice Calculator mein aap Simple, Fast Multi-Item, ya Lock-Name Burst mode chun sakte hain. Fast Multi-Item mein sabhi items ek saath bol kar bill mein jodein, aur Lock-Name Burst mein ek naam lock karke alag-alag rate aur quantity turant add karein."
   }
@@ -11887,8 +11919,8 @@ function renderPlanDotMatrix(daysLeft, planTier) {
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const swCode = `
-    const CACHE = 'dukaansathi-modular-v38';
-    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=38', './app.js?v=38']))); self.skipWaiting(); });
+    const CACHE = 'dukaansathi-modular-v39';
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './style.css?v=39', './app.js?v=39']))); self.skipWaiting(); });
     self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
     self.addEventListener('fetch', e => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
   `;
