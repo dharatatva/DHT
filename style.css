@@ -11052,3 +11052,282 @@ body[data-theme="lunar"] .calc-head-undo-pill {
 #toggleTopScannerBtn.scanning-active svg {
   transform: rotate(90deg);
 }
+
+/* ==========================================================================================
+   v39 SCANNER DARK SPOTLIGHT • TRUE EQUAL MOBILE DRAWER INSET • INLINE CALC VOICE (NO WAVE BAR) •
+   MONOCHROME HOLD PILL & SECONDARY MODALS • CHECKOUT DECIMAL POLISH • CLEAN EMPTY STATES
+   ========================================================================================== */
+
+/* ==================== 1. TRUE EQUAL LEFT / RIGHT / BOTTOM FLOATING DRAWER SPACING ON MOBILE ==================== */
+.modal-backdrop:not(.fullscreen-scanner-modal) {
+  padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)) 12px !important;
+}
+.modal-backdrop:not(.fullscreen-scanner-modal) .modal-sheet {
+  width: 100% !important;
+  max-width: none !important;
+  border-radius: 28px !important;
+  max-height: calc(91dvh - 24px) !important;
+}
+.pin-lock-overlay.v37-lock-stage {
+  padding: calc(24px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)) 12px !important;
+}
+.pin-lock-card.v37-lock-sheet,
+.v37-lock-hero {
+  width: 100% !important;
+  max-width: none !important;
+}
+.welcome-auth-overlay {
+  padding: calc(16px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)) 12px !important;
+}
+.welcome-auth-card {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+@media (min-width: 768px) {
+  .modal-backdrop:not(.fullscreen-scanner-modal) .modal-sheet,
+  .pin-lock-card.v37-lock-sheet,
+  .v37-lock-hero,
+  .welcome-auth-card {
+    max-width: 456px !important;
+  }
+}
+
+/* ==================== 2. MAKE BILL SCANNER DARK SPOTLIGHT (EXACT CALCULATOR DARK SHADE • ZERO WHITE WASH) ==================== */
+.bill-scan-spacer {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+body.scanner-spotlight-open .spotlight-dark-layer {
+  display: block !important;
+  background: rgba(15, 23, 42, 0.72) !important;
+  z-index: 190 !important;
+}
+body.scanner-spotlight-open #view-billing,
+body.scanner-spotlight-open .view.motion-view {
+  animation: none !important;
+  transform: none !important;
+  will-change: auto !important;
+}
+body.scanner-spotlight-open #topSplitScannerBox {
+  position: relative !important;
+  z-index: 215 !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(16, 185, 129, 0.32) !important;
+}
+body.scanner-spotlight-open #parchiBox {
+  position: relative !important;
+  z-index: 215 !important;
+  background: #ffffff !important;
+  border: 2px solid #10b981 !important;
+  box-shadow: 0 14px 36px rgba(16, 185, 129, 0.24), 0 0 0 3px rgba(16, 185, 129, 0.14) !important;
+}
+body[data-theme="lunar"].scanner-spotlight-open #parchiBox {
+  background: #111827 !important;
+  border-color: #34d399 !important;
+}
+body.scanner-spotlight-open #billingFloatingTools {
+  z-index: 225 !important;
+}
+body.scanner-spotlight-open #billingBottomDock {
+  z-index: 220 !important;
+}
+/* Override v38 faded-white opacity: let the clean dark spotlight layer dim the grid naturally! */
+#view-billing.scanner-focus-mode #billingInlineBar,
+#view-billing.scanner-focus-mode #billingPhotoGrid {
+  opacity: 1 !important;
+  pointer-events: none !important;
+  user-select: none;
+}
+
+/* ==================== 3. INLINE CALCULATOR VOICE (ZERO FREQUENCY BAR / ZERO EXTRA STRIP) + MINIMAL MAKE BILL VOICE PILL ==================== */
+#calcVoiceStrip {
+  display: none !important;
+}
+#calcNameCapsule.voice-listening-bar {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16) !important;
+}
+#calcNameCapsule.v39-voice-flash {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2) !important;
+}
+
+/* Make Bill Direct Voice: Sleek 1-Line Minimal Glass Pill */
+.bill-voice-chip.v39-voice-pill {
+  display: none;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin: 0 0 4px 0 !important;
+  padding: 7px 9px 7px 13px !important;
+  border-radius: 999px !important;
+  background: rgba(15, 23, 42, 0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+.bill-voice-chip.v39-voice-pill.active {
+  display: flex !important;
+  animation: lgBudRise 0.22s var(--ease-spring) both;
+}
+.v39-voice-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.v39-voice-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v39-voice-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.v39-voice-done {
+  border: none;
+  background: #ffffff;
+  color: #07090e;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-spring);
+}
+.v39-voice-done:active {
+  transform: scale(0.92);
+}
+
+/* ==================== 4. MONOCHROME HOLD PILL, SECONDARY MODALS, CHECKOUT DECIMAL POLISH & CLEAN EMPTY STATES ==================== */
+.stat-pill.hold-pill {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff !important;
+}
+body[data-theme="lunar"] .stat-pill.hold-pill {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+}
+
+/* Checkout Pill Decimal & Subtext Overflow Polish */
+.mp-amount-slot {
+  padding: 0 7px !important;
+}
+.mp-amt-top {
+  gap: 3px !important;
+}
+.mp-amt-top strong {
+  font-size: 15px !important;
+  letter-spacing: -0.45px !important;
+}
+.mp-amt-sub {
+  gap: 3px !important;
+  font-size: 8.8px !important;
+  max-width: 100%;
+  padding: 0 2px;
+}
+.mp-amt-sub s {
+  font-size: 8.5px !important;
+  opacity: 0.78;
+}
+
+/* Secondary Modal Clean Cards */
+.v39-info-card {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 13px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  font-weight: 600;
+}
+.v39-plan-price-bar {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+}
+.v39-sub-card {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 12px;
+}
+
+/* Clean Monochrome Empty States (My Shop, Aaj Ke Bills, Customers) */
+.ds-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  color: var(--ink-soft);
+}
+.ds-empty-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ds-empty-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.ds-empty-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  max-width: 240px;
+  line-height: 1.35;
+}
+.ds-empty-cta {
+  margin-top: 2px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: linear-gradient(180deg, #171c26 0%, #07090e 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease-spring);
+}
+.ds-empty-cta:active {
+  transform: scale(0.94);
+}
+body[data-theme="lunar"] .ds-empty-cta {
+  background: #ffffff;
+  color: #07090e;
+  border-color: #ffffff;
+}
