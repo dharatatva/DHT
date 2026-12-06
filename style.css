@@ -11331,3 +11331,131 @@ body[data-theme="lunar"] .ds-empty-cta {
   color: #07090e;
   border-color: #ffffff;
 }
+
+/* ==========================================================================================
+   v40 ZERO-JUMP EMPTY-CART ICONS • SINGLE-LINE LOYALTY + VOICE ROW • VOICE DARK SPOTLIGHT
+   ========================================================================================== */
+
+/* ==================== 1. ZERO ICON JUMP ON EMPTY CART (OVERRIDE LEGACY .has-voice SPECIFICITY) ==================== */
+#billingFloatingTools,
+#billingFloatingTools.has-voice,
+#billingFloatingTools.has-loyalty,
+#billingFloatingTools.has-loyalty.has-voice {
+  bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+  transition: bottom 0.26s var(--ease-spring) !important;
+}
+#billingFloatingTools.has-cart,
+#billingFloatingTools.has-cart.has-voice,
+#billingFloatingTools.has-cart.has-loyalty,
+#billingFloatingTools.has-cart.has-loyalty.has-voice {
+  bottom: calc(18px + env(safe-area-inset-bottom)) !important;
+}
+
+/* ==================== 2. EXACT LOCKED VERTICAL ALIGNMENT FOR STATUS ROW (84px FROM BOTTOM IN ALL 4 STATES!) ==================== */
+/* Empty Cart (0 items): sits at 84px (16px above 58px Bottom Nav) | Non-Empty Cart: 18px + 58px Checkout + 8px gap = EXACT 84px! */
+#billingBottomDock {
+  padding: 0 74px calc(84px + env(safe-area-inset-bottom)) 12px !important;
+  gap: 8px !important;
+}
+#billingBottomDock.has-cart {
+  padding: 0 74px calc(18px + env(safe-area-inset-bottom)) 12px !important;
+}
+
+/* Single Horizontal Row holding [ Loyalty Pts ] + [ Voice Pill ] on the EXACT same line & center height */
+.mp-pts-float-row.v40-dock-status-row {
+  display: flex;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100%;
+  height: 40px !important;
+  min-height: 40px !important;
+}
+
+.pts-mini-pill.mp-pts-chip.v40-pts-chip {
+  height: 38px !important;
+  padding: 0 11px !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px !important;
+  transition: padding 0.2s var(--ease-smooth), background-color 0.16s ease, transform 0.12s var(--ease-spring);
+}
+.v40-dock-status-row.has-both .v40-pts-chip {
+  padding: 0 9px !important;
+  gap: 4px !important;
+  font-size: 10.5px !important;
+}
+
+/* Inline Voice Pill sits right beside Loyalty Pts (or takes full width when Loyalty is OFF / Cart is empty) */
+.bill-voice-chip.v39-voice-pill.v40-voice-inline {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  height: 38px !important;
+  margin: 0 !important;
+  padding: 0 6px 0 11px !important;
+  gap: 6px !important;
+  align-items: center !important;
+}
+.v40-voice-inline .v39-voice-left {
+  gap: 6px !important;
+}
+.v40-voice-inline .v39-voice-text {
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+}
+.v40-voice-inline .v39-voice-right {
+  gap: 5px !important;
+}
+.v40-voice-inline .lg-wave-timer {
+  font-size: 11px !important;
+}
+.v40-voice-inline .v39-voice-done {
+  height: 26px !important;
+  padding: 0 10px !important;
+  font-size: 11px !important;
+}
+
+/* ==================== 3. VOICE DARK SPOTLIGHT (EXACT SCANNER & CALCULATOR DARK SHADE — ONLY PARCHI SHINES!) ==================== */
+body.voice-spotlight-open .spotlight-dark-layer {
+  display: block !important;
+  background: rgba(15, 23, 42, 0.72) !important;
+  z-index: 190 !important;
+  pointer-events: auto !important;
+  cursor: pointer;
+}
+body.voice-spotlight-open #view-billing,
+body.voice-spotlight-open .view.motion-view {
+  animation: none !important;
+  transform: none !important;
+  will-change: auto !important;
+}
+body.voice-spotlight-open #parchiBox,
+body.voice-spotlight-open #parchiBox.is-empty {
+  position: relative !important;
+  z-index: 215 !important;
+  background: #ffffff !important;
+  border: 2px solid #10b981 !important;
+  border-style: solid !important;
+  box-shadow: 0 14px 36px rgba(16, 185, 129, 0.24), 0 0 0 3px rgba(16, 185, 129, 0.14) !important;
+}
+body[data-theme="lunar"].voice-spotlight-open #parchiBox,
+body[data-theme="lunar"].voice-spotlight-open #parchiBox.is-empty {
+  background: #111827 !important;
+  border-color: #34d399 !important;
+}
+body.voice-spotlight-open #billingFloatingTools {
+  z-index: 225 !important;
+}
+body.voice-spotlight-open #billingBottomDock {
+  z-index: 220 !important;
+}
+#view-billing.voice-focus-mode #billingInlineBar,
+#view-billing.voice-focus-mode #billingPhotoGrid {
+  pointer-events: none !important;
+  user-select: none;
+}
