@@ -13,7 +13,7 @@ const CLOUD_FUNCTIONS_REGION = "asia-south1";
 let db = null;
 let auth = null;
 let cloudFn = null;
-if (firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YAHAN_APNA") && typeof firebase !== "undefined") {
+if (firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("AIzaSyAstiYKLzuxMRrXlwdpj4jr7ooMrqNmwyY") && typeof firebase !== "undefined") {
   try {
     firebase.initializeApp(firebaseConfig);
     db = firebase.firestore();
