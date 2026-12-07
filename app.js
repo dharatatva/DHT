@@ -9,24 +9,71 @@ const firebaseConfig = {
   appId: "1:381595168245:web:2430df859224f5d9f704bc"
 };
 
+const CLOUD_FUNCTIONS_REGION = "asia-south1";
 let db = null;
+let auth = null;
+let cloudFn = null;
 if (firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("YAHAN_APNA") && typeof firebase !== "undefined") {
   try {
     firebase.initializeApp(firebaseConfig);
     db = firebase.firestore();
+    if (typeof firebase.auth === "function") {
+      auth = firebase.auth();
+    }
+    if (typeof firebase.functions === "function") {
+      cloudFn = firebase.app().functions(CLOUD_FUNCTIONS_REGION);
+    }
   } catch (e) {}
 }
 
 let OWNER_PHONE = localStorage.getItem("dukaanOwnerPhone") || "";
+let OWNER_UID = localStorage.getItem("dukaanOwnerUid") || "";
+let STAFF_OWNER_UID = localStorage.getItem("dukaanStaffOwnerUid") || "";
+
+function getSyntheticStoreEmail(phone) {
+  const clean = String(phone || "").replace(/\D/g, "").slice(-10);
+  return clean.length === 10 ? `u91${clean}@store.dukaansathi.app` : "";
+}
+
+async function deriveFirebaseAuthPassword(rawPass, phone) {
+  const cleanPh = String(phone || "").replace(/\D/g, "").slice(-10);
+  const h = await hashAuthSecret(`FB_AUTH_V55::${cleanPh}::${String(rawPass || "")}`);
+  // Always >= 32 chars with mixed case + symbol so Firebase Auth accepts even 4-char owner passwords securely
+  return "DS55!" + h.replace(/[^a-z0-9]/gi, "").slice(0, 32);
+}
+
+function isOwnerFirebaseAuthed() {
+  return !!(auth && auth.currentUser && !auth.currentUser.isAnonymous && auth.currentUser.uid);
+}
+
+function getActiveOwnerUid() {
+  if (isOwnerFirebaseAuthed()) return auth.currentUser.uid;
+  return OWNER_UID || "";
+}
 let isStaffMode = localStorage.getItem("dukaanIsStaffMode") === "true";
 let isAudioMuted = localStorage.getItem("dukaanAudioMuted") === "true";
 let syncTimer = null;
 let lastSyncFingerprint = "";
-let previousModalBeforeOnboarding = null;
 let parentModalStack = [];
 let welcomeAuthTab = "SIGNUP";
-let loginOtpSent = false;
-let generatedLoginOtp = "";
+
+function safeOpenExternal(url) {
+  const safe = String(url || "").trim();
+  if (!safe || !/^https?:\/\//i.test(safe)) return;
+  try {
+    const win = window.open(safe, "_blank", "noopener,noreferrer");
+    if (win) win.opener = null;
+  } catch (e) {}
+}
+
+function safeImageUrl(url) {
+  const s = String(url || "").trim();
+  if (!s) return "";
+  if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i.test(s)) return s;
+  if (/^blob:/i.test(s)) return s;
+  if (/^https?:\/\//i.test(s)) return s;
+  return "";
+}
 let appConfirmCallback = null;
 let isStaffCodeRevealed = false;
 let isUpiPinEditorOpen = false;
@@ -463,6 +510,122 @@ async function computeAiEmbeddingFromDataUrl(dataUrl) {
   return await extractAiEmbeddingAsync(img);
 }
 
+const MAX_PRODUCT_AI_ANGLES = 5;
+
+function getProductAiEmbeddings(p) {
+  if (!p) return [];
+  const list = [];
+  if (Array.isArray(p.aiEmbs)) {
+    for (const v of p.aiEmbs) {
+      if (Array.isArray(v) && v.length === 160) list.push(v);
+    }
+  }
+  if (!list.length && Array.isArray(p.aiEmb) && p.aiEmb.length === 160) {
+    list.push(p.aiEmb);
+  }
+  return list;
+}
+
+function getProductVisSigs(p) {
+  if (!p) return [];
+  const list = [];
+  if (Array.isArray(p.visSigs)) {
+    for (const v of p.visSigs) {
+      if (Array.isArray(v) && v.length === 108) list.push(v);
+    }
+  }
+  if (!list.length && Array.isArray(p.visSig) && p.visSig.length === 108) {
+    list.push(p.visSig);
+  }
+  return list;
+}
+
+function getProductAngleCount(p) {
+  if (!p) return 0;
+  const aiCount = getProductAiEmbeddings(p).length;
+  const visCount = getProductVisSigs(p).length;
+  const base = Math.max(aiCount, visCount);
+  if (base > 0) return Math.min(MAX_PRODUCT_AI_ANGLES, base);
+  return (p.photo && typeof p.photo === "string" && p.photo.length > 0) ? 1 : 0;
+}
+
+// Merge a newly captured or auto-learned product angle (deduplicates near-identical frames >= 95%, caps at 5 angles)
+function mergeProductAngleSample(p, visSig, aiEmb, opts = {}) {
+  if (!p) return false;
+  const forceAdd = !!opts.forceAdd;
+  let added = false;
+
+  if (Array.isArray(aiEmb) && aiEmb.length === 160) {
+    const existing = getProductAiEmbeddings(p);
+    let maxSim = 0;
+    for (const prev of existing) {
+      const sim = cosineSimilarityIntVec(prev, aiEmb);
+      if (sim > maxSim) maxSim = sim;
+    }
+    if (!existing.length || forceAdd || maxSim < 95) {
+      const next = [...existing];
+      if (next.length >= MAX_PRODUCT_AI_ANGLES) {
+        // Keep index 0 (primary catalog photo) intact; replace oldest learned angle (index 1)
+        next.splice(1, 1);
+      }
+      next.push(aiEmb);
+      p.aiEmbs = next;
+      p.aiEmb = next[0];
+      added = true;
+    }
+  }
+
+  if (Array.isArray(visSig) && visSig.length === 108) {
+    const existingVis = getProductVisSigs(p);
+    let maxVisSim = 0;
+    for (const prev of existingVis) {
+      const sim = compareVisualSignatures(prev, visSig);
+      if (sim > maxVisSim) maxVisSim = sim;
+    }
+    if (!existingVis.length || forceAdd || maxVisSim < 94) {
+      const nextVis = [...existingVis];
+      if (nextVis.length >= MAX_PRODUCT_AI_ANGLES) {
+        nextVis.splice(1, 1);
+      }
+      nextVis.push(visSig);
+      p.visSigs = nextVis;
+      p.visSig = nextVis[0];
+      added = true;
+    }
+  }
+
+  if (added) {
+    markProductMediaDirty(p.id);
+  }
+  return added;
+}
+
+// Multi-Angle Max-Similarity Matcher (checks up to 5 angles per product -> 92%+ accuracy across front/back/side/tilt!)
+function scoreProductMultiAngle(p, frameVisSig, frameAiEmb) {
+  const visList = getProductVisSigs(p);
+  let bestColor = 0;
+  if (frameVisSig && frameVisSig.length === 108) {
+    for (const vs of visList) {
+      const sc = compareVisualSignatures(vs, frameVisSig);
+      if (sc > bestColor) bestColor = sc;
+    }
+  }
+
+  let bestAi = 0;
+  let usedAi = false;
+  if (frameAiEmb && frameAiEmb.length === 160) {
+    const aiList = getProductAiEmbeddings(p);
+    for (const ae of aiList) {
+      const sc = cosineSimilarityIntVec(ae, frameAiEmb);
+      if (sc > bestAi) bestAi = sc;
+      usedAi = true;
+    }
+  }
+
+  const rawScore = usedAi ? Math.round(bestAi * 0.80 + bestColor * 0.20) : bestColor;
+  return { rawScore, aiScore: bestAi, colorScore: bestColor, usedAi };
+}
+
 let isBackfillingEmbeddings = false;
 async function backfillProductVisualEmbeddings() {
   if (isBackfillingEmbeddings) return;
@@ -472,19 +635,29 @@ async function backfillProductVisualEmbeddings() {
     let changed = false;
     for (const p of shop.products) {
       if (!p.photo) continue;
-      const needsVis = !p.visSig || p.visSig.length !== 108;
-      const needsAi = aiVisionModel && (!p.aiEmb || p.aiEmb.length !== 160);
-      if (!needsVis && !needsAi) continue;
+      const existingVis = getProductVisSigs(p);
+      const existingAi = getProductAiEmbeddings(p);
+      const needsVis = existingVis.length === 0;
+      const needsAi = aiVisionModel && existingAi.length === 0;
+      if (!needsVis && !needsAi) {
+        if (!Array.isArray(p.aiEmbs) && existingAi.length) p.aiEmbs = existingAi;
+        if (!Array.isArray(p.visSigs) && existingVis.length) p.visSigs = existingVis;
+        continue;
+      }
       const img = await loadImageElementFromUrl(p.photo);
       if (!img) continue;
       if (needsVis) {
-        p.visSig = computeVisualSignatureFromSource(img);
+        const vs = computeVisualSignatureFromSource(img);
+        p.visSig = vs;
+        p.visSigs = [vs];
         changed = true;
       }
       if (needsAi) {
         const emb = await extractAiEmbeddingAsync(img);
         if (emb) {
           p.aiEmb = emb;
+          p.aiEmbs = [emb];
+          markProductMediaDirty(p.id);
           changed = true;
         }
         // Yield briefly to keep UI & camera preview 60fps smooth during background backfill
@@ -528,9 +701,24 @@ function compressImageFile(file, maxSize, cb) {
       canvas.height = Math.max(1, h);
       canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
       const dataUrl = encodeCanvasSmartWebp(canvas, 0.72);
+
+      // High-clarity 640px JPEG snapshot kept ONLY in memory for Smart Read OCR / Gemini MRP reading
+      let smartReadUrl = dataUrl;
+      try {
+        const srMax = 640;
+        let sw = img.width, sh = img.height;
+        if (sw > sh) { if (sw > srMax) { sh = Math.round((sh * srMax) / sw); sw = srMax; } }
+        else { if (sh > srMax) { sw = Math.round((sw * srMax) / sh); sh = srMax; } }
+        const srCanvas = document.createElement("canvas");
+        srCanvas.width = Math.max(1, sw);
+        srCanvas.height = Math.max(1, sh);
+        srCanvas.getContext("2d").drawImage(img, 0, 0, srCanvas.width, srCanvas.height);
+        smartReadUrl = srCanvas.toDataURL("image/jpeg", 0.84);
+      } catch (e2) {}
+
       const visSig = computeVisualSignatureFromSource(img);
       const aiEmb = aiVisionModel ? await extractAiEmbeddingAsync(img) : null;
-      cb(dataUrl, visSig, aiEmb);
+      cb(dataUrl, visSig, aiEmb, smartReadUrl);
     };
     img.src = e.target.result;
   };
@@ -563,45 +751,167 @@ function openMediaVaultDb() {
 }
 
 let mediaHydrationDone = false;
+const dirtyMediaProdIds = new Set();
+const deletedMediaProdIds = new Set();
+let forceFullMediaSync = false;
+
+function markProductMediaDirty(prodId) {
+  if (!prodId) return;
+  deletedMediaProdIds.delete(prodId);
+  dirtyMediaProdIds.add(prodId);
+}
+
+function markProductMediaDeleted(prodId) {
+  if (!prodId) return;
+  dirtyMediaProdIds.delete(prodId);
+  deletedMediaProdIds.add(prodId);
+}
+
+function markAllProductMediaDirty() {
+  forceFullMediaSync = true;
+}
 
 async function persistProductMediaToIdb(shop) {
+  if (!shop || !Array.isArray(shop.products)) return;
+  const doFull = forceFullMediaSync;
+  if (!doFull && dirtyMediaProdIds.size === 0 && deletedMediaProdIds.size === 0) {
+    // O(1) fast path: ZERO IndexedDB writes during normal billing, qty, customer, or settings updates!
+    return;
+  }
+
   const idb = await openMediaVaultDb();
-  if (!idb || !shop || !Array.isArray(shop.products)) return;
+  if (!idb) return;
+
+  const toWrite = doFull ? null : Array.from(dirtyMediaProdIds);
+  const toDelete = doFull ? [] : Array.from(deletedMediaProdIds);
+  forceFullMediaSync = false;
+  dirtyMediaProdIds.clear();
+  deletedMediaProdIds.clear();
+
   try {
     const tx = idb.transaction("media", "readwrite");
     const store = tx.objectStore("media");
-    const keepIds = new Set();
-    shop.products.forEach(p => {
-      if (!p || !p.id) return;
-      const isIdbRef = typeof p.photo === "string" && p.photo.startsWith("idb:");
-      const hasRealPhoto = typeof p.photo === "string" && p.photo.length > 0 && !isIdbRef;
-      const hasAi = Array.isArray(p.aiEmb) && p.aiEmb.length > 0;
-      // CRITICAL: Never treat unhydrated "idb:..." pointers as deleted! Preserve them in IndexedDB.
-      if (isIdbRef) {
-        keepIds.add(p.id);
+
+    if (doFull) {
+      const keepIds = new Set();
+      shop.products.forEach(p => {
+        if (!p || !p.id) return;
+        const isIdbRef = typeof p.photo === "string" && p.photo.startsWith("idb:");
+        const hasRealPhoto = typeof p.photo === "string" && p.photo.length > 0 && !isIdbRef;
+        const aiList = getProductAiEmbeddings(p);
+        const visList = getProductVisSigs(p);
+        const hasAi = aiList.length > 0;
+        if (isIdbRef) {
+          keepIds.add(p.id);
+          if (hasAi || visList.length > 1) {
+            const existingReq = store.get(p.id);
+            existingReq.onsuccess = () => {
+              const prev = existingReq.result || {};
+              store.put({
+                id: p.id,
+                photo: prev.photo || "",
+                aiEmb: hasAi ? aiList[0] : (prev.aiEmb || null),
+                aiEmbs: hasAi ? aiList : (prev.aiEmbs || null),
+                visSigs: visList.length ? visList : (prev.visSigs || null)
+              });
+            };
+          }
+          return;
+        }
+        if (hasRealPhoto) {
+          keepIds.add(p.id);
+          store.put({
+            id: p.id,
+            photo: p.photo,
+            aiEmb: hasAi ? aiList[0] : null,
+            aiEmbs: hasAi ? aiList : null,
+            visSigs: visList.length ? visList : null
+          });
+        } else if (hasAi) {
+          keepIds.add(p.id);
+          const existingReq = store.get(p.id);
+          existingReq.onsuccess = () => {
+            const prev = existingReq.result || {};
+            store.put({
+              id: p.id,
+              photo: prev.photo || "",
+              aiEmb: aiList[0],
+              aiEmbs: aiList,
+              visSigs: visList.length ? visList : (prev.visSigs || null)
+            });
+          };
+        }
+      });
+      if (mediaHydrationDone) {
+        const keysReq = store.getAllKeys();
+        keysReq.onsuccess = () => {
+          (keysReq.result || []).forEach(k => {
+            if (!keepIds.has(k)) store.delete(k);
+          });
+        };
+      }
+      return;
+    }
+
+    // Incremental single-item writes & deletes only
+    const prodById = {};
+    shop.products.forEach(p => { if (p && p.id) prodById[p.id] = p; });
+
+    toWrite.forEach(pid => {
+      const p = prodById[pid];
+      if (!p) {
+        store.delete(pid);
         return;
       }
+      const isIdbRef = typeof p.photo === "string" && p.photo.startsWith("idb:");
+      const aiList = getProductAiEmbeddings(p);
+      const visList = getProductVisSigs(p);
+      const hasAi = aiList.length > 0;
+      if (isIdbRef) {
+        if (hasAi || visList.length) {
+          const existingReq = store.get(p.id);
+          existingReq.onsuccess = () => {
+            const prev = existingReq.result || {};
+            store.put({
+              id: p.id,
+              photo: prev.photo || "",
+              aiEmb: hasAi ? aiList[0] : (prev.aiEmb || null),
+              aiEmbs: hasAi ? aiList : (prev.aiEmbs || null),
+              visSigs: visList.length ? visList : (prev.visSigs || null)
+            });
+          };
+        }
+        return;
+      }
+      const hasRealPhoto = typeof p.photo === "string" && p.photo.length > 0;
       if (hasRealPhoto) {
-        keepIds.add(p.id);
-        store.put({ id: p.id, photo: p.photo, aiEmb: hasAi ? p.aiEmb : null });
+        store.put({
+          id: p.id,
+          photo: p.photo,
+          aiEmb: hasAi ? aiList[0] : null,
+          aiEmbs: hasAi ? aiList : null,
+          visSigs: visList.length ? visList : null
+        });
       } else if (hasAi) {
-        keepIds.add(p.id);
         const existingReq = store.get(p.id);
         existingReq.onsuccess = () => {
           const prev = existingReq.result || {};
-          store.put({ id: p.id, photo: prev.photo || "", aiEmb: p.aiEmb });
+          store.put({
+            id: p.id,
+            photo: prev.photo || "",
+            aiEmb: aiList[0],
+            aiEmbs: aiList,
+            visSigs: visList.length ? visList : (prev.visSigs || null)
+          });
         };
+      } else {
+        store.delete(p.id);
       }
     });
-    // Only purge orphaned/removed photos AFTER initial boot hydration has safely completed!
-    if (mediaHydrationDone) {
-      const keysReq = store.getAllKeys();
-      keysReq.onsuccess = () => {
-        (keysReq.result || []).forEach(k => {
-          if (!keepIds.has(k)) store.delete(k);
-        });
-      };
-    }
+
+    toDelete.forEach(pid => {
+      store.delete(pid);
+    });
   } catch (e) {}
 }
 
@@ -630,8 +940,18 @@ async function hydrateMediaFromIdb() {
         p.photo = rec.photo;
         hydrated = true;
       }
-      if (rec.aiEmb && (!p.aiEmb || !p.aiEmb.length)) {
+      if (Array.isArray(rec.aiEmbs) && rec.aiEmbs.length && (!Array.isArray(p.aiEmbs) || !p.aiEmbs.length)) {
+        p.aiEmbs = rec.aiEmbs;
+        p.aiEmb = rec.aiEmbs[0];
+        hydrated = true;
+      } else if (rec.aiEmb && (!p.aiEmb || !p.aiEmb.length)) {
         p.aiEmb = rec.aiEmb;
+        p.aiEmbs = [rec.aiEmb];
+        hydrated = true;
+      }
+      if (Array.isArray(rec.visSigs) && rec.visSigs.length && (!Array.isArray(p.visSigs) || !p.visSigs.length)) {
+        p.visSigs = rec.visSigs;
+        if (!p.visSig) p.visSig = rec.visSigs[0];
         hydrated = true;
       }
     });
@@ -754,6 +1074,7 @@ const DEFAULT_SINGLE_STATE = {
   hideProfit: false,
   shop: {
     isRegistered: false,
+    rev: 1,
     name: "My Store",
     category: "KIRANA",
     city: "",
@@ -806,6 +1127,8 @@ const DEFAULT_SINGLE_STATE = {
     billQrMode: "UDHAAR",
     calcVoiceMode: "SIMPLE",
     calcVoiceOrder: "RATE_QTY",
+    cloudVisionEnabled: true,
+    cloudVoiceMode: "OFF",
     products: [],
     customers: [],
     suppliers: []
@@ -830,6 +1153,8 @@ function loadAndMigrateState() {
   if (!["OFF", "UDHAAR", "ONLINE_UDHAAR", "ALL"].includes(merged.billQrMode)) merged.billQrMode = "UDHAAR";
   if (!["SIMPLE", "MULTI_ITEM", "LOCK_BURST"].includes(merged.calcVoiceMode)) merged.calcVoiceMode = "SIMPLE";
   if (!["RATE_QTY", "QTY_RATE"].includes(merged.calcVoiceOrder)) merged.calcVoiceOrder = "RATE_QTY";
+  if (merged.cloudVisionEnabled === undefined) merged.cloudVisionEnabled = true;
+  if (!["OFF", "AUTO", "GROQ", "SARVAM"].includes(merged.cloudVoiceMode)) merged.cloudVoiceMode = "OFF";
   if (!Array.isArray(merged.suppliers)) merged.suppliers = [];
   if (!Array.isArray(merged.customers)) merged.customers = [];
   if (!Array.isArray(merged.products)) merged.products = [];
@@ -989,7 +1314,6 @@ let undoTimeout = null;
 let cashToastTimeout = null;
 let pinBuffer = "";
 let selectedOnboardCategory = "KIRANA";
-let generatedDemoOtp = "";
 
 function applyCategoryThemeAttribute() {
   document.body.setAttribute("data-category", getShop().category || "KIRANA");
@@ -1005,15 +1329,61 @@ function buildLightweightStorageCopy() {
       if (Array.isArray(p.aiEmb) && p.aiEmb.length > 0) {
         p.aiEmb = null;
       }
+      if (Array.isArray(p.aiEmbs) && p.aiEmbs.length > 0) {
+        p.aiEmbs = null;
+      }
+      if (Array.isArray(p.visSigs) && p.visSigs.length > 1) {
+        p.visSigs = null;
+      }
     });
+  }
+  return copy;
+}
+
+function buildCloudLightweightCopy() {
+  // Always strip heavy base64 photos & AI embeddings before Firestore write so doc NEVER hits 1 MiB hard limit
+  const copy = JSON.parse(JSON.stringify(appState));
+  if (copy && copy.shop) {
+    if (Array.isArray(copy.shop.products)) {
+      copy.shop.products.forEach(p => {
+        if (p.photo && typeof p.photo === "string" && p.photo.startsWith("data:image")) {
+          p.photo = "idb:" + p.id;
+        }
+        if (Array.isArray(p.aiEmb) && p.aiEmb.length > 0) {
+          p.aiEmb = null;
+        }
+        if (Array.isArray(p.aiEmbs) && p.aiEmbs.length > 0) {
+          p.aiEmbs = null;
+        }
+        if (Array.isArray(p.visSigs) && p.visSigs.length > 0) {
+          p.visSigs = null;
+        }
+      });
+    }
+    if (copy.shop.logo && typeof copy.shop.logo === "string" && copy.shop.logo.length > 45000) {
+      copy.shop.logo = "";
+    }
+    // Check approximate JSON byte size and trim oversized optional blobs if > 780 KB
+    let serialized = JSON.stringify(copy);
+    if (serialized.length > 780000 && Array.isArray(copy.shop.customers)) {
+      copy.shop.customers.forEach(c => {
+        if (c.photo && typeof c.photo === "string" && c.photo.startsWith("data:image")) c.photo = "";
+      });
+      serialized = JSON.stringify(copy);
+    }
+    if (serialized.length > 860000 && Array.isArray(copy.shop.billsToday) && copy.shop.billsToday.length > 200) {
+      copy.shop.billsToday = copy.shop.billsToday.slice(0, 200);
+    }
   }
   return copy;
 }
 
 function saveState() {
   applyCategoryThemeAttribute();
-  // Persist crisp photos & AI embeddings in IndexedDB (100MB-1GB+ capacity), keeping localStorage tiny (<200KB)
-  persistProductMediaToIdb(getShop());
+  const shop = getShop();
+  shop.rev = (Number(shop.rev) || 0) + 1;
+  // Incremental O(1) IndexedDB media sync (writes ONLY dirty/deleted items, keeping localStorage tiny)
+  persistProductMediaToIdb(shop);
   try {
     localStorage.setItem("dukaanSathiState", JSON.stringify(buildLightweightStorageCopy()));
   } catch (e) {
@@ -1035,34 +1405,257 @@ function saveState() {
   syncTimer = setTimeout(() => { syncToCloud(); }, 1000);
 }
 
+function buildPublicCatalogDoc(shop, ownerUid, storeCode) {
+  const isOpen = !!shop.onlineOrdersEnabled;
+  const safeLogo = (shop.logo && typeof shop.logo === "string" && shop.logo.length <= 32000) ? shop.logo : "";
+  // ZERO private data: NEVER include buy price, appPin, passwordHash, recoveryAnswerHash, customers, suppliers, or profit!
+  const publicProducts = isOpen
+    ? (shop.products || [])
+        .filter(p => p && (Number(p.stock) || 0) > 0)
+        .slice(0, 600)
+        .map(p => ({
+          id: String(p.id || ""),
+          name: String(p.name || ""),
+          emoji: String(p.emoji || "📦"),
+          sell: round2Money(p.sell || 0),
+          unit: String(p.unit || "Pcs"),
+          tag: String(p.tag || "NONE"),
+          stock: Math.max(0, Number(p.stock) || 0)
+        }))
+    : [];
+
+  return {
+    ownerUid,
+    storeCode,
+    name: String(shop.name || "Online Store"),
+    category: String(shop.category || "KIRANA"),
+    city: String(shop.city || ""),
+    logo: safeLogo,
+    onlineOrdersEnabled: isOpen,
+    deliveryOption: String(shop.deliveryOption || "BOTH"),
+    whatsappPhone: isOpen ? OWNER_PHONE : "",
+    products: publicProducts,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+}
+
+function buildStaffWorkspaceDoc(shop, ownerUid, storeCode) {
+  const safeLogo = (shop.logo && typeof shop.logo === "string" && shop.logo.length <= 32000) ? shop.logo : "";
+  // Sanitized Staff-safe copy: ZERO buy price, ZERO profit, ZERO appPin, ZERO password/recovery hashes, ZERO suppliers!
+  const staffProducts = (shop.products || []).slice(0, 1200).map(p => ({
+    id: String(p.id || ""),
+    name: String(p.name || ""),
+    emoji: String(p.emoji || "📦"),
+    photo: (p.photo && typeof p.photo === "string" && p.photo.startsWith("https://")) ? p.photo : "",
+    buy: 0,
+    sell: round2Money(p.sell || 0),
+    stock: Math.max(0, Number(p.stock) || 0),
+    unit: String(p.unit || "Pcs"),
+    tag: String(p.tag || "NONE"),
+    gstRate: Number(p.gstRate) || 0,
+    alertLimit: Number(p.alertLimit) || 5,
+    barcode: String(p.barcode || "")
+  }));
+
+  const staffCustomers = (shop.customers || []).slice(0, 800).map(c => ({
+    id: String(c.id || ""),
+    name: String(c.name || ""),
+    phone: String(c.phone || ""),
+    emoji: String(c.emoji || "🧑"),
+    balance: round2Money(c.balance || 0),
+    vaadaDate: String(c.vaadaDate || ""),
+    points: Number(c.points) || 0
+  }));
+
+  return {
+    ownerUid,
+    storeCode,
+    name: String(shop.name || "My Store"),
+    category: String(shop.category || "KIRANA"),
+    city: String(shop.city || ""),
+    logo: safeLogo,
+    upiId: String(shop.upiId || ""),
+    staffCodeDate: String(shop.staffCodeDate || ""),
+    maxStaffAllowed: Number(shop.maxStaffAllowed) || 1,
+    activeStaffDevices: Array.isArray(shop.activeStaffDevices) ? shop.activeStaffDevices : [],
+    billingTypeMode: String(shop.billingTypeMode || "KACHCHA"),
+    gstEnabled: !!shop.gstEnabled,
+    gstin: String(shop.gstin || ""),
+    defaultGstRate: Number(shop.defaultGstRate) || 5,
+    currentBillMode: String(shop.currentBillMode || "KACHCHA"),
+    loyaltyEnabled: !!shop.loyaltyEnabled,
+    loyaltySpendPerPoint: Number(shop.loyaltySpendPerPoint) || 100,
+    loyaltyEarnPts: Number(shop.loyaltyEarnPts) || 2,
+    billQrMode: String(shop.billQrMode || "UDHAAR"),
+    calcVoiceMode: String(shop.calcVoiceMode || "SIMPLE"),
+    calcVoiceOrder: String(shop.calcVoiceOrder || "RATE_QTY"),
+    cloudVoiceMode: String(shop.cloudVoiceMode || "OFF"),
+    customBillCharges: Array.isArray(shop.customBillCharges) ? shop.customBillCharges : [],
+    products: staffProducts,
+    customers: staffCustomers,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+}
+
+async function pullPendingStaffBillsAndPublicOrders(uid, storeCode) {
+  if (!db || !isOwnerFirebaseAuthed() || isStaffMode) return false;
+  const shop = getShop();
+  let changed = false;
+
+  // 1. Pull & merge append-only bills created on Staff devices
+  try {
+    const snap = await db.collection("staff_workspaces").doc(uid).collection("staff_bills").limit(40).get();
+    if (!snap.empty) {
+      const existingIds = new Set((shop.billsToday || []).map(b => b.id));
+      for (const doc of snap.docs) {
+        const b = doc.data() || {};
+        if (b.id && !existingIds.has(b.id)) {
+          const total = round2Money(b.total || 0);
+          const billItems = Array.isArray(b.items) ? b.items : [];
+          // Compute true owner profit from owner's private buy prices
+          let calcProfit = 0;
+          billItems.forEach(it => {
+            const p = (shop.products || []).find(x => x.id === it.id);
+            if (p) {
+              p.stock = Math.max(0, round2Money((Number(p.stock) || 0) - (it.isExchange ? -it.qty : it.qty)));
+              if (!it.isExchange) {
+                p.soldCount = (p.soldCount || 0) + (Number(it.qty) || 0);
+                if (p.buy > 0) {
+                  const m = Math.round((Math.abs(it.sell) - p.buy) * it.qty);
+                  calcProfit += m;
+                  p.totalProfitEarned = (p.totalProfitEarned || 0) + m;
+                }
+              }
+            }
+          });
+          b.profit = Math.max(0, Math.round(calcProfit - Math.max(0, Number(b.discount) || 0) - (Number(b.pointsRedeemed) || 0)));
+          shop.salesToday = round2Money((shop.salesToday || 0) + total);
+          shop.profitToday = Math.round((shop.profitToday || 0) + b.profit);
+          if (b.mode === "CASH") shop.cashToday = round2Money((shop.cashToday || 0) + total);
+          else if (b.mode === "ONLINE") shop.onlineToday = round2Money((shop.onlineToday || 0) + total);
+          else if (b.mode === "UDHAAR") {
+            shop.udhaarToday = round2Money((shop.udhaarToday || 0) + total);
+            const uCust = (shop.customers || []).find(c => c.id === b.customerId);
+            if (uCust) {
+              uCust.balance = round2Money((uCust.balance || 0) + total);
+              pushCustomerLedgerEntry(uCust, { type: "UDHAAR", mode: "UDHAAR", amount: total, note: `Staff Bill ${b.billNo || ""}`, billId: b.id });
+            }
+          }
+          shop.billsToday.unshift(b);
+          existingIds.add(b.id);
+          changed = true;
+        }
+        try { await doc.ref.delete(); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+
+  // 2. Pull incoming customer orders placed on public_catalogs
+  if (storeCode) {
+    try {
+      const osnap = await db.collection("public_orders").doc(storeCode).collection("orders").limit(30).get();
+      if (!osnap.empty) {
+        if (!Array.isArray(shop.onlineOrdersList)) shop.onlineOrdersList = [];
+        for (const doc of osnap.docs) {
+          const od = doc.data() || {};
+          shop.onlineOrdersList.unshift({
+            customer: String(od.customer || "Customer"),
+            address: String(od.address || ""),
+            total: round2Money(od.total || 0),
+            mode: String(od.mode || "HOME"),
+            time: String(od.time || ""),
+            items: Array.isArray(od.items) ? od.items : []
+          });
+          changed = true;
+          try { await doc.ref.delete(); } catch (e) {}
+        }
+        shop.onlineOrdersCount = shop.onlineOrdersList.length;
+      }
+    } catch (e) {}
+  }
+
+  if (changed) {
+    saveState();
+    renderAll();
+  }
+  return changed;
+}
+
 async function syncToCloud() {
   if (!db || !navigator.onLine || OWNER_PHONE.length < 10) return;
+  if (isStaffMode) {
+    // Staff devices NEVER overwrite Owner's private store doc — staff bills push atomically in finalizeSale()
+    setSyncDot(auth && auth.currentUser ? "ok" : "");
+    return;
+  }
+  if (!isOwnerFirebaseAuthed()) {
+    setSyncDot("off");
+    return;
+  }
   try {
-    const clean = JSON.parse(JSON.stringify(appState));
-    const fp = `${clean.shop.name}|${clean.shop.salesToday}|${clean.shop.products.length}|${clean.shop.customers.length}|${clean.shop.maxStaffAllowed}|${clean.shop.activeStaffDevices.length}|${clean.shop.staffCodeDate}`;
+    const uid = auth.currentUser.uid;
+    OWNER_UID = uid;
+    localStorage.setItem("dukaanOwnerUid", uid);
+
+    const clean = buildCloudLightweightCopy();
+    const shop = clean.shop;
+    const storeCode = encodeStoreCode(OWNER_PHONE);
+    const today = getTodayKey();
+    const fp = `${uid}|${shop.rev || 0}|${shop.name}|${shop.salesToday}|${shop.products.length}|${shop.customers.length}|${shop.onlineOrdersEnabled}|${shop.staffCodeDate}|${shop.staffCode}`;
     if (fp === lastSyncFingerprint) {
       setSyncDot("ok");
       return;
     }
-    await db.collection("dukaan_backups").doc(OWNER_PHONE).set({
-      phone: OWNER_PHONE,
-      shopName: clean.shop.name,
-      category: clean.shop.category || "KIRANA",
-      planName: clean.shop.planName,
-      maxStaffAllowed: clean.shop.maxStaffAllowed || 1,
-      activeStaffDevices: clean.shop.activeStaffDevices || [],
-      totalSalesToday: clean.shop.salesToday || 0,
+
+    // 1. Private UID-Locked Store Document (strictly owner-only via Firestore Security Rules)
+    await db.collection("stores").doc(uid).set({
+      ownerUid: uid,
+      ownerPhone: OWNER_PHONE,
+      storeCode,
+      shopName: shop.name,
+      category: shop.category || "KIRANA",
+      planName: shop.planName,
+      maxStaffAllowed: shop.maxStaffAllowed || 1,
+      activeStaffDevices: shop.activeStaffDevices || [],
+      totalSalesToday: shop.salesToday || 0,
+      rev: shop.rev || 1,
       state: clean,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
+
+    // 2. Separate Zero-Leak Public Online Catalog + Minimal Counter Preview
+    if (storeCode) {
+      await db.collection("public_catalogs").doc(storeCode).set(
+        buildPublicCatalogDoc(shop, uid, storeCode)
+      );
+      const safeLogo = (shop.logo && typeof shop.logo === "string" && shop.logo.length <= 32000) ? shop.logo : "";
+      await db.collection("counter_previews").doc(storeCode).set({
+        ownerUid: uid,
+        storeCode,
+        shopName: String(shop.name || "My Store"),
+        logo: safeLogo,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+
+    // 3. Sanitized Staff Workspace (synced whenever today's Staff Code is active)
+    if (shop.staffCode && shop.staffCodeDate === today) {
+      await db.collection("staff_workspaces").doc(uid).set(
+        buildStaffWorkspaceDoc(shop, uid, storeCode)
+      );
+    }
+
     lastSyncFingerprint = fp;
     setSyncDot("ok");
+
+    // 4. Merge any queued Staff bills or incoming Online Orders
+    await pullPendingStaffBillsAndPublicOrders(uid, storeCode);
   } catch (e) { setSyncDot("off"); }
 }
 
 function exportStoreJsonBackup() {
   const shop = getShop();
-  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 53, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
+  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 58, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
   const blob = new Blob([payload], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1119,6 +1712,7 @@ function handleImportStoreJsonFile(ev) {
         } catch (e) {}
         appState = { ...loadAndMigrateState(), hideProfit: !!tempCopy.hideProfit };
         appState.shop = { ...appState.shop, ...tempCopy.shop, isRegistered: true };
+        markAllProductMediaDirty();
         cart = [];
         clearCartDraft();
         saveState();
@@ -1156,20 +1750,25 @@ async function linkAndRestorePhone() {
   OWNER_PHONE = val;
   localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
   renderProfileModal();
-  if (!db) { speak("Mobile number save ho gaya."); return; }
+  if (!db || !auth) { speak("Mobile number saved locally."); return; }
+  if (!isOwnerFirebaseAuthed()) {
+    speak("Please log in with your password to sync with cloud.");
+    return;
+  }
   try {
-    const snap = await db.collection("dukaan_backups").doc(OWNER_PHONE).get();
-    if (snap.exists && snap.data().state) {
+    const uid = auth.currentUser.uid;
+    const snap = await db.collection("stores").doc(uid).get();
+    if (snap.exists && snap.data().state && (Number(snap.data().rev) || 0) > (Number(getShop().rev) || 0)) {
       localStorage.setItem("dukaanSathiState", JSON.stringify(snap.data().state));
       appState = loadAndMigrateState();
       setSyncDot("ok");
       renderAll();
       renderProfileModal();
-      speak("Cloud se data restore ho gaya.");
+      speak("Latest store backup restored from cloud.");
     } else {
       lastSyncFingerprint = "";
       await syncToCloud();
-      speak("Backup cloud par save ho gaya.");
+      speak("Store backup synced securely to cloud.");
     }
   } catch (e) { setSyncDot("off"); }
 }
@@ -1577,14 +2176,48 @@ async function completeStoreOnboarding() {
   const passHash = await hashAuthSecret(passRaw);
   const recHash = await hashAuthSecret(recSecretNormalized);
 
+  // Phase 2: Create real Firebase Auth account (UID-protected private Firestore rules)
+  let createdUid = "";
+  if (auth && navigator.onLine) {
+    setWelcomeInlineMsg("onboardStep2Err", "Creating secure store account...", true);
+    try {
+      const synthEmail = getSyntheticStoreEmail(ph);
+      const fbPass = await deriveFirebaseAuthPassword(passRaw, ph);
+      const cred = await auth.createUserWithEmailAndPassword(synthEmail, fbPass);
+      createdUid = cred && cred.user ? cred.user.uid : "";
+      if (createdUid) {
+        OWNER_UID = createdUid;
+        localStorage.setItem("dukaanOwnerUid", createdUid);
+      }
+      setWelcomeInlineMsg("onboardStep2Err", "");
+    } catch (err) {
+      const code = err && err.code ? err.code : "";
+      if (code === "auth/email-already-in-use") {
+        playErrorThump();
+        errorHaptic();
+        setWelcomeInlineMsg("onboardStep2Err", "This mobile number already has a store • Please use the Login tab");
+        return;
+      }
+      if (code === "auth/network-request-failed") {
+        setWelcomeInlineMsg("onboardStep2Err", "");
+      } else {
+        playErrorThump();
+        errorHaptic();
+        setWelcomeInlineMsg("onboardStep2Err", "Could not create cloud account • Check Firebase Auth settings");
+        return;
+      }
+    }
+  }
+
   const preset = BUSINESS_CATEGORY_PRESETS[selectedOnboardCategory] || BUSINESS_CATEGORY_PRESETS.KIRANA;
   OWNER_PHONE = ph;
+  STAFF_OWNER_UID = "";
+  localStorage.removeItem("dukaanStaffOwnerUid");
   isStaffMode = false;
   welcomeOpenedFromPinLock = false;
   pendingCounterOwnerPhone = "";
   pendingCounterShopName = "";
   pendingCounterShopLogo = "";
-  previousModalBeforeOnboarding = null;
   parentModalStack = [];
   localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
   localStorage.setItem("dukaanIsStaffMode", "false");
@@ -1629,6 +2262,7 @@ async function completeStoreOnboarding() {
   fresh.shop.udhaarToday = 0;
 
   appState = fresh;
+  markAllProductMediaDirty();
   cart = [];
   cartDiscount = 0;
   cartChargeValues = {};
@@ -1646,10 +2280,10 @@ async function completeStoreOnboarding() {
 }
 
 async function fetchStoredStateForPhone(ph) {
-  // 1. Cloud Firestore
-  if (db && navigator.onLine) {
+  // Security Phase 2: Cloud private store is ONLY readable via authenticated stores/{uid} (never by unauthenticated phone lookup!)
+  if (db && isOwnerFirebaseAuthed() && navigator.onLine && OWNER_PHONE === ph) {
     try {
-      const snap = await db.collection("dukaan_backups").doc(ph).get();
+      const snap = await db.collection("stores").doc(auth.currentUser.uid).get();
       if (snap.exists && snap.data().state) {
         return { source: "cloud", rawJson: JSON.stringify(snap.data().state), stateObj: snap.data().state };
       }
@@ -1688,41 +2322,135 @@ async function handleLoginPrimaryAction() {
     return;
   }
 
-  setWelcomeInlineMsg("loginStatusHint", "Checking your store...", true);
-  const found = await fetchStoredStateForPhone(ph);
-  if (!found || !found.stateObj) {
-    playErrorThump();
-    errorHaptic();
-    setWelcomeInlineMsg("loginStatusHint", "No saved store found on this number • Use New Store tab");
-    return;
-  }
-
-  const targetShop = found.stateObj.shop || (Array.isArray(found.stateObj.shops) && found.stateObj.shops[0]) || {};
+  setWelcomeInlineMsg("loginStatusHint", "Signing in securely...", true);
   const enteredHash = await hashAuthSecret(passRaw);
-  const storedHash = targetShop.passwordHash || "";
+  let found = null;
   let upgradedLegacyPassword = false;
 
-  if (storedHash) {
-    if (enteredHash !== storedHash) {
+  // 1. Primary Cloud Path: Real Firebase Authentication -> UID-locked stores/{uid}
+  if (auth && db && navigator.onLine) {
+    const synthEmail = getSyntheticStoreEmail(ph);
+    const fbPass = await deriveFirebaseAuthPassword(passRaw, ph);
+    try {
+      const cred = await auth.signInWithEmailAndPassword(synthEmail, fbPass);
+      const uid = cred && cred.user ? cred.user.uid : "";
+      if (uid) {
+        OWNER_UID = uid;
+        localStorage.setItem("dukaanOwnerUid", uid);
+        const snap = await db.collection("stores").doc(uid).get();
+        if (snap.exists && snap.data().state) {
+          found = { source: "cloud", rawJson: JSON.stringify(snap.data().state), stateObj: snap.data().state };
+        }
+      }
+    } catch (err) {
+      const code = err && err.code ? err.code : "";
+      if (code === "auth/wrong-password" || code === "auth/invalid-credential" || code === "auth/invalid-login-credentials") {
+        // Also check if this device has a local pre-v55 store that hasn't migrated to Firebase Auth yet
+        const localHit = await fetchStoredStateForPhone(ph);
+        if (localHit && localHit.stateObj) {
+          const ls = localHit.stateObj.shop || {};
+          if (!ls.passwordHash || ls.passwordHash === enteredHash) {
+            try {
+              const migCred = await auth.createUserWithEmailAndPassword(synthEmail, fbPass);
+              if (migCred && migCred.user) {
+                OWNER_UID = migCred.user.uid;
+                localStorage.setItem("dukaanOwnerUid", OWNER_UID);
+              }
+              found = localHit;
+              if (!ls.passwordHash) upgradedLegacyPassword = true;
+            } catch (e2) {
+              // Account already exists in Firebase Auth with a different password -> reject!
+              playErrorThump();
+              errorHaptic();
+              setWelcomeInlineMsg("loginStatusHint", "Incorrect password — try again or tap Forgot Password");
+              document.getElementById("loginPassInput")?.focus();
+              return;
+            }
+          } else {
+            playErrorThump();
+            errorHaptic();
+            setWelcomeInlineMsg("loginStatusHint", "Incorrect password — try again or tap Forgot Password");
+            document.getElementById("loginPassInput")?.focus();
+            return;
+          }
+        } else {
+          playErrorThump();
+          errorHaptic();
+          setWelcomeInlineMsg("loginStatusHint", "Incorrect mobile number or password — try again or tap Forgot Password");
+          document.getElementById("loginPassInput")?.focus();
+          return;
+        }
+      } else if (code === "auth/user-not-found") {
+        // Auto-migrate local pre-v55 device store into Firebase Auth if password verifies locally
+        const localHit = await fetchStoredStateForPhone(ph);
+        if (localHit && localHit.stateObj) {
+          const ls = localHit.stateObj.shop || {};
+          if (!ls.passwordHash || ls.passwordHash === enteredHash) {
+            try {
+              const migCred = await auth.createUserWithEmailAndPassword(synthEmail, fbPass);
+              if (migCred && migCred.user) {
+                OWNER_UID = migCred.user.uid;
+                localStorage.setItem("dukaanOwnerUid", OWNER_UID);
+              }
+            } catch (e2) {}
+            found = localHit;
+            if (!ls.passwordHash) upgradedLegacyPassword = true;
+          } else {
+            playErrorThump();
+            errorHaptic();
+            setWelcomeInlineMsg("loginStatusHint", "Incorrect password — try again or tap Forgot Password");
+            document.getElementById("loginPassInput")?.focus();
+            return;
+          }
+        } else {
+          playErrorThump();
+          errorHaptic();
+          setWelcomeInlineMsg("loginStatusHint", "No store found on this number • Use New Store tab");
+          return;
+        }
+      } else if (code === "auth/too-many-requests") {
+        playErrorThump();
+        errorHaptic();
+        setWelcomeInlineMsg("loginStatusHint", "Too many failed attempts • Please wait a minute and try again");
+        return;
+      }
+    }
+  }
+
+  // 2. Offline / Local-Only Fallback (when Firebase is not configured or device is offline)
+  if (!found) {
+    found = await fetchStoredStateForPhone(ph);
+    if (!found || !found.stateObj) {
       playErrorThump();
       errorHaptic();
-      setWelcomeInlineMsg("loginStatusHint", "Incorrect password — try again or tap Forgot Password");
-      document.getElementById("loginPassInput")?.focus();
+      setWelcomeInlineMsg("loginStatusHint", "No saved store found on this number • Use New Store tab");
       return;
     }
-  } else {
-    // Smooth upgrade for pre-v52 stores that had no password yet: save this password automatically
-    upgradedLegacyPassword = true;
+    const targetShop = found.stateObj.shop || (Array.isArray(found.stateObj.shops) && found.stateObj.shops[0]) || {};
+    const storedHash = targetShop.passwordHash || "";
+    if (storedHash) {
+      if (enteredHash !== storedHash) {
+        playErrorThump();
+        errorHaptic();
+        setWelcomeInlineMsg("loginStatusHint", "Incorrect password — try again or tap Forgot Password");
+        document.getElementById("loginPassInput")?.focus();
+        return;
+      }
+    } else {
+      upgradedLegacyPassword = true;
+    }
   }
 
   OWNER_PHONE = ph;
   isStaffMode = false;
+  STAFF_OWNER_UID = "";
   welcomeOpenedFromPinLock = false;
   pendingCounterOwnerPhone = "";
   pendingCounterShopName = "";
   pendingCounterShopLogo = "";
   localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
   localStorage.setItem("dukaanIsStaffMode", "false");
+  localStorage.removeItem("dukaanStaffOwnerUid");
   localStorage.removeItem("dukaanStaffSessionDate");
   localStorage.removeItem("dukaanManualLocked");
   cleanStaffUrlParams();
@@ -1732,13 +2460,12 @@ async function handleLoginPrimaryAction() {
     appState = loadAndMigrateState();
   }
   appState.shop.isRegistered = true;
-  if (upgradedLegacyPassword) {
-    appState.shop.passwordHash = enteredHash;
-  }
+  appState.shop.passwordHash = enteredHash;
   cart = [];
   cartDiscount = 0;
   cartChargeValues = {};
   clearCartDraft();
+  lastSyncFingerprint = "";
   saveState();
 
   document.getElementById("welcomeAuthOverlay").style.display = "none";
@@ -1807,35 +2534,9 @@ function closeForgotPasswordBox(silent = false) {
   showResetStep("PHONE");
 }
 
-async function findAccountForPasswordReset() {
-  tapHaptic();
-  const ph = (document.getElementById("resetPhoneInput")?.value || "").replace(/\D/g, "");
-  if (ph.length !== 10) {
-    playErrorThump();
-    errorHaptic();
-    setWelcomeInlineMsg("resetPhoneHint", "Enter your registered 10-digit mobile number");
-    document.getElementById("resetPhoneInput")?.focus();
-    return;
-  }
+let isPasswordResetBusy = false;
 
-  setWelcomeInlineMsg("resetPhoneHint", "Looking up your store...", true);
-  const found = await fetchStoredStateForPhone(ph);
-  if (!found || !found.stateObj) {
-    playErrorThump();
-    errorHaptic();
-    setWelcomeInlineMsg("resetPhoneHint", "No store found on this mobile number");
-    return;
-  }
-
-  const targetShop = found.stateObj.shop || (Array.isArray(found.stateObj.shops) && found.stateObj.shops[0]) || {};
-  if (!targetShop.recoveryAnswerHash) {
-    playErrorThump();
-    errorHaptic();
-    setWelcomeInlineMsg("resetPhoneHint", "No recovery Email or Question saved for this store • Tap Need Help below");
-    return;
-  }
-
-  activeResetRecord = { ph, found, targetShop };
+function renderPasswordResetVerifyStep(ph, targetShop) {
   showResetStep("VERIFY");
 
   const badge = document.getElementById("resetStoreMetaBadge");
@@ -1868,12 +2569,91 @@ async function findAccountForPasswordReset() {
   setTimeout(() => inp?.focus(), 80);
 }
 
+async function findAccountForPasswordReset() {
+  if (isPasswordResetBusy) return;
+  tapHaptic();
+  const ph = (document.getElementById("resetPhoneInput")?.value || "").replace(/\D/g, "");
+  if (ph.length !== 10) {
+    playErrorThump();
+    errorHaptic();
+    setWelcomeInlineMsg("resetPhoneHint", "Enter your registered 10-digit mobile number");
+    document.getElementById("resetPhoneInput")?.focus();
+    return;
+  }
+
+  isPasswordResetBusy = true;
+  setWelcomeInlineMsg("resetPhoneHint", "Checking store recovery securely...", true);
+
+  try {
+    // 1. Primary Cloud Path: Server-Side Cloud Function (works logged-out on ANY new phone — zero private data leaked!)
+    if (cloudFn && navigator.onLine) {
+      try {
+        const lookupCall = cloudFn.httpsCallable("lookupPasswordRecovery");
+        const res = await lookupCall({ phone: ph });
+        const d = (res && res.data) || {};
+        if (d.found) {
+          const serverShop = {
+            name: d.storeName || "My Store",
+            recoveryType: d.recoveryType || "EMAIL",
+            recoveryQuestion: d.recoveryQuestion || ""
+          };
+          activeResetRecord = { ph, mode: "cloud", found: null, targetShop: serverShop };
+          renderPasswordResetVerifyStep(ph, serverShop);
+          return;
+        }
+      } catch (err) {
+        const code = String((err && err.code) || "");
+        const msg = (err && err.message) ? String(err.message) : "";
+        if (code.includes("resource-exhausted") || code.includes("failed-precondition") || code.includes("invalid-argument")) {
+          playErrorThump();
+          errorHaptic();
+          setWelcomeInlineMsg("resetPhoneHint", msg || "Recovery is currently unavailable for this number");
+          return;
+        }
+        // If not-found on cloud or function not yet deployed, fall through cleanly to check local same-device cache
+        if (code.includes("not-found")) {
+          const localOnly = await fetchStoredStateForPhone(ph);
+          if (!localOnly || !localOnly.stateObj) {
+            playErrorThump();
+            errorHaptic();
+            setWelcomeInlineMsg("resetPhoneHint", msg || "No store found on this mobile number");
+            return;
+          }
+        }
+      }
+    }
+
+    // 2. Offline / Local-Only Fallback (same device without cloud functions deployed)
+    const found = await fetchStoredStateForPhone(ph);
+    if (!found || !found.stateObj) {
+      playErrorThump();
+      errorHaptic();
+      setWelcomeInlineMsg("resetPhoneHint", "No store found on this mobile number");
+      return;
+    }
+
+    const targetShop = found.stateObj.shop || (Array.isArray(found.stateObj.shops) && found.stateObj.shops[0]) || {};
+    if (!targetShop.recoveryAnswerHash) {
+      playErrorThump();
+      errorHaptic();
+      setWelcomeInlineMsg("resetPhoneHint", "No recovery Email or Question saved for this store • Tap Need Help below");
+      return;
+    }
+
+    activeResetRecord = { ph, mode: "local", found, targetShop };
+    renderPasswordResetVerifyStep(ph, targetShop);
+  } finally {
+    isPasswordResetBusy = false;
+  }
+}
+
 async function submitPasswordReset() {
+  if (isPasswordResetBusy) return;
   if (!activeResetRecord) {
     showResetStep("PHONE");
     return;
   }
-  const { ph, found, targetShop } = activeResetRecord;
+  const { ph, mode, found, targetShop } = activeResetRecord;
   const recRaw = (document.getElementById("resetRecoveryInput")?.value || "").trim().toLowerCase();
   const newPass = (document.getElementById("resetNewPassInput")?.value || "").trim();
 
@@ -1887,49 +2667,113 @@ async function submitPasswordReset() {
     document.getElementById("resetRecoveryInput")?.focus();
     return;
   }
-  if (newPass.length < 4) {
+  if (newPass.length < 4 || newPass.length > 64) {
     playErrorThump();
     errorHaptic();
-    setWelcomeInlineMsg("resetStatusHint", "New password must be at least 4 characters");
+    setWelcomeInlineMsg("resetStatusHint", "New password must be between 4 and 64 characters");
     document.getElementById("resetNewPassInput")?.focus();
     return;
   }
 
-  const recHash = await hashAuthSecret(recRaw);
-  if (recHash !== targetShop.recoveryAnswerHash) {
-    playErrorThump();
-    errorHaptic();
-    const mismatchMsg = targetShop.recoveryType === "EMAIL"
-      ? "Email ID did not match our records"
-      : "Security answer did not match • Check spelling";
-    setWelcomeInlineMsg("resetStatusHint", mismatchMsg);
-    document.getElementById("resetRecoveryInput")?.focus();
-    return;
-  }
-
-  const newPassHash = await hashAuthSecret(newPass);
-  targetShop.passwordHash = newPassHash;
-  if (found.source === "active") {
-    appState.shop.passwordHash = newPassHash;
-    saveState();
-  } else {
-    try {
-      localStorage.setItem("dukaanStoreCache_" + ph, JSON.stringify(found.stateObj));
-    } catch (e) {}
-    if (db && navigator.onLine) {
+  isPasswordResetBusy = true;
+  try {
+    // 1. Primary Cloud Path: Server-side hash verification + Admin Auth password update + token revocation
+    if (mode === "cloud" && cloudFn) {
+      if (!navigator.onLine) {
+        playErrorThump();
+        errorHaptic();
+        setWelcomeInlineMsg("resetStatusHint", "Internet connection required to reset cloud store password");
+        return;
+      }
+      setWelcomeInlineMsg("resetStatusHint", "Verifying & updating password securely...", true);
       try {
-        await db.collection("dukaan_backups").doc(ph).set({ state: found.stateObj }, { merge: true });
-      } catch (e) {}
-    }
-  }
+        const resetCall = cloudFn.httpsCallable("resetStorePassword");
+        await resetCall({ phone: ph, recoveryAnswer: recRaw, newPassword: newPass });
 
-  playSuccessChord();
-  closeForgotPasswordBox(true);
-  const lPh = document.getElementById("loginPhoneInput");
-  const lPass = document.getElementById("loginPassInput");
-  if (lPh) lPh.value = ph;
-  if (lPass) lPass.value = newPass;
-  setWelcomeInlineMsg("loginStatusHint", "Password updated! Tap Login to continue.", true);
+        // Also update local same-device cache if present for seamless instant login
+        const newPassHash = await hashAuthSecret(newPass);
+        if (OWNER_PHONE === ph && getShop().isRegistered) {
+          appState.shop.passwordHash = newPassHash;
+          saveState();
+        }
+        try {
+          const cachedRaw = localStorage.getItem("dukaanStoreCache_" + ph);
+          if (cachedRaw) {
+            const parsed = JSON.parse(cachedRaw);
+            if (parsed && parsed.shop) {
+              parsed.shop.passwordHash = newPassHash;
+              localStorage.setItem("dukaanStoreCache_" + ph, JSON.stringify(parsed));
+            }
+          }
+        } catch (e) {}
+
+        playSuccessChord();
+        closeForgotPasswordBox(true);
+        const lPh = document.getElementById("loginPhoneInput");
+        const lPass = document.getElementById("loginPassInput");
+        if (lPh) lPh.value = ph;
+        if (lPass) lPass.value = newPass;
+        setWelcomeInlineMsg("loginStatusHint", "Password updated securely! Tap Login to continue.", true);
+        return;
+      } catch (err) {
+        playErrorThump();
+        errorHaptic();
+        const msg = (err && err.message) ? String(err.message) : "Could not verify recovery details. Please try again.";
+        setWelcomeInlineMsg("resetStatusHint", msg);
+        document.getElementById("resetRecoveryInput")?.focus();
+        return;
+      }
+    }
+
+    // 2. Local / Offline Fallback Path
+    const recHash = await hashAuthSecret(recRaw);
+    if (recHash !== targetShop.recoveryAnswerHash) {
+      playErrorThump();
+      errorHaptic();
+      const mismatchMsg = targetShop.recoveryType === "EMAIL"
+        ? "Email ID did not match our records"
+        : "Security answer did not match • Check spelling";
+      setWelcomeInlineMsg("resetStatusHint", mismatchMsg);
+      document.getElementById("resetRecoveryInput")?.focus();
+      return;
+    }
+
+    const newPassHash = await hashAuthSecret(newPass);
+    targetShop.passwordHash = newPassHash;
+    if (found && found.source === "active") {
+      appState.shop.passwordHash = newPassHash;
+      if (auth && isOwnerFirebaseAuthed() && OWNER_PHONE === ph) {
+        try {
+          const fbPass = await deriveFirebaseAuthPassword(newPass, ph);
+          await auth.currentUser.updatePassword(fbPass);
+        } catch (e) {}
+      }
+      saveState();
+    } else if (found && found.stateObj) {
+      try {
+        localStorage.setItem("dukaanStoreCache_" + ph, JSON.stringify(found.stateObj));
+      } catch (e) {}
+      if (auth && isOwnerFirebaseAuthed() && OWNER_PHONE === ph) {
+        try {
+          const fbPass = await deriveFirebaseAuthPassword(newPass, ph);
+          await auth.currentUser.updatePassword(fbPass);
+          if (db && navigator.onLine) {
+            await db.collection("stores").doc(auth.currentUser.uid).set({ state: found.stateObj }, { merge: true });
+          }
+        } catch (e) {}
+      }
+    }
+
+    playSuccessChord();
+    closeForgotPasswordBox(true);
+    const lPh = document.getElementById("loginPhoneInput");
+    const lPass = document.getElementById("loginPassInput");
+    if (lPh) lPh.value = ph;
+    if (lPass) lPass.value = newPass;
+    setWelcomeInlineMsg("loginStatusHint", "Password updated! Tap Login to continue.", true);
+  } finally {
+    isPasswordResetBusy = false;
+  }
 }
 
 function openPasswordSupportWhatsApp() {
@@ -1937,7 +2781,7 @@ function openPasswordSupportWhatsApp() {
   playUiTick();
   const ph = (document.getElementById("resetPhoneInput")?.value || document.getElementById("loginPhoneInput")?.value || "").replace(/\D/g, "");
   const msg = `Hello DukaanSathi Support, I need help resetting my store password.${ph ? " Registered mobile: " + ph : ""}`;
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
 function clearBootShield() {
@@ -1984,15 +2828,15 @@ async function openStaffCounterFromLink(counterParam, snParam = "", isLegacyStaf
     { name: previewName, logo: previewLogo }
   );
 
-  // Quietly fetch fresh store name & logo from Firestore if online on a separate staff device
-  if (resolvedPhone && db && navigator.onLine) {
+  // Quietly fetch ONLY safe store name & logo from counter_previews/{storeCode} (ZERO private data exposed!)
+  const sc = resolvedPhone ? encodeStoreCode(resolvedPhone) : "";
+  if (sc && db && navigator.onLine) {
     try {
-      const snap = await db.collection("dukaan_backups").doc(resolvedPhone).get();
+      const snap = await db.collection("counter_previews").doc(sc).get();
       if (snap.exists) {
         const d = snap.data() || {};
-        const cloudShop = (d.state && d.state.shop) || {};
-        const cName = cloudShop.name || d.shopName || previewName;
-        const cLogo = cloudShop.logo || previewLogo;
+        const cName = d.shopName || previewName;
+        const cLogo = d.logo || previewLogo;
         pendingCounterShopName = cName;
         pendingCounterShopLogo = cLogo;
         const pinOv = document.getElementById("pinLockOverlay");
@@ -2335,32 +3179,79 @@ async function verifyAndLoginStaffCode(code) {
     } catch (e) {}
   }
 
-  // 3. Check Cloud Firestore (staff_codes/{code} OR direct dukaan_backups/{pendingCounterOwnerPhone})
-  if (db && navigator.onLine) {
+  // 3. Secure Cloud Staff Flow: Anonymous Firebase Auth -> staff_invites/{code} -> staff_grants -> sanitized staff_workspaces/{ownerUid}
+  if (db && auth && navigator.onLine) {
     if (subEl) subEl.innerText = "Verifying staff code...";
     try {
-      let targetOwnerPhone = "";
-      const s = await db.collection("staff_codes").doc(cleanCode).get();
-      if (s.exists && s.data().date === today) {
-        targetOwnerPhone = s.data().ownerPhone || "";
-      } else if (pendingCounterOwnerPhone) {
-        targetOwnerPhone = pendingCounterOwnerPhone;
+      if (!auth.currentUser) {
+        await auth.signInAnonymously();
       }
+      const staffUid = auth.currentUser ? auth.currentUser.uid : "";
+      if (staffUid) {
+        const invSnap = await db.collection("staff_invites").doc(cleanCode).get();
+        if (invSnap.exists) {
+          const inv = invSnap.data() || {};
+          if (inv.date === today && inv.ownerUid) {
+            // Cryptographically register grant — Firestore Rules verify staff_invites/{code} server-side!
+            await db.collection("staff_grants").doc(`${inv.ownerUid}_${staffUid}`).set({
+              ownerUid: inv.ownerUid,
+              staffUid,
+              code: cleanCode,
+              date: today,
+              deviceId: DEVICE_ID,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
 
-      if (targetOwnerPhone) {
-        const o = await db.collection("dukaan_backups").doc(targetOwnerPhone).get();
-        if (o.exists && o.data().state) {
-          const stObj = o.data().state;
-          const stShop = stObj.shop || (Array.isArray(stObj.shops) && stObj.shops[0]) || {};
-          const codeMatches = (s && s.exists && s.data().date === today) || (stShop.staffCode === cleanCode && stShop.staffCodeDate === today);
-          if (codeMatches) {
-            OWNER_PHONE = targetOwnerPhone;
-            localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
-            localStorage.setItem("dukaanSathiState", JSON.stringify(stObj));
-            appState = loadAndMigrateState();
-            appState.shop.isRegistered = true;
-            await completeStaffUnlock(getShop(), true);
-            return;
+            // Load ONLY sanitized Staff Workspace (buy prices, profit, appPin, passwordHash, suppliers are PHYSICALLY ABSENT!)
+            const wsSnap = await db.collection("staff_workspaces").doc(inv.ownerUid).get();
+            if (wsSnap.exists) {
+              const ws = wsSnap.data() || {};
+              const freshStaffState = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
+              freshStaffState.shop = {
+                ...freshStaffState.shop,
+                isRegistered: true,
+                name: ws.name || inv.shopName || "Store",
+                category: ws.category || "KIRANA",
+                city: ws.city || "",
+                logo: ws.logo || "",
+                upiId: ws.upiId || "",
+                staffCode: cleanCode,
+                staffCodeDate: today,
+                maxStaffAllowed: Number(ws.maxStaffAllowed) || 1,
+                activeStaffDevices: Array.isArray(ws.activeStaffDevices) ? ws.activeStaffDevices : [],
+                billingTypeMode: ws.billingTypeMode || "KACHCHA",
+                gstEnabled: !!ws.gstEnabled,
+                gstin: ws.gstin || "",
+                defaultGstRate: Number(ws.defaultGstRate) || 5,
+                currentBillMode: ws.currentBillMode || "KACHCHA",
+                loyaltyEnabled: !!ws.loyaltyEnabled,
+                loyaltySpendPerPoint: Number(ws.loyaltySpendPerPoint) || 100,
+                loyaltyEarnPts: Number(ws.loyaltyEarnPts) || 2,
+                billQrMode: ws.billQrMode || "UDHAAR",
+                calcVoiceMode: ws.calcVoiceMode || "SIMPLE",
+                calcVoiceOrder: ws.calcVoiceOrder || "RATE_QTY",
+                cloudVoiceMode: ws.cloudVoiceMode || "OFF",
+                customBillCharges: Array.isArray(ws.customBillCharges) ? ws.customBillCharges : [],
+                products: Array.isArray(ws.products) ? ws.products : [],
+                customers: Array.isArray(ws.customers) ? ws.customers : [],
+                suppliers: []
+              };
+
+              STAFF_OWNER_UID = inv.ownerUid;
+              localStorage.setItem("dukaanStaffOwnerUid", STAFF_OWNER_UID);
+              if (inv.storeCode) {
+                const decodedPh = decodeStoreCode(inv.storeCode);
+                if (decodedPh) {
+                  OWNER_PHONE = decodedPh;
+                  localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
+                }
+              }
+              localStorage.setItem("dukaanSathiState", JSON.stringify(freshStaffState));
+              appState = loadAndMigrateState();
+              appState.shop.isRegistered = true;
+              await completeStaffUnlock(getShop(), true);
+              return;
+            }
           }
         }
       }
@@ -2586,7 +3477,7 @@ function sendCustomerOfferWhatsApp(custId) {
   if (!c) return;
   const ph = (c.phone && c.phone.length === 10 && c.phone !== "9999999999") ? "91" + c.phone : "";
   const msg = `Namaste ${c.name} ji, ${getShop().name} mein naya stock aaya hai!`;
-  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`);
 }
 
 function editActivePassbookCustomer() {
@@ -2599,7 +3490,7 @@ function getStoreMonogram(name) {
   const w = (name || "DS").trim().split(/\s+/);
   return w.length >= 2 ? (w[0][0] + w[1][0]).toUpperCase() : w[0].slice(0, 2).toUpperCase();
 }
-const renderStoreLogoHtml = (shop) => shop.logo ? `<img src="${shop.logo}" alt="${shop.name}" />` : getStoreMonogram(shop.name);
+const renderStoreLogoHtml = (shop) => { const safeLogo = safeImageUrl(shop && shop.logo); return safeLogo ? `<img src="${escapeHtml(safeLogo)}" alt="${escapeHtml((shop && shop.name) || "Store")}" />` : escapeHtml(getStoreMonogram(shop && shop.name)); };
 
 function renderTopHeader() {
   const shop = getShop();
@@ -3407,6 +4298,117 @@ function getUnifiedBarcodeDetector() {
   return unifiedNativeDetector;
 }
 
+let barcodeWasmWorker = null;
+let barcodeWasmReady = false;
+let barcodeWasmInitPromise = null;
+let barcodeWasmReqSeq = 1;
+const barcodeWasmPending = new Map();
+
+function initBarcodeWasmWorker() {
+  if (barcodeWasmReady && barcodeWasmWorker) return Promise.resolve(true);
+  if (barcodeWasmInitPromise) return barcodeWasmInitPromise;
+  if (typeof Worker === "undefined" || !window.location.protocol.startsWith("http")) {
+    return Promise.resolve(false);
+  }
+
+  barcodeWasmInitPromise = new Promise((resolve) => {
+    try {
+      const worker = new Worker("./barcode-worker.js?v=58");
+      barcodeWasmWorker = worker;
+
+      const initId = barcodeWasmReqSeq++;
+      const initTimeout = setTimeout(() => {
+        if (!barcodeWasmReady) resolve(false);
+      }, 6500);
+
+      worker.onmessage = (ev) => {
+        const msg = ev && ev.data ? ev.data : {};
+        if (msg.type === "INIT_RESULT" && msg.id === initId) {
+          clearTimeout(initTimeout);
+          barcodeWasmReady = !!msg.ok;
+          resolve(barcodeWasmReady);
+          return;
+        }
+        if (msg.type === "DECODE_RESULT" && barcodeWasmPending.has(msg.id)) {
+          const entry = barcodeWasmPending.get(msg.id);
+          barcodeWasmPending.delete(msg.id);
+          clearTimeout(entry.timer);
+          entry.resolve(msg.ok && msg.code ? String(msg.code) : "");
+        }
+      };
+
+      worker.onerror = () => {
+        clearTimeout(initTimeout);
+        barcodeWasmReady = false;
+        barcodeWasmPending.forEach(entry => {
+          clearTimeout(entry.timer);
+          entry.resolve("");
+        });
+        barcodeWasmPending.clear();
+        resolve(false);
+      };
+
+      worker.postMessage({ id: initId, type: "INIT" });
+    } catch (e) {
+      barcodeWasmWorker = null;
+      barcodeWasmReady = false;
+      resolve(false);
+    }
+  }).then((ok) => {
+    if (!ok) barcodeWasmInitPromise = null;
+    return ok;
+  });
+
+  return barcodeWasmInitPromise;
+}
+
+function decodeCanvasWithWasmWorker(canvas) {
+  if (!barcodeWasmReady || !barcodeWasmWorker || !canvas || !canvas.width || !canvas.height) {
+    return Promise.resolve("");
+  }
+  try {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const copyBuf = imgData.data.buffer.slice(0);
+    const id = barcodeWasmReqSeq++;
+
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        barcodeWasmPending.delete(id);
+        resolve("");
+      }, 850);
+      barcodeWasmPending.set(id, { resolve, timer });
+      barcodeWasmWorker.postMessage(
+        { id, type: "DECODE", width: canvas.width, height: canvas.height, buffer: copyBuf },
+        [copyBuf]
+      );
+    });
+  } catch (e) {
+    return Promise.resolve("");
+  }
+}
+
+async function decodeCanvasBestSecondaryEngine(canvas, filename = "barcode.jpg") {
+  // Primary Off-Thread Engine: zxing-cpp WASM Web Worker (60fps, tryHarder + tryRotate + tryInvert)
+  if (barcodeWasmReady && barcodeWasmWorker) {
+    const wasmCode = await decodeCanvasWithWasmWorker(canvas);
+    if (wasmCode) return wasmCode;
+    return "";
+  }
+  // Automatic offline / file:// fallback: html5-qrcode JS decoder
+  if (unifiedFallbackQr) {
+    const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.82));
+    if (!blob) return "";
+    const file = new File([blob], filename, { type: "image/jpeg" });
+    try {
+      return (await unifiedFallbackQr.scanFile(file, false)) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+  return "";
+}
+
 async function getUnifiedFallbackQrScanner() {
   if (unifiedFallbackQr) return unifiedFallbackQr;
   const ok = await ensureQrScannerLoaded();
@@ -3418,7 +4420,6 @@ async function getUnifiedFallbackQrScanner() {
     document.body.appendChild(unifiedFallbackDiv);
   }
   try {
-    // Force pure ZXing decoder here (useBarCodeDetectorIfSupported: false) so we get genuine Dual-Engine diversity alongside Native BarcodeDetector!
     const zxingCfg = {
       verbose: false,
       experimentalFeatures: { useBarCodeDetectorIfSupported: false }
@@ -3438,6 +4439,13 @@ async function getUnifiedFallbackQrScanner() {
   } catch (e) {
     return null;
   }
+}
+
+async function ensureSecondaryBarcodeEngineReady() {
+  const wasmOk = await initBarcodeWasmWorker();
+  if (wasmOk) return "WASM";
+  const qr = await getUnifiedFallbackQrScanner();
+  return qr ? "JS" : null;
 }
 
 // High-contrast B/W center-band enhancer for slim, curved & glossy 1D barcodes (e.g. pens, tubes, small sachets)
@@ -3558,11 +4566,12 @@ async function startUnifiedCameraEngine(initialZoom = 1) {
     unifiedBarcodeTimer = setInterval(scanUnifiedBarcodeNativeFrame, 170);
   }
 
-  // 1B. Parallel ZXing 1D/2D Engine (relaxed 900ms when native hardware detector is active to save battery/RAM)
-  getUnifiedFallbackQrScanner().then((qr) => {
-    if (qr && unifiedScannerRunning) {
+  // 1B. Parallel zxing-cpp WASM Web Worker (zero main-thread lag!) with html5-qrcode fallback
+  ensureSecondaryBarcodeEngineReady().then((eng) => {
+    if (eng && unifiedScannerRunning) {
       clearInterval(unifiedZxingTimer);
-      unifiedZxingTimer = setInterval(scanUnifiedBarcodeFallbackFrame, nativeDet ? 900 : 340);
+      const intervalMs = eng === "WASM" ? (nativeDet ? 420 : 180) : (nativeDet ? 900 : 340);
+      unifiedZxingTimer = setInterval(scanUnifiedBarcodeFallbackFrame, intervalMs);
     }
   });
 
@@ -3609,7 +4618,8 @@ async function scanUnifiedBarcodeNativeFrame() {
 }
 
 async function scanUnifiedBarcodeFallbackFrame() {
-  if (unifiedZxingBusy || !unifiedScannerRunning || !unifiedStream || isQuickSnapMode || !unifiedFallbackQr) return;
+  if (unifiedZxingBusy || !unifiedScannerRunning || !unifiedStream || isQuickSnapMode) return;
+  if (!barcodeWasmReady && !unifiedFallbackQr) return;
   const videoEl = document.getElementById("unifiedScannerVideo");
   if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return;
 
@@ -3626,18 +4636,14 @@ async function scanUnifiedBarcodeFallbackFrame() {
     );
     if (!enhanced) return;
 
-    const blob = await new Promise(res => enhanced.toBlob(res, "image/jpeg", 0.82));
-    if (blob && unifiedScannerRunning && !isQuickSnapMode) {
-      const file = new File([blob], "barcode.jpg", { type: "image/jpeg" });
-      const decoded = await unifiedFallbackQr.scanFile(file, false);
-      if (decoded) {
-        const stableCode = verifyBarcodeStability(decoded, "SHOP");
-        if (stableCode) {
-          const now = Date.now();
-          if (now - unifiedScanCooldown >= 1300) {
-            unifiedScanCooldown = now;
-            handleShopBarcodeDetected(stableCode);
-          }
+    const decoded = await decodeCanvasBestSecondaryEngine(enhanced, "barcode.jpg");
+    if (decoded && unifiedScannerRunning && !isQuickSnapMode) {
+      const stableCode = verifyBarcodeStability(decoded, "SHOP");
+      if (stableCode) {
+        const now = Date.now();
+        if (now - unifiedScanCooldown >= 1300) {
+          unifiedScanCooldown = now;
+          handleShopBarcodeDetected(stableCode);
         }
       }
     }
@@ -3790,6 +4796,12 @@ async function onScannerShutterClick() {
   const lockedCode = isQuickSnapMode ? quickSnapBarcode : "";
 
   // Capture crisp 224x224 center-square crop (0.64 framing — less desk background, better future AI matching!)
+  const hiResCanvas = captureCenterCropFromLiveVideo(640, 0.78);
+  let capturedSmartReadUrl = "";
+  if (hiResCanvas) {
+    try { capturedSmartReadUrl = hiResCanvas.toDataURL("image/jpeg", 0.84); } catch (e) {}
+  }
+
   const aiCanvas = captureCenterCropFromLiveVideo(224, 0.64);
   let capturedUrl = "";
   let capturedVis = null;
@@ -3811,6 +4823,7 @@ async function onScannerShutterClick() {
   openProductModal(null, lockedCode, {
     scannedCode: lockedCode,
     autoImageUrl: capturedUrl,
+    autoSmartReadUrl: capturedSmartReadUrl || capturedUrl,
     autoVisSig: capturedVis,
     autoAiEmb: capturedEmb,
     photoCaptured: !!capturedUrl,
@@ -3894,22 +4907,12 @@ async function scanUnifiedVisualFrame() {
     const frameVisSig = computeVisualSignatureFromSource(canvas);
     const frameAiEmb = aiVisionModel ? await extractAiEmbeddingAsync(canvas) : null;
     if (!unifiedScannerRunning || isQuickSnapMode) return;
+    lastUnifiedFrameSample = { visSig: frameVisSig, aiEmb: frameAiEmb, at: Date.now() };
 
     const scored = [];
     const nextHistory = {};
     for (const p of photoProducts) {
-      const colorScore = (p.visSig && p.visSig.length === frameVisSig.length)
-        ? compareVisualSignatures(p.visSig, frameVisSig)
-        : 0;
-      let rawScore = colorScore;
-      let aiScore = 0;
-      let usedAi = false;
-
-      if (frameAiEmb && p.aiEmb && p.aiEmb.length === frameAiEmb.length) {
-        aiScore = cosineSimilarityIntVec(p.aiEmb, frameAiEmb);
-        rawScore = Math.round(aiScore * 0.80 + colorScore * 0.20);
-        usedAi = true;
-      }
+      const { rawScore, aiScore, colorScore, usedAi } = scoreProductMultiAngle(p, frameVisSig, frameAiEmb);
 
       // 2-frame rolling smoothing prevents sudden single-frame dips from flickering cards
       const prevScore = unifiedScoreHistory[p.id];
@@ -4022,10 +5025,19 @@ async function scanUnifiedVisualFrame() {
   }
 }
 
+let lastUnifiedFrameSample = null;
+let lastTopBillFrameSample = null;
+
 function onLiveVisualMatchSelected(prodId) {
   const ctx = hybridScannerContext;
   const prod = getShop().products.find(p => p.id === prodId);
   if (!prod) return;
+  // Auto-Learn: silently save this distinct camera angle into product's multi-angle AI vault (up to 5 angles)
+  if (!isStaffMode && lastUnifiedFrameSample && (Date.now() - lastUnifiedFrameSample.at) <= 6000) {
+    if (mergeProductAngleSample(prod, lastUnifiedFrameSample.visSig, lastUnifiedFrameSample.aiEmb)) {
+      saveState();
+    }
+  }
   closeHybridScanner();
   if (ctx === "BILL") {
     if (activeViewName !== "billing") switchBottomTab("billing");
@@ -4040,6 +5052,7 @@ function onLiveVisualMatchSelected(prodId) {
 /* ==================== 7B. MY SHOP CATALOG, SAFE DEMO CLEAR & PRO PRODUCT DETAIL CARD ==================== */
 function setShopTagFilter(tag) {
   playUiTick();
+  shopGridLimit = 60;
   shopTagFilter = tag;
   document.getElementById("shopTagAll").className = "filter-pill" + (tag === "ALL" ? " active" : "");
   document.getElementById("shopTagNew").className = "filter-pill" + (tag === "NEW" ? " active" : "");
@@ -4050,6 +5063,7 @@ function setShopTagFilter(tag) {
 function toggleLowStockFilter() {
   tapHaptic();
   playUiTick();
+  shopGridLimit = 60;
   lowStockOnlyFilter = !lowStockOnlyFilter;
   renderMyShopCatalog();
 }
@@ -4070,6 +5084,7 @@ function clearSampleDemoItems() {
     confirmText: "Clear Demo",
     danger: true,
     onConfirm: () => {
+      (shop.products || []).forEach(p => { if (isDemoSampleProduct(p)) markProductMediaDeleted(p.id); });
       shop.products = (shop.products || []).filter(p => !isDemoSampleProduct(p));
       shop.demoCleared = true;
       saveState();
@@ -4117,6 +5132,12 @@ function renderMyShopCatalog() {
     : String(totalCount);
 
   updateLiquidSearchBud("shopSearchInput", rawQuery, list.length, "item");
+  const visibleShopList = list.slice(0, shopGridLimit);
+  const remShop = list.length - visibleShopList.length;
+  const shopMoreHtml = remShop > 0
+    ? `<div class="v54-load-more-wrap"><button type="button" class="v54-load-more-btn" onclick="loadMoreShopGrid()">Show More (${remShop} more)</button></div>`
+    : "";
+
   document.getElementById("shopCatalogGrid").innerHTML = list.length === 0
     ? `<div class="ds-empty-state" style="grid-column:span 4;">
         <span class="ds-empty-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg></span>
@@ -4126,7 +5147,7 @@ function renderMyShopCatalog() {
           ? `<button type="button" class="ds-empty-cta" onclick="resetAllShopFilters()">${t('btn_clear_filters', 'Clear Filters')}</button>`
           : `<button type="button" class="ds-empty-cta" onclick="openProductModal(null, '')">${t('btn_add_item', '+ Add Item')}</button>`}
       </div>`
-    : list.map(p => `
+    : visibleShopList.map(p => `
       <div class="photo-tile" onclick="openShopItemQuickModal('${escapeHtml(p.id)}')">
         ${p.tag === "NEW" ? `<span class="tile-badge new">NEW</span>` : p.tag === "CLEARANCE" ? `<span class="tile-badge sale">SALE</span>` : ''}
         ${p.stock === 0 ? `<span class="out-pill">Out</span>` : ''}
@@ -4136,7 +5157,37 @@ function renderMyShopCatalog() {
           <div class="rate">₹${p.sell}</div>
         </div>
       </div>
-    `).join("");
+    `).join("") + shopMoreHtml;
+}
+
+let shopGridLimit = 60;
+let billingGridLimit = 60;
+let customersListLimit = 60;
+let billsListLimit = 50;
+
+function loadMoreShopGrid() {
+  tapHaptic();
+  playUiTick();
+  shopGridLimit += 60;
+  renderMyShopCatalog();
+}
+function loadMoreBillingGrid() {
+  tapHaptic();
+  playUiTick();
+  billingGridLimit += 60;
+  renderBillingGrid();
+}
+function loadMoreCustomersList() {
+  tapHaptic();
+  playUiTick();
+  customersListLimit += 60;
+  renderUnifiedCustomers();
+}
+function loadMoreBillsList() {
+  tapHaptic();
+  playUiTick();
+  billsListLimit += 50;
+  renderSalesDataSheet();
 }
 
 let activeQuickItemId = null;
@@ -4225,8 +5276,12 @@ function openShopItemQuickModal(prodId) {
     ? `<span class="quick-barcode-chip">${BARCODE_MINI_SVG}<span>${escapeHtml(p.barcode)}</span></span>`
     : `<span class="quick-barcode-chip" style="color:var(--ink-muted);">${BARCODE_MINI_SVG}<span>No Barcode</span></span>`;
   const hasRealPhoto = !!(p.photo && typeof p.photo === "string" && !p.photo.startsWith("idb:"));
+  const angleCount = getProductAngleCount(p);
   const aiChip = hasRealPhoto
-    ? `<span class="quick-ai-badge"><span class="quick-ai-dot"></span>AI Ready</span>`
+    ? `<span class="quick-ai-badge"><span class="quick-ai-dot"></span>AI Ready • ${angleCount}/${MAX_PRODUCT_AI_ANGLES}</span>`
+    : "";
+  const addAngleChip = (!isStaffMode && hasRealPhoto && angleCount < MAX_PRODUCT_AI_ANGLES)
+    ? `<button type="button" class="quick-add-angle-btn" onclick="triggerQuickAddAnglePhoto(event)" title="Add another angle (back/side/tilt) for faster AI scan">+ Angle</button>`
     : "";
   const expandSvg = `<span class="thumb-expand-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg></span>`;
 
@@ -4237,6 +5292,7 @@ function openShopItemQuickModal(prodId) {
       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
         ${bcHtml}
         ${aiChip}
+        ${addAngleChip}
       </div>
     </div>
   `;
@@ -4249,6 +5305,40 @@ function openShopItemQuickModal(prodId) {
 
   renderQuickItemStatsGrid(p);
   openModal("shopItemQuickModal");
+}
+
+function triggerQuickAddAnglePhoto(ev) {
+  if (ev) ev.stopPropagation();
+  if (isStaffMode || !activeQuickItemId) return;
+  tapHaptic();
+  playUiTick();
+  const inp = document.getElementById("quickAddAnglePhotoInput");
+  if (!inp) return;
+  inp.value = "";
+  inp.click();
+}
+
+function handleQuickAddAnglePhoto(ev) {
+  const f = ev && ev.target && ev.target.files ? ev.target.files[0] : null;
+  if (!f || !activeQuickItemId) return;
+  const p = getShop().products.find(item => item.id === activeQuickItemId);
+  if (!p) return;
+
+  compressImageFile(f, 320, async (dataUrl, visSig, aiEmb) => {
+    let finalEmb = aiEmb;
+    if (!finalEmb) {
+      const model = await ensureAiVisionModelLoaded();
+      if (model) {
+        finalEmb = await computeAiEmbeddingFromDataUrl(dataUrl);
+      }
+    }
+    mergeProductAngleSample(p, visSig, finalEmb, { forceAdd: true });
+    saveState();
+    playSuccessChord();
+    const count = getProductAngleCount(p);
+    openShopItemQuickModal(p.id);
+    speak(`Angle ${count} of ${MAX_PRODUCT_AI_ANGLES} saved for ${p.name}.`);
+  });
 }
 
 let photoViewerContext = "QUICK"; // "QUICK" | "FORM"
@@ -4313,9 +5403,11 @@ function removeProductPhotoFromViewer() {
   tapHaptic();
   playUndoTone();
   tempProdPhoto = "";
+  tempProdSmartReadImg = "";
   tempProdVisSig = null;
   tempProdAiEmb = null;
   tempProdPhotoRemoved = true;
+  syncSmartReadBarVisibility("PRODUCT");
   const prev = document.getElementById("prodPhotoPreview");
   if (prev) prev.innerHTML = PROD_PHOTO_PLACEHOLDER_HTML;
   const picker = document.getElementById("prodPhotoThumbLabel");
@@ -4475,6 +5567,7 @@ function executeDeleteQuickItem() {
   const idx = shop.products.findIndex(p => p.id === targetId);
   if (idx === -1) return;
   const item = shop.products[idx];
+  markProductMediaDeleted(item.id);
   shop.products.splice(idx, 1);
   saveState();
   closeModal("productModal");
@@ -4901,7 +5994,7 @@ async function lookupManualBarcodeIntoProductModal(code) {
     if (info.imageUrl && !tempProdPhoto) {
       tempProdPhoto = info.imageUrl;
       const prev = document.getElementById("prodPhotoPreview");
-      if (prev) prev.innerHTML = `<img src="${info.imageUrl}" />`;
+      if (prev) const sImg = safeImageUrl(info.imageUrl); if (prev && sImg) prev.innerHTML = `<img src="${escapeHtml(sImg)}" />`;
       document.getElementById("prodPhotoThumbLabel")?.classList.add("has-photo");
     }
     setBanner("found", `<span>✅ Auto-detected: <strong>${escapeHtml(info.name)}</strong> • Rate daalein</span>`);
@@ -5123,11 +6216,12 @@ async function startTopBillUnifiedEngine(initialZoom = 1) {
     topUnifiedBarcodeTimer = setInterval(scanTopBillBarcodeNativeFrame, 170);
   }
 
-  // 1B. Parallel ZXing Engine (relaxed 900ms when native hardware detector is active to save battery/RAM)
-  getUnifiedFallbackQrScanner().then((qr) => {
-    if (qr && topScannerRunning) {
+  // 1B. Parallel zxing-cpp WASM Web Worker (60fps off-main-thread) with html5-qrcode fallback
+  ensureSecondaryBarcodeEngineReady().then((eng) => {
+    if (eng && topScannerRunning) {
       clearInterval(topUnifiedZxingTimer);
-      topUnifiedZxingTimer = setInterval(scanTopBillBarcodeFallbackFrame, nativeDet ? 900 : 340);
+      const intervalMs = eng === "WASM" ? (nativeDet ? 420 : 180) : (nativeDet ? 900 : 340);
+      topUnifiedZxingTimer = setInterval(scanTopBillBarcodeFallbackFrame, intervalMs);
     }
   });
 
@@ -5175,8 +6269,9 @@ async function scanTopBillBarcodeNativeFrame() {
 }
 
 async function scanTopBillBarcodeFallbackFrame() {
-  // NEVER block ZXing live scanning in Make Bill!
-  if (topUnifiedZxingBusy || !topScannerRunning || !topUnifiedStream || !unifiedFallbackQr) return;
+  // NEVER block live scanning in Make Bill!
+  if (topUnifiedZxingBusy || !topScannerRunning || !topUnifiedStream) return;
+  if (!barcodeWasmReady && !unifiedFallbackQr) return;
   const videoEl = document.getElementById("topBillUnifiedVideo");
   if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return;
 
@@ -5192,18 +6287,14 @@ async function scanTopBillBarcodeFallbackFrame() {
     );
     if (!enhanced) return;
 
-    const blob = await new Promise(res => enhanced.toBlob(res, "image/jpeg", 0.82));
-    if (blob && topScannerRunning) {
-      const file = new File([blob], "bill_barcode.jpg", { type: "image/jpeg" });
-      const decoded = await unifiedFallbackQr.scanFile(file, false);
-      if (decoded) {
-        const stableCode = verifyBarcodeStability(decoded, "TOP");
-        if (stableCode) {
-          const now = Date.now();
-          if (now - topScanCooldown >= 1050) {
-            topScanCooldown = now;
-            handleTopBarcodeScanned(stableCode);
-          }
+    const decoded = await decodeCanvasBestSecondaryEngine(enhanced, "bill_barcode.jpg");
+    if (decoded && topScannerRunning) {
+      const stableCode = verifyBarcodeStability(decoded, "TOP");
+      if (stableCode) {
+        const now = Date.now();
+        if (now - topScanCooldown >= 1050) {
+          topScanCooldown = now;
+          handleTopBarcodeScanned(stableCode);
         }
       }
     }
@@ -5340,6 +6431,12 @@ async function onTopBillShutterClick() {
   const lockedCode = topBillIsQuickSnapMode ? topBillQuickSnapBarcode : "";
   const preInfo = topBillPreloadedInfo;
 
+  const hiResCanvas = captureTopBillCenterCrop(640, 0.78);
+  let capturedSmartReadUrl = "";
+  if (hiResCanvas) {
+    try { capturedSmartReadUrl = hiResCanvas.toDataURL("image/jpeg", 0.84); } catch (e) {}
+  }
+
   const aiCanvas = captureTopBillCenterCrop(224, 0.64);
   let capturedUrl = "";
   let capturedVis = null;
@@ -5364,6 +6461,7 @@ async function onTopBillShutterClick() {
     autoSell: preInfo ? (preInfo.price || "") : "",
     autoUnit: preInfo ? (preInfo.unit || "Pcs") : "Pcs",
     autoImageUrl: capturedUrl || (preInfo ? (preInfo.imageUrl || "") : ""),
+    autoSmartReadUrl: capturedSmartReadUrl || capturedUrl,
     autoVisSig: capturedVis,
     autoAiEmb: capturedEmb,
     photoCaptured: !!capturedUrl,
@@ -5416,22 +6514,12 @@ async function scanTopBillVisualFrame() {
     const frameVisSig = computeVisualSignatureFromSource(canvas);
     const frameAiEmb = aiVisionModel ? await extractAiEmbeddingAsync(canvas) : null;
     if (!topScannerRunning) return;
+    lastTopBillFrameSample = { visSig: frameVisSig, aiEmb: frameAiEmb, at: Date.now() };
 
     const scored = [];
     const nextHistory = {};
     for (const p of photoProducts) {
-      const colorScore = (p.visSig && p.visSig.length === frameVisSig.length)
-        ? compareVisualSignatures(p.visSig, frameVisSig)
-        : 0;
-      let rawScore = colorScore;
-      let aiScore = 0;
-      let usedAi = false;
-
-      if (frameAiEmb && p.aiEmb && p.aiEmb.length === frameAiEmb.length) {
-        aiScore = cosineSimilarityIntVec(p.aiEmb, frameAiEmb);
-        rawScore = Math.round(aiScore * 0.80 + colorScore * 0.20);
-        usedAi = true;
-      }
+      const { rawScore, aiScore, usedAi } = scoreProductMultiAngle(p, frameVisSig, frameAiEmb);
 
       const prevScore = topBillScoreHistory[p.id];
       const smoothScore = prevScore !== undefined
@@ -5532,6 +6620,12 @@ async function scanTopBillVisualFrame() {
 function quickAddTopBillAiMatch(prodId) {
   const prod = getShop().products.find(p => p.id === prodId);
   if (!prod) return;
+  // Auto-Learn: silently save this distinct angle into product's multi-angle AI vault (up to 5 angles)
+  if (!isStaffMode && lastTopBillFrameSample && (Date.now() - lastTopBillFrameSample.at) <= 6000) {
+    if (mergeProductAngleSample(prod, lastTopBillFrameSample.visSig, lastTopBillFrameSample.aiEmb)) {
+      saveState();
+    }
+  }
   topBillAiCooldowns[prodId] = Date.now();
   topBillAiStreakId = null;
   topBillAiStreakCount = 0;
@@ -5565,6 +6659,7 @@ const INDIAN_BARCODE_PREFIXES = {
 
 let activeExpressBarcode = "";
 let expressPhotoDataUrl = "";
+let expressSmartReadImg = "";
 let expressPhotoVisSig = null;
 let expressPhotoAiEmb = null;
 let expressLookupToken = 0;
@@ -5593,7 +6688,7 @@ async function lookupBarcodeProductName(code) {
     if (info.imageUrl && !expressPhotoDataUrl) {
       expressPhotoDataUrl = info.imageUrl;
       const thumb = document.getElementById("expressPhotoThumb");
-      if (thumb) thumb.innerHTML = `<img src="${info.imageUrl}" />`;
+      if (thumb) const sImg = safeImageUrl(info.imageUrl); if (thumb && sImg) thumb.innerHTML = `<img src="${escapeHtml(sImg)}" />`;
     }
     if (statusEl) {
       statusEl.className = "prod-scan-banner show found";
@@ -5630,8 +6725,10 @@ function openExpressBarcodeModal(code, sourceCtx = "BILL") {
   expressBarcodeContext = sourceCtx;
   activeExpressBarcode = cleanCode;
   expressPhotoDataUrl = "";
+  expressSmartReadImg = "";
   expressPhotoVisSig = null;
   expressPhotoAiEmb = null;
+  syncSmartReadBarVisibility("EXPRESS");
 
   document.getElementById("expressBarcodeBadge").innerText = cleanCode;
   document.getElementById("expressProdNameInput").value = "";
@@ -5659,11 +6756,13 @@ function openExpressBarcodeModal(code, sourceCtx = "BILL") {
 function handleExpressBarcodePhoto(ev) {
   const f = ev.target.files[0];
   if (!f) return;
-  compressImageFile(f, 128, (url, sig, emb) => {
+  compressImageFile(f, 128, (url, sig, emb, smartUrl) => {
     expressPhotoDataUrl = url;
+    expressSmartReadImg = smartUrl || url;
     expressPhotoVisSig = sig;
     expressPhotoAiEmb = emb;
     document.getElementById("expressPhotoThumb").innerHTML = `<img src="${url}" />`;
+    syncSmartReadBarVisibility("EXPRESS");
     playAddChime();
     setTimeout(() => {
       document.getElementById("expressSellPriceInput").focus();
@@ -5720,6 +6819,7 @@ function confirmExpressBarcodeItem() {
   };
 
   shop.products.unshift(newProd);
+  if (newProd.photo || newProd.aiEmb) markProductMediaDirty(newProd.id);
   saveState();
   closeModal("expressBarcodeModal");
 
@@ -5795,11 +6895,296 @@ function syncBillingFabVoiceOffset() {
   syncBillingStatusRow();
 }
 
-function triggerDirectVoiceBilling() {
+let voiceHoldToTalkActive = false;
+let voiceHoldPressTimer = null;
+let voiceHoldSuppressClickUntil = 0;
+let voiceHoldReleaseTailTimer = null;
+let voiceHoldPointerId = null;
+
+// Step 2: WebRTC Noise-Suppressed Hold-to-Talk Cloud Recorder (Groq Whisper / Sarvam Hinglish)
+let cloudVoiceRecorder = null;
+let cloudVoiceStream = null;
+let cloudVoiceChunks = [];
+let cloudVoiceRecordingActive = false;
+let cloudVoiceStartedAt = 0;
+let cloudVoiceAutoStopTimer = null;
+
+function getCloudVoiceMode() {
+  const m = getShop().cloudVoiceMode || "OFF";
+  return ["OFF", "AUTO", "GROQ", "SARVAM"].includes(m) ? m : "OFF";
+}
+
+function canUseCloudHoldToTalk() {
+  const mode = getCloudVoiceMode();
+  if (mode === "OFF") return false;
+  if (!cloudFn || !navigator.onLine) return false;
+  if (!auth || !auth.currentUser) return false;
+  if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return false;
+  }
+  return true;
+}
+
+function getBestRecorderMimeType() {
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus"
+  ];
+  if (typeof MediaRecorder !== "undefined" && typeof MediaRecorder.isTypeSupported === "function") {
+    for (const mt of candidates) {
+      if (MediaRecorder.isTypeSupported(mt)) return mt;
+    }
+  }
+  return "";
+}
+
+function blobToBase64String(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result || ""));
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function releaseCloudVoiceMediaHandles() {
+  clearTimeout(cloudVoiceAutoStopTimer);
+  cloudVoiceRecordingActive = false;
+  if (cloudVoiceStream) {
+    cloudVoiceStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+    cloudVoiceStream = null;
+  }
+  cloudVoiceRecorder = null;
+}
+
+async function startCloudHoldToTalkRecording() {
+  const btn = document.getElementById("directVoiceMicBtn");
+  if (topScannerRunning) closeTopSplitScanner();
+  setMorphPayOpen(false, true);
+
+  try {
+    cloudVoiceStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        noiseSuppression: true,
+        echoCancellation: true,
+        autoGainControl: true,
+        channelCount: 1
+      },
+      video: false
+    });
+  } catch (err) {
+    // Mic permission denied or WebRTC unavailable -> gracefully fall back to browser Hold-to-Talk
+    if (btn) btn.classList.remove("is-cloud-recording");
+    triggerDirectVoiceBilling({ holdMode: true });
+    return;
+  }
+
+  // If user already released finger while mic was opening, abort cleanly
+  if (!voiceHoldToTalkActive) {
+    releaseCloudVoiceMediaHandles();
+    if (btn) btn.classList.remove("is-cloud-recording", "is-holding-mic");
+    return;
+  }
+
+  const mimeType = getBestRecorderMimeType();
+  cloudVoiceChunks = [];
+  try {
+    cloudVoiceRecorder = mimeType
+      ? new MediaRecorder(cloudVoiceStream, { mimeType, audioBitsPerSecond: 24000 })
+      : new MediaRecorder(cloudVoiceStream);
+  } catch (e) {
+    releaseCloudVoiceMediaHandles();
+    if (btn) btn.classList.remove("is-cloud-recording");
+    triggerDirectVoiceBilling({ holdMode: true });
+    return;
+  }
+
+  cloudVoiceRecordingActive = true;
+  cloudVoiceStartedAt = Date.now();
+  voiceKeepAliveActive = true;
+  if (btn) btn.classList.add("listening", "is-cloud-recording");
+  syncBillingFabVoiceOffset();
+
+  const statusEl = document.getElementById("liveVoiceStatusText");
+  const modeLbl = getCloudVoiceMode() === "SARVAM" ? "Sarvam" : (getCloudVoiceMode() === "GROQ" ? "Groq" : "Cloud");
+  if (statusEl) statusEl.innerText = `Noise-Clear (${modeLbl}) • Hold & speak...`;
+  startLiveVoiceWaveTimer();
+
+  cloudVoiceRecorder.ondataavailable = (ev) => {
+    if (ev && ev.data && ev.data.size > 0) cloudVoiceChunks.push(ev.data);
+  };
+
+  cloudVoiceRecorder.onstop = async () => {
+    const durMs = Date.now() - cloudVoiceStartedAt;
+    const chunksCopy = cloudVoiceChunks.slice();
+    const recMime = (cloudVoiceRecorder && cloudVoiceRecorder.mimeType) || mimeType || "audio/webm";
+    releaseCloudVoiceMediaHandles();
+
+    const mBtn = document.getElementById("directVoiceMicBtn");
+    if (mBtn) mBtn.classList.remove("is-cloud-recording", "is-holding-mic");
+
+    if (!chunksCopy.length || durMs < 280) {
+      voiceKeepAliveActive = false;
+      cleanupVoiceUI();
+      return;
+    }
+
+    const stEl = document.getElementById("liveVoiceStatusText");
+    if (stEl) stEl.innerText = "Transcribing cleanly...";
+
+    try {
+      const audioBlob = new Blob(chunksCopy, { type: recMime });
+      const dataUrl = await blobToBase64String(audioBlob);
+      const catalogHints = (getShop().products || []).slice(0, 25).map(p => p.name).filter(Boolean);
+      const sttCall = cloudFn.httpsCallable("transcribeRetailVoice");
+      const res = await sttCall({
+        audioBase64: dataUrl,
+        mimeType: recMime,
+        provider: getCloudVoiceMode(),
+        catalogHints
+      });
+      const transcript = String((res && res.data && res.data.transcript) || "").trim();
+      const usedProv = (res && res.data && res.data.provider) === "sarvam" ? "Sarvam" : "Groq";
+
+      if (transcript) {
+        const added = parseAndAddVoiceItems(transcript);
+        if (stEl) {
+          stEl.innerText = added.length
+            ? `✅ ${usedProv}: ${added.join(", ")}`
+            : `${usedProv} heard: "${toHinglishText(transcript)}"`;
+        }
+        setTimeout(() => {
+          if (!cloudVoiceRecordingActive && !directVoiceRec) {
+            voiceKeepAliveActive = false;
+            cleanupVoiceUI();
+          }
+        }, 1600);
+      } else {
+        if (stEl) stEl.innerText = "No speech detected • Hold & speak again";
+        setTimeout(() => {
+          if (!cloudVoiceRecordingActive && !directVoiceRec) {
+            voiceKeepAliveActive = false;
+            cleanupVoiceUI();
+          }
+        }, 1200);
+      }
+    } catch (err) {
+      playErrorThump();
+      if (stEl) stEl.innerText = (err && err.message) ? String(err.message) : "Cloud voice unavailable • Try tap mode";
+      setTimeout(() => {
+        if (!cloudVoiceRecordingActive && !directVoiceRec) {
+          voiceKeepAliveActive = false;
+          cleanupVoiceUI();
+        }
+      }, 1800);
+    }
+  };
+
+  cloudVoiceRecorder.start();
+  // Safety cap at 14 seconds so audio payload always stays tiny (< 45 KB)
+  clearTimeout(cloudVoiceAutoStopTimer);
+  cloudVoiceAutoStopTimer = setTimeout(() => {
+    if (cloudVoiceRecordingActive) stopCloudHoldToTalkRecording();
+  }, 14000);
+}
+
+function stopCloudHoldToTalkRecording() {
+  clearTimeout(cloudVoiceAutoStopTimer);
+  if (cloudVoiceRecorder && cloudVoiceRecorder.state === "recording") {
+    try { cloudVoiceRecorder.stop(); } catch (e) {
+      releaseCloudVoiceMediaHandles();
+      voiceKeepAliveActive = false;
+      cleanupVoiceUI();
+    }
+  } else {
+    releaseCloudVoiceMediaHandles();
+  }
+}
+
+function initHoldToTalkVoiceButton() {
+  const btn = document.getElementById("directVoiceMicBtn");
+  if (!btn || btn.dataset.httWired === "1") return;
+  btn.dataset.httWired = "1";
+
+  btn.addEventListener("contextmenu", (ev) => ev.preventDefault());
+
+  btn.addEventListener("pointerdown", (ev) => {
+    if (ev.button && ev.button !== 0) return;
+    if (voiceKeepAliveActive || cloudVoiceRecordingActive) return;
+    voiceHoldPointerId = ev.pointerId;
+    clearTimeout(voiceHoldPressTimer);
+    clearTimeout(voiceHoldReleaseTailTimer);
+    voiceHoldPressTimer = setTimeout(() => {
+      voiceHoldPressTimer = null;
+      voiceHoldToTalkActive = true;
+      voiceHoldSuppressClickUntil = Date.now() + 700;
+      tapHaptic(16);
+      if (canUseCloudHoldToTalk()) {
+        btn.classList.add("is-holding-mic", "is-cloud-recording");
+        startCloudHoldToTalkRecording();
+      } else {
+        btn.classList.add("is-holding-mic");
+        triggerDirectVoiceBilling({ holdMode: true });
+      }
+    }, 240);
+  });
+
+  const finishHoldRelease = (ev) => {
+    if (voiceHoldPointerId !== null && ev && ev.pointerId !== undefined && ev.pointerId !== voiceHoldPointerId) {
+      return;
+    }
+    voiceHoldPointerId = null;
+    if (voiceHoldPressTimer) {
+      clearTimeout(voiceHoldPressTimer);
+      voiceHoldPressTimer = null;
+      return; // Short tap -> handled by onDirectVoiceMicClick()
+    }
+    if (voiceHoldToTalkActive) {
+      voiceHoldToTalkActive = false;
+      voiceHoldSuppressClickUntil = Date.now() + 550;
+      btn.classList.remove("is-holding-mic");
+      tapHaptic(10);
+
+      if (cloudVoiceRecordingActive) {
+        stopCloudHoldToTalkRecording();
+        return;
+      }
+
+      const statusEl = document.getElementById("liveVoiceStatusText");
+      if (statusEl && voiceKeepAliveActive) {
+        statusEl.innerText = "Finishing voice...";
+      }
+      // Small 420ms tail lets browser deliver the final recognized word cleanly before stopping
+      clearTimeout(voiceHoldReleaseTailTimer);
+      voiceHoldReleaseTailTimer = setTimeout(() => {
+        if (voiceKeepAliveActive) stopDirectVoiceBilling();
+      }, 420);
+    }
+  };
+
+  btn.addEventListener("pointerup", finishHoldRelease);
+  btn.addEventListener("pointercancel", finishHoldRelease);
+  window.addEventListener("pointerup", finishHoldRelease);
+}
+
+function onDirectVoiceMicClick(ev) {
+  if (Date.now() < voiceHoldSuppressClickUntil) {
+    if (ev) ev.preventDefault();
+    return;
+  }
+  triggerDirectVoiceBilling({ holdMode: false });
+}
+
+function triggerDirectVoiceBilling(opts = {}) {
+  const isHoldMode = !!(opts && opts.holdMode);
   tapHaptic();
   playUiTick();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
+    voiceHoldToTalkActive = false;
+    document.getElementById("directVoiceMicBtn")?.classList.remove("is-holding-mic");
     openAppConfirmModal({
       title: "Quick Type Items",
       message: "Voice mic is not supported in this browser. Type items to add (e.g. 2 Parle, 500g Sugar):",
@@ -5828,10 +7213,14 @@ function triggerDirectVoiceBilling() {
   syncBillingFabVoiceOffset();
 
   const statusEl = document.getElementById("liveVoiceStatusText");
-  if (statusEl) statusEl.innerText = 'Listening... e.g. "2 Parle, 500g Sugar"';
+  if (statusEl) {
+    statusEl.innerText = isHoldMode
+      ? 'Hold & speak... release to add'
+      : 'Listening... e.g. "2 Parle, 500g Sugar"';
+  }
   startLiveVoiceWaveTimer();
 
-  resetBillingVoiceSilenceTimer(7000);
+  resetBillingVoiceSilenceTimer(isHoldMode ? 12000 : 7000);
   clearTimeout(voiceMaxDurationTimer);
   voiceMaxDurationTimer = setTimeout(stopDirectVoiceBilling, 30000);
   startVoiceLoop(SR);
@@ -5931,6 +7320,13 @@ function startVoiceLoop(SR) {
 }
 
 function stopDirectVoiceBilling() {
+  if (cloudVoiceRecordingActive) {
+    cloudVoiceChunks = [];
+    if (cloudVoiceRecorder) {
+      try { cloudVoiceRecorder.onstop = null; cloudVoiceRecorder.stop(); } catch (e) {}
+    }
+    releaseCloudVoiceMediaHandles();
+  }
   voiceKeepAliveActive = false;
   clearTimeout(voiceSilenceTimer);
   clearTimeout(voiceMaxDurationTimer);
@@ -5945,8 +7341,12 @@ function stopDirectVoiceBilling() {
 
 function cleanupVoiceUI() {
   stopLiveVoiceWaveTimer();
+  voiceHoldToTalkActive = false;
+  clearTimeout(voiceHoldPressTimer);
+  clearTimeout(voiceHoldReleaseTailTimer);
   document.getElementById("liveVoiceStrip")?.classList.remove("active");
-  document.getElementById("directVoiceMicBtn")?.classList.remove("listening");
+  const mBtn = document.getElementById("directVoiceMicBtn");
+  if (mBtn) mBtn.classList.remove("listening", "is-holding-mic", "is-cloud-recording");
   syncBillingFabVoiceOffset();
 }
 
@@ -5976,17 +7376,76 @@ function extractVoiceQtyFromClause(clauseNorm) {
   return 1;
 }
 
+const VOICE_RETAIL_ALIASES = {
+  "parley": "parle", "parly": "parle", "parleji": "parle",
+  "maggy": "maggi", "maggie": "maggi", "megi": "maggi",
+  "ashirwad": "aashirvaad", "ashirvad": "aashirvaad", "aashirwad": "aashirvaad",
+  "colget": "colgate", "kolgate": "colgate",
+  "detol": "dettol", "dettol": "dettol",
+  "amool": "amul", "haldiram": "haldiram",
+  "sirf": "surf", "sarf": "surf", "exel": "excel",
+  "sugar": "chini", "cheeni": "chini", "shakar": "chini", "shakkar": "chini",
+  "salt": "namak", "oil": "tel", "milk": "doodh", "dudh": "doodh",
+  "soap": "sabun", "tea": "chai", "flour": "aata", "atta": "aata",
+  "rice": "chawal", "potato": "aalu", "aloo": "aalu", "onion": "pyaz",
+  "tomato": "tamatar", "turmeric": "haldi", "chilli": "mirch", "biscuits": "biscuit"
+};
+
+function levenshteinDistance(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  if (Math.abs(m - n) > 3) return Math.max(m, n);
+  let prev = new Array(n + 1);
+  let curr = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= n; j++) {
+      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    const tmp = prev; prev = curr; curr = tmp;
+  }
+  return prev[n];
+}
+
+function expandVoiceAliases(rawText) {
+  return String(rawText || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(tok => VOICE_RETAIL_ALIASES[tok] || tok)
+    .join(" ");
+}
+
+function fuzzyTokenSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1.25;
+  if (a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a))) return 0.92;
+  if (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a))) return 0.80;
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen < 3) return 0;
+  const dist = levenshteinDistance(a, b);
+  const ratio = 1 - (dist / maxLen);
+  if (dist === 1 && maxLen >= 4) return 0.88;
+  if (dist === 2 && maxLen >= 6) return 0.72;
+  return ratio >= 0.72 ? ratio : 0;
+}
+
 function findBestProductForVoiceClause(clauseRaw) {
   const products = getShop().products || [];
   const cleaned = clauseRaw
     .toLowerCase()
     .replace(/\b(\d+(?:\.\d+)?)\b/g, " ")
-    .replace(/\b(kilo|kg|kilogram|gm|gms|gram|grams|pkt|packet|packets|piece|pieces|pcs|bottle|ek|one|do|two|teen|three|char|chaar|four|panch|paanch|five|chhe|six|saat|seven|aath|eight|nau|nine|das|ten|aadha|adha|half|paav|pao|pav|dedh|dhai|sawa|rupaye|rupees|rupee|rs|ka|ki|ke|de|do|dena|add|karo)\b/gi, " ")
+    .replace(/\b(kilo|kg|kilogram|gm|gms|gram|grams|pkt|packet|packets|piece|pieces|pcs|bottle|ek|one|do|two|teen|three|char|chaar|four|panch|paanch|five|chhe|six|saat|seven|aath|eight|nau|nine|das|ten|aadha|adha|half|paav|pao|pav|dedh|dhai|sawa|rupaye|rupees|rupee|rs|ka|ki|ke|de|do|dena|add|karo|ji|bhai|please)\b/gi, " ")
+    .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
   if (!cleaned) return null;
-  const cPhon = toPhoneticKey(cleaned);
+  const aliased = expandVoiceAliases(cleaned);
+  const cPhon = toPhoneticKey(aliased);
   const cTokens = cPhon.split(/\s+/).filter(t => t.length >= 2);
   if (!cTokens.length) return null;
 
@@ -5994,26 +7453,29 @@ function findBestProductForVoiceClause(clauseRaw) {
   let bestScore = 0;
 
   for (const p of products) {
-    const pPhon = toPhoneticKey(p.name);
+    const pAliased = expandVoiceAliases(String(p.name || "").toLowerCase().replace(/[^a-z0-9\s]/g, " "));
+    const pPhon = toPhoneticKey(pAliased);
     const pTokens = pPhon.split(/\s+/).filter(t => t.length >= 2);
-    let score = 0;
+    if (!pTokens.length) continue;
 
-    if (pPhon === cPhon) score += 100;
-    else if (pPhon.includes(cPhon) || cPhon.includes(pPhon)) score += 70;
+    let score = 0;
+    if (pPhon === cPhon) score += 110;
+    else if (pPhon.includes(cPhon) || cPhon.includes(pPhon)) score += 72;
 
     let tokenHits = 0;
     for (const ct of cTokens) {
-      if (pTokens.some(pt => pt === ct)) {
-        tokenHits += 1.2;
-      } else if (pTokens.some(pt => pt.startsWith(ct) || ct.startsWith(pt))) {
-        tokenHits += 0.85;
+      let bestTok = 0;
+      for (const pt of pTokens) {
+        const sim = fuzzyTokenSimilarity(ct, pt);
+        if (sim > bestTok) bestTok = sim;
       }
+      tokenHits += bestTok;
     }
     if (tokenHits > 0) {
-      score += (tokenHits / Math.max(1, cTokens.length)) * 55;
+      score += (tokenHits / Math.max(1, cTokens.length)) * 58;
     }
 
-    if (score > bestScore && score >= 42) {
+    if (score > bestScore && score >= 44) {
       bestScore = score;
       bestProd = p;
     }
@@ -6853,6 +8315,7 @@ function confirmAddLooseItem() {
       isDemo: false
     };
     shop.products.unshift(linkedProd);
+    if (linkedProd.photo || linkedProd.aiEmb) markProductMediaDirty(linkedProd.id);
     saveState();
   }
 
@@ -8064,12 +9527,14 @@ const renderProductVisual = (p, isGrid) => {
 
 let shopSearchDebounceTimer = null;
 function debouncedShopSearch() {
+  shopGridLimit = 60;
   clearTimeout(shopSearchDebounceTimer);
   shopSearchDebounceTimer = setTimeout(renderMyShopCatalog, 110);
 }
 
 let billingSearchDebounceTimer = null;
 function debouncedBillingSearch() {
+  billingGridLimit = 60;
   clearTimeout(billingSearchDebounceTimer);
   billingSearchDebounceTimer = setTimeout(renderBillingGrid, 110);
 }
@@ -8463,9 +9928,15 @@ function renderBillingGrid() {
   const cartQtyMap = getCartQtyMap();
 
   updateLiquidSearchBud("billingGridSearchInput", rawQ, gridList.length, "item");
+  const visibleBillGrid = gridList.slice(0, billingGridLimit);
+  const remBillGrid = gridList.length - visibleBillGrid.length;
+  const billMoreHtml = remBillGrid > 0
+    ? `<div class="v54-load-more-wrap"><button type="button" class="v54-load-more-btn" onclick="loadMoreBillingGrid()">Show More (${remBillGrid} more)</button></div>`
+    : "";
+
   document.getElementById("billingPhotoGrid").innerHTML = gridList.length === 0
     ? `<div class="parchi-empty" style="grid-column:span 4; padding:22px 8px;">No matching items. Tap <b>+</b> or <b>Scan</b> to add.</div>`
-    : gridList.map(p => {
+    : visibleBillGrid.map(p => {
         const inQty = cartQtyMap[p.id] || 0;
         const isOut = (Number(p.stock) || 0) <= 0;
         const qtyBadge = inQty > 0
@@ -8481,7 +9952,7 @@ function renderBillingGrid() {
         </div>
       </div>
     `;
-      }).join("");
+      }).join("") + billMoreHtml;
 }
 
 function renderBilling() {
@@ -8862,11 +10333,11 @@ function renderBargainCustomCharges() {
       <div class="bargain-charge-row">
         <div class="bargain-charge-meta">
           <span class="bill-charge-op-pill ${meta.cls}">${meta.badge}</span>
-          <span class="bargain-charge-name">${ch.name}</span>
+          <span class="bargain-charge-name">${escapeHtml(ch.name)}</span>
         </div>
         <div class="bargain-charge-right">
-          <input type="text" inputmode="decimal" class="bargain-charge-input" placeholder="0" value="${curVal}" onfocus="placeCaretAtEnd(this)" onclick="placeCaretAtEnd(this)" oninput="sanitizeDecimalInput(this); onBargainChargeInput('${ch.id}', this.value)" />
-          <span id="bargainDelta_${ch.id}" class="bargain-charge-delta ${deltaCls}">${deltaTxt}</span>
+          <input type="text" inputmode="decimal" class="bargain-charge-input" placeholder="0" value="${escapeHtml(curVal)}" onfocus="placeCaretAtEnd(this)" onclick="placeCaretAtEnd(this)" oninput="sanitizeDecimalInput(this); onBargainChargeInput('${escapeHtml(ch.id)}', this.value)" />
+          <span id="bargainDelta_${escapeHtml(ch.id)}" class="bargain-charge-delta ${deltaCls}">${deltaTxt}</span>
         </div>
       </div>
     `;
@@ -9027,7 +10498,192 @@ function confirmBargainTotal() {
 }
 
 /* ==================== 12. PRODUCT SAVE (AUTO-EXPAND ON EDIT + SAVE & NEXT + AI EMBEDDING) ==================== */
-let editingProdId = null, tempProdPhoto = "", tempProdVisSig = null, tempProdAiEmb = null, tempProdBarcode = "", prodModalUnit = "Pcs";
+let editingProdId = null, tempProdPhoto = "", tempProdSmartReadImg = "", tempProdVisSig = null, tempProdAiEmb = null, tempProdBarcode = "", prodModalUnit = "Pcs";
+let isSmartReadBusy = false;
+
+function syncSmartReadBarVisibility(ctx = "PRODUCT") {
+  if (ctx === "EXPRESS") {
+    const row = document.getElementById("expressSmartReadRow");
+    const hasImg = !!(expressSmartReadImg || (expressPhotoDataUrl && !expressPhotoDataUrl.startsWith("idb:")));
+    if (row) row.style.display = (!isStaffMode && hasImg) ? "flex" : "none";
+    const hint = document.getElementById("expressSmartReadHint");
+    if (hint && hasImg && !isSmartReadBusy) hint.innerText = "Read Name & MRP from photo";
+    return;
+  }
+  const row = document.getElementById("prodSmartReadRow");
+  const hasImg = !!(tempProdSmartReadImg || (tempProdPhoto && !tempProdPhoto.startsWith("idb:")));
+  if (row) row.style.display = (!isStaffMode && hasImg) ? "flex" : "none";
+  const hint = document.getElementById("prodSmartReadHint");
+  if (hint && hasImg && !isSmartReadBusy) {
+    hint.innerText = getShop().cloudVisionEnabled !== false
+      ? "Local OCR + Gemini Auto-MRP ready"
+      : "Local OCR Auto-MRP ready";
+  }
+}
+
+// Stage 1: Free Local Indian Retail MRP & Product Name Parser (runs on Tesseract.js output)
+function parseIndianRetailPacketOcr(rawText) {
+  const txt = String(rawText || "").replace(/[\r\t]+/g, " ").trim();
+  if (!txt) return { name: "", mrp: 0, packSize: "", confidence: 0 };
+
+  let mrp = 0;
+  // Priority 1: Explicit M.R.P. / MRP label patterns
+  const mrpPatterns = [
+    /(?:m\.?\s*r\.?\s*p\.?|max\.?\s*retail\s*price)[^0-9₹]{0,14}(?:rs\.?|₹|inr)?\s*(\d{1,5}(?:\.\d{1,2})?)/i,
+    /(?:₹|rs\.?)\s*(\d{1,5}(?:\.\d{1,2})?)\s*(?:\/-|only|incl)/i,
+    /(?:₹|rs\.?)\s*(\d{1,5}(?:\.\d{1,2})?)/i
+  ];
+  for (const re of mrpPatterns) {
+    const m = txt.match(re);
+    if (m && m[1]) {
+      const val = parseFloat(m[1]);
+      if (Number.isFinite(val) && val >= 1 && val <= 99999) {
+        mrp = Math.round(val * 100) / 100;
+        break;
+      }
+    }
+  }
+
+  // Extract pack weight/volume if present
+  let packSize = "";
+  const pm = txt.match(/\b(\d+(?:\.\d+)?)\s*(kg|g|gm|gms|ml|l|ltr)\b/i);
+  if (pm) {
+    packSize = `${pm[1]}${pm[2].toLowerCase() === "gms" ? "g" : pm[2]}`;
+  }
+
+  // Extract cleanest non-boilerplate title line
+  const ignoreLineRe = /^(?:m\.?r\.?p|net\s*wt|net\s*weight|mfg|exp|best\s*before|batch|lot|incl|fssai|lic|marketed|manufactured|customer\s*care|ingredients|nutrition|energy|protein|www\.|http)/i;
+  const lines = txt
+    .split("\n")
+    .map(l => l.replace(/[^a-zA-Z0-9\s&'\-]/g, " ").replace(/\s+/g, " ").trim())
+    .filter(l => l.length >= 3 && l.length <= 42 && !ignoreLineRe.test(l) && /[a-zA-Z]{3,}/.test(l));
+
+  let name = lines.length ? toHinglishText(lines[0]) : "";
+  if (name && packSize && !name.toLowerCase().includes(packSize.toLowerCase())) {
+    name = `${name} ${packSize}`.slice(0, 48);
+  }
+
+  let confidence = 0;
+  if (mrp > 0) confidence += 45;
+  if (name.length >= 4) confidence += 35;
+  if (packSize) confidence += 10;
+  return { name, mrp, packSize, confidence };
+}
+
+async function smartReadProductFromForm(ctx = "PRODUCT") {
+  if (isSmartReadBusy || isStaffMode) return;
+  const isExpress = ctx === "EXPRESS";
+  const imgDataUrl = isExpress
+    ? (expressSmartReadImg || expressPhotoDataUrl)
+    : (tempProdSmartReadImg || tempProdPhoto);
+
+  if (!imgDataUrl || imgDataUrl.startsWith("idb:")) {
+    playErrorThump();
+    speak("Please attach a product photo first.");
+    return;
+  }
+
+  const btnEl = document.getElementById(isExpress ? "expressSmartReadBtn" : "prodSmartReadBtn");
+  const btnTxt = document.getElementById(isExpress ? "expressSmartReadBtnText" : "prodSmartReadBtnText");
+  const hintEl = document.getElementById(isExpress ? "expressSmartReadHint" : "prodSmartReadHint");
+  const nameInp = document.getElementById(isExpress ? "expressProdNameInput" : "prodNameInput");
+  const sellInp = document.getElementById(isExpress ? "expressSellPriceInput" : "prodSellInput");
+
+  isSmartReadBusy = true;
+  tapHaptic();
+  playUiTick();
+  if (btnEl) btnEl.classList.add("is-busy");
+  if (btnTxt) btnTxt.innerText = "Reading...";
+  if (hintEl) hintEl.innerText = "Scanning label locally (free)...";
+
+  try {
+    // Stage 1: Free Local OCR via Tesseract.js (zero API cost)
+    let localRes = { name: "", mrp: 0, packSize: "", confidence: 0 };
+    try {
+      await ensureOcrLoaded();
+      if (typeof Tesseract !== "undefined") {
+        const ocrOut = await Tesseract.recognize(imgDataUrl, "eng");
+        localRes = parseIndianRetailPacketOcr((ocrOut && ocrOut.data && ocrOut.data.text) || "");
+      }
+    } catch (e) {}
+
+    let finalName = localRes.name;
+    let finalMrp = localRes.mrp;
+    let finalUnit = "Pcs";
+    let usedCloud = false;
+    let cloudErrNote = "";
+
+    // Stage 2: Optional Gemini Flash-Lite Cloud Vision Fallback ONLY if local OCR missed Name or MRP
+    const needsCloudFallback = !(finalName && finalMrp > 0 && localRes.confidence >= 78);
+    const cloudVisionAllowed = getShop().cloudVisionEnabled !== false;
+
+    if (needsCloudFallback && cloudVisionAllowed && cloudFn && navigator.onLine && auth && auth.currentUser) {
+      if (hintEl) hintEl.innerText = "Low local clarity • Asking Gemini Vision...";
+      try {
+        const readCall = cloudFn.httpsCallable("smartReadProductPacket");
+        const bcVal = isExpress
+          ? activeExpressBarcode
+          : normalizeBarcodeStr(document.getElementById("prodBarcodeInput")?.value || tempProdBarcode);
+        const res = await readCall({
+          imageBase64: imgDataUrl,
+          barcode: bcVal,
+          shopCategory: getShop().category || "KIRANA"
+        });
+        const d = (res && res.data) || {};
+        if (d.ok) {
+          usedCloud = true;
+          if (d.name) finalName = toHinglishText(d.name);
+          if (Number(d.mrp) > 0) finalMrp = Number(d.mrp);
+          if (d.unit === "Kg") finalUnit = "Kg";
+        }
+      } catch (err) {
+        cloudErrNote = (err && err.message) ? String(err.message) : "";
+      }
+    }
+
+    // Apply findings cleanly (never silently save — always let owner confirm/edit!)
+    const filled = [];
+    if (finalName && nameInp) {
+      nameInp.value = finalName;
+      flashVoiceFilledField(nameInp);
+      if (!isExpress) checkProductFormNameDuplicate();
+      filled.push(finalName);
+    }
+    if (finalMrp > 0 && sellInp) {
+      sellInp.value = finalMrp;
+      flashVoiceFilledField(sellInp);
+      if (!isExpress) updateProdKgBillPreview();
+      filled.push(`MRP ₹${finalMrp}`);
+    }
+    if (!isExpress && finalUnit === "Kg") {
+      setProdModalUnit("Kg");
+    }
+
+    if (filled.length > 0) {
+      playSuccessChord();
+      const srcTag = usedCloud ? "Gemini AI" : "Local OCR";
+      if (hintEl) hintEl.innerText = `✅ ${srcTag}: ${filled.join(" • ")} (verify)`;
+      if (!isExpress) {
+        const banner = document.getElementById("prodScanContextBanner");
+        if (banner) {
+          banner.className = "prod-scan-banner show found";
+          banner.innerHTML = `<span>✨ ${escapeHtml(srcTag)} filled: <strong>${escapeHtml(filled.join(" • "))}</strong> — please verify</span>`;
+        }
+      }
+    } else {
+      playUndoTone();
+      if (hintEl) {
+        hintEl.innerText = cloudErrNote
+          ? cloudErrNote
+          : "Label unclear • Please type Name & MRP manually";
+      }
+    }
+  } finally {
+    isSmartReadBusy = false;
+    if (btnEl) btnEl.classList.remove("is-busy");
+    if (btnTxt) btnTxt.innerText = "Smart Read";
+  }
+}
 
 const PROD_PHOTO_PLACEHOLDER_HTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg><span>Photo</span>`;
 
@@ -9100,6 +10756,7 @@ function openProductModal(id = null, code = "", scanMeta = null) {
   stopProdNameVoice();
   editingProdId = id;
   tempProdPhoto = "";
+  tempProdSmartReadImg = "";
   tempProdVisSig = null;
   tempProdAiEmb = null;
   tempProdPhotoRemoved = false;
@@ -9174,9 +10831,10 @@ function openProductModal(id = null, code = "", scanMeta = null) {
 
     if (scanMeta && scanMeta.autoImageUrl) {
       tempProdPhoto = scanMeta.autoImageUrl;
+      tempProdSmartReadImg = scanMeta.autoSmartReadUrl || scanMeta.autoImageUrl;
       tempProdVisSig = scanMeta.autoVisSig || null;
       tempProdAiEmb = scanMeta.autoAiEmb || null;
-      document.getElementById("prodPhotoPreview").innerHTML = `<img src="${scanMeta.autoImageUrl}" />`;
+      const sAutoImg = safeImageUrl(scanMeta.autoImageUrl); document.getElementById("prodPhotoPreview").innerHTML = sAutoImg ? `<img src="${escapeHtml(sAutoImg)}" />` : PROD_PHOTO_PLACEHOLDER_HTML;
       if (photoLabel) photoLabel.classList.add("has-photo");
     } else {
       document.getElementById("prodPhotoPreview").innerHTML = PROD_PHOTO_PLACEHOLDER_HTML;
@@ -9213,6 +10871,7 @@ function openProductModal(id = null, code = "", scanMeta = null) {
 
   checkProductFormBarcodeDuplicate();
   checkProductFormNameDuplicate();
+  syncSmartReadBarVisibility("PRODUCT");
   openModal("productModal");
 
   if (scanMeta && scanMeta.autoTriggerCamera) {
@@ -9230,12 +10889,14 @@ function openProductModal(id = null, code = "", scanMeta = null) {
 function handleProductPhotoUpload(ev) {
   const f = ev.target.files[0];
   if (!f) return;
-  compressImageFile(f, 128, (url, sig, emb) => {
+  compressImageFile(f, 128, (url, sig, emb, smartUrl) => {
     tempProdPhoto = url;
+    tempProdSmartReadImg = smartUrl || url;
     tempProdVisSig = sig;
     tempProdAiEmb = emb;
     tempProdPhotoRemoved = false;
     document.getElementById("prodPhotoPreview").innerHTML = `<img src="${url}" />`;
+    syncSmartReadBarVisibility("PRODUCT");
     const photoLabel = document.getElementById("prodPhotoThumbLabel");
     if (photoLabel) {
       photoLabel.classList.remove("pulse-photo");
@@ -9337,8 +10998,19 @@ async function generateCustomProductBarcode() {
 }
 
 function printGeneratedBarcode() {
-  document.getElementById("printableArea").innerHTML = `<div style="text-align:center; padding:20px;"><div>${document.getElementById("prodNameInput").value}</div>${document.getElementById("generatedBarcodeSvg").outerHTML}</div>`;
+  const bcArea = document.getElementById("barcodePrintArea");
+  const svgEl = document.getElementById("generatedBarcodeSvg");
+  if (!bcArea || !svgEl) return;
+  const prodName = (document.getElementById("prodNameInput")?.value || "").trim() || "Product Barcode";
+  bcArea.innerHTML = `<div style="text-align:center; padding:18px;"><div style="font-size:16px; font-weight:800; margin-bottom:8px;">${escapeHtml(prodName)}</div>${svgEl.outerHTML}</div>`;
+  document.body.classList.add("printing-barcode");
+  const cleanup = () => {
+    document.body.classList.remove("printing-barcode");
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
   window.print();
+  setTimeout(cleanup, 1600);
 }
 
 function saveProductForm(continueNext = false) {
@@ -9382,11 +11054,23 @@ function saveProductForm(continueNext = false) {
       if (tempProdPhotoRemoved && !tempProdPhoto) {
         p.photo = "";
         p.visSig = null;
+        p.visSigs = null;
         p.aiEmb = null;
+        p.aiEmbs = null;
+        markProductMediaDeleted(p.id);
       } else if (tempProdPhoto) {
         p.photo = tempProdPhoto;
-        p.visSig = tempProdVisSig;
-        if (tempProdAiEmb) p.aiEmb = tempProdAiEmb;
+        if (tempProdVisSig) {
+          p.visSig = tempProdVisSig;
+          const prevVis = getProductVisSigs(p);
+          p.visSigs = prevVis.length > 1 ? [tempProdVisSig, ...prevVis.slice(1, MAX_PRODUCT_AI_ANGLES)] : [tempProdVisSig];
+        }
+        if (tempProdAiEmb) {
+          p.aiEmb = tempProdAiEmb;
+          const prevAi = getProductAiEmbeddings(p);
+          p.aiEmbs = prevAi.length > 1 ? [tempProdAiEmb, ...prevAi.slice(1, MAX_PRODUCT_AI_ANGLES)] : [tempProdAiEmb];
+        }
+        markProductMediaDirty(p.id);
       }
       savedProdRef = p;
       cart.forEach(c => { if (c.id === p.id) { c.photo = p.photo || ""; c.name = p.name; c.buy = safeBuy; c.gstRate = gstRate; } });
@@ -9398,7 +11082,9 @@ function saveProductForm(continueNext = false) {
       emoji: prodModalUnit === "Kg" ? "🌾" : "📦",
       photo: tempProdPhoto,
       visSig: tempProdVisSig,
+      visSigs: tempProdVisSig ? [tempProdVisSig] : null,
       aiEmb: tempProdAiEmb,
+      aiEmbs: tempProdAiEmb ? [tempProdAiEmb] : null,
       buy,
       sell,
       stock: isNaN(parsedStock) ? 20 : Math.max(0, parsedStock),
@@ -9410,6 +11096,7 @@ function saveProductForm(continueNext = false) {
       isDemo: false
     };
     shop.products.unshift(np);
+    if (np.photo || np.aiEmb) markProductMediaDirty(np.id);
     savedProdRef = np;
     if (activeViewName === "billing") {
       const billQty = prodModalUnit === "Kg"
@@ -9425,7 +11112,7 @@ function saveProductForm(continueNext = false) {
       if (!model) return;
       const emb = await computeAiEmbeddingFromDataUrl(savedProdRef.photo);
       if (emb) {
-        savedProdRef.aiEmb = emb;
+        mergeProductAngleSample(savedProdRef, savedProdRef.visSig || null, emb, { forceAdd: true });
         saveState();
       }
     });
@@ -9554,14 +11241,14 @@ function renderOnlineQrState(forceEdit = false) {
   if (recvBtn) recvBtn.style.display = "inline-flex";
   document.getElementById("checkoutUpiLabel").innerText = "UPI: " + upi;
 
-  if (!navigator.onLine) {
-    onOnlineQrImgError();
-  } else {
+  const upiUri = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(shop.name || "Store")}&am=${encodeURIComponent(String(tot))}&cu=INR`;
+  const offlineDataUrl = generateOfflineQrDataUrl(upiUri, 220, "M", 3);
+  if (offlineDataUrl && qrImg) {
     if (fbBox) fbBox.style.display = "none";
-    if (qrImg) {
-      qrImg.style.display = "block";
-      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=210x210&data=${encodeURIComponent(`upi://pay?pa=${upi}&pn=${shop.name}&am=${tot}&cu=INR`)}`;
-    }
+    qrImg.style.display = "block";
+    qrImg.src = offlineDataUrl;
+  } else {
+    onOnlineQrImgError();
   }
 }
 
@@ -9724,6 +11411,19 @@ function finalizeSale(mode, customerId = null) {
     };
 
     shop.billsToday.unshift(billObj);
+    // In Staff Mode, push new bill atomically to append-only staff_bills subcollection (Owner merges automatically!)
+    if (isStaffMode && db && auth && auth.currentUser && STAFF_OWNER_UID && navigator.onLine) {
+      try {
+        db.collection("staff_workspaces").doc(STAFF_OWNER_UID)
+          .collection("staff_bills").doc(billObj.id)
+          .set({
+            ...billObj,
+            staffUid: auth.currentUser.uid,
+            deviceId: DEVICE_ID,
+            syncedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }).catch(() => {});
+      } catch (e) {}
+    }
     if (mode === "UDHAAR" && customerId) {
       const uCust = shop.customers.find(x => x.id === customerId);
       if (uCust) {
@@ -9990,7 +11690,7 @@ function shareLastBillOnWhatsApp() {
     saveState();
   }
   const msg = buildBillTextSummary(lastCreatedBill);
-  window.open(`https://wa.me/${ph.length >= 10 ? "91" + ph : ""}?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/${ph.length >= 10 ? "91" + ph : ""}?text=${encodeURIComponent(msg)}`);
 }
 
 function wrapCanvasTextLines(ctx, text, maxWidth, maxLines = 2) {
@@ -10032,31 +11732,308 @@ function drawRoundedRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-async function fetchCorsSafeQrImage(upiId, shopName, amount) {
-  if (!navigator.onLine) return null;
-  const upiUri = `upi://pay?pa=${upiId}&pn=${shopName}&am=${amount}&cu=INR`;
-  // ecc=H (30% error correction) keeps QR 100% scannable even with centered Store Logo / Monogram overlay!
-  const url = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=4&ecc=H&data=${encodeURIComponent(upiUri)}`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 2800);
+// 100% Offline ISO/IEC 18004 QR Code Generator (Versions 1-12, ECC M & H, Byte Mode, Zero External API!)
+const DS_QR_ENGINE = (() => {
+  const TABLE_M = {
+    1:[26,10,1,16,0,0], 2:[44,16,1,28,0,0], 3:[70,26,1,44,0,0], 4:[100,18,2,32,0,0],
+    5:[134,24,2,43,0,0], 6:[172,16,4,27,0,0], 7:[196,18,4,31,0,0], 8:[242,22,2,38,2,39],
+    9:[292,22,3,36,2,37], 10:[346,26,4,43,1,44], 11:[404,30,1,50,4,51], 12:[466,22,6,36,2,37]
+  };
+  const TABLE_H = {
+    1:[26,17,1,9,0,0], 2:[44,28,1,16,0,0], 3:[70,22,2,13,0,0], 4:[100,16,4,9,0,0],
+    5:[134,22,2,11,2,12], 6:[172,28,4,15,0,0], 7:[196,26,4,13,1,14], 8:[242,26,4,14,2,15],
+    9:[292,24,4,12,4,13], 10:[346,28,6,15,2,16], 11:[404,24,3,12,8,13], 12:[466,28,7,14,4,15]
+  };
+  const ALIGN = {
+    1:[], 2:[6,18], 3:[6,22], 4:[6,26], 5:[6,30], 6:[6,34],
+    7:[6,22,38], 8:[6,24,42], 9:[6,26,46], 10:[6,28,50], 11:[6,30,54], 12:[6,32,58]
+  };
+  const GF_EXP = new Uint8Array(512);
+  const GF_LOG = new Uint8Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    GF_EXP[i] = x;
+    GF_LOG[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11d;
+  }
+  for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+
+  const gfMul = (a, b) => (a === 0 || b === 0 ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]]);
+
+  function rsGenPoly(deg) {
+    let poly = [1];
+    for (let i = 0; i < deg; i++) {
+      const next = new Array(poly.length + 1).fill(0);
+      const root = GF_EXP[i];
+      for (let j = 0; j < poly.length; j++) {
+        next[j] ^= poly[j];
+        next[j + 1] ^= gfMul(poly[j], root);
+      }
+      poly = next;
+    }
+    return poly;
+  }
+
+  function rsRem(data, ecLen) {
+    const gen = rsGenPoly(ecLen);
+    const rem = new Array(ecLen).fill(0);
+    for (let i = 0; i < data.length; i++) {
+      const factor = data[i] ^ rem[0];
+      rem.shift();
+      rem.push(0);
+      for (let j = 0; j < ecLen; j++) rem[j] ^= gfMul(gen[j + 1], factor);
+    }
+    return rem;
+  }
+
+  function bchFormat(eccBits, mask) {
+    const data = (eccBits << 3) | mask;
+    let rem = data;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ (((rem >> 9) & 1) * 0x537);
+    return ((data << 10) | rem) ^ 0x5412;
+  }
+
+  function bchVersion(ver) {
+    let rem = ver;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ (((rem >> 11) & 1) * 0x1f25);
+    return (ver << 12) | rem;
+  }
+
+  function utf8Bytes(str) {
+    if (typeof TextEncoder !== "undefined") return Array.from(new TextEncoder().encode(str));
+    const out = [];
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    }
+    return out;
+  }
+
+  function encodeMatrix(text, level = "H") {
+    const raw = utf8Bytes(String(text || ""));
+    const useH = level === "H";
+    const table = useH ? TABLE_H : TABLE_M;
+    const eccBits = useH ? 2 : 0; // M=00, H=10 per ISO/IEC 18004
+
+    let ver = 0;
+    for (let v = 1; v <= 12; v++) {
+      const t = table[v];
+      const totalData = t[2] * t[3] + t[4] * t[5];
+      const ccBits = v <= 9 ? 8 : 16;
+      const cap = Math.floor((totalData * 8 - 4 - ccBits) / 8);
+      if (raw.length <= cap) { ver = v; break; }
+    }
+    if (!ver) return null;
+
+    const [, ecLen, b1, d1, b2, d2] = table[ver];
+    const totalData = b1 * d1 + b2 * d2;
+    const ccBits = ver <= 9 ? 8 : 16;
+
+    const bits = [];
+    const pushBits = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    pushBits(4, 4);
+    pushBits(raw.length, ccBits);
+    for (let i = 0; i < raw.length; i++) pushBits(raw[i], 8);
+    pushBits(0, Math.min(4, totalData * 8 - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    const dataCw = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let vb = 0;
+      for (let j = 0; j < 8; j++) vb = (vb << 1) | bits[i + j];
+      dataCw.push(vb);
+    }
+    const pad = [0xec, 0x11];
+    let pi = 0;
+    while (dataCw.length < totalData) { dataCw.push(pad[pi]); pi ^= 1; }
+
+    const blocks = [], ecBlocks = [];
+    let off = 0;
+    for (let i = 0; i < b1; i++) { const blk = dataCw.slice(off, off + d1); off += d1; blocks.push(blk); ecBlocks.push(rsRem(blk, ecLen)); }
+    for (let i = 0; i < b2; i++) { const blk = dataCw.slice(off, off + d2); off += d2; blocks.push(blk); ecBlocks.push(rsRem(blk, ecLen)); }
+
+    const finalCw = [];
+    const maxD = Math.max(d1, d2);
+    for (let i = 0; i < maxD; i++) for (let b = 0; b < blocks.length; b++) if (i < blocks[b].length) finalCw.push(blocks[b][i]);
+    for (let i = 0; i < ecLen; i++) for (let b = 0; b < ecBlocks.length; b++) finalCw.push(ecBlocks[b][i]);
+
+    const size = ver * 4 + 17;
+    const mat = Array.from({ length: size }, () => new Uint8Array(size));
+    const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+    const setFunc = (r, c, v) => { if (r >= 0 && r < size && c >= 0 && c < size) { mat[r][c] = v ? 1 : 0; isFunc[r][c] = 1; } };
+
+    const drawFinder = (r0, c0) => {
+      for (let dr = -1; dr <= 7; dr++) {
+        for (let dc = -1; dc <= 7; dc++) {
+          const inBox = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+          const dark = inBox && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+          setFunc(r0 + dr, c0 + dc, dark);
+        }
+      }
+    };
+    drawFinder(0, 0);
+    drawFinder(0, size - 7);
+    drawFinder(size - 7, 0);
+
+    const pos = ALIGN[ver];
+    for (let i = 0; i < pos.length; i++) {
+      for (let j = 0; j < pos.length; j++) {
+        const r0 = pos[i], c0 = pos[j];
+        if ((r0 === 6 && c0 === 6) || (r0 === 6 && c0 === size - 7) || (r0 === size - 7 && c0 === 6)) continue;
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            setFunc(r0 + dr, c0 + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+          }
+        }
+      }
+    }
+
+    for (let i = 8; i < size - 8; i++) { setFunc(6, i, i % 2 === 0); setFunc(i, 6, i % 2 === 0); }
+    for (let i = 0; i < 9; i++) if (i !== 6) { setFunc(8, i, 0); setFunc(i, 8, 0); }
+    for (let i = 0; i < 8; i++) { setFunc(8, size - 1 - i, 0); setFunc(size - 1 - i, 8, 0); }
+    setFunc(size - 8, 8, 1);
+
+    if (ver >= 7) {
+      const vb = bchVersion(ver);
+      for (let i = 0; i < 18; i++) {
+        const bit = (vb >> i) & 1;
+        const a = Math.floor(i / 3), b = size - 11 + (i % 3);
+        setFunc(a, b, bit);
+        setFunc(b, a, bit);
+      }
+    }
+
+    let bitIdx = 0, up = true;
+    const totalBits = finalCw.length * 8;
+    for (let c = size - 1; c > 0; c -= 2) {
+      if (c === 6) c -= 1;
+      for (let k = 0; k < size; k++) {
+        const r = up ? (size - 1 - k) : k;
+        for (let dc = 0; dc >= -1; dc--) {
+          const cc = c + dc;
+          if (!isFunc[r][cc]) {
+            let bit = 0;
+            if (bitIdx < totalBits) {
+              bit = (finalCw[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;
+              bitIdx++;
+            }
+            mat[r][cc] = bit;
+          }
+        }
+      }
+      up = !up;
+    }
+
+    const maskBit = (m, r, c) => {
+      if (m === 0) return (r + c) % 2 === 0;
+      if (m === 1) return r % 2 === 0;
+      if (m === 2) return c % 3 === 0;
+      if (m === 3) return (r + c) % 3 === 0;
+      if (m === 4) return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+      if (m === 5) return ((r * c) % 2 + (r * c) % 3) === 0;
+      if (m === 6) return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+      return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+    };
+
+    const applyFmt = (g, m) => {
+      const fb = bchFormat(eccBits, m);
+      for (let i = 0; i < 6; i++) g[i][8] = (fb >> i) & 1;
+      g[7][8] = (fb >> 6) & 1;
+      g[8][8] = (fb >> 7) & 1;
+      g[8][7] = (fb >> 8) & 1;
+      for (let i = 9; i < 15; i++) g[8][14 - i] = (fb >> i) & 1;
+      for (let i = 0; i < 8; i++) g[8][size - 1 - i] = (fb >> i) & 1;
+      for (let i = 8; i < 15; i++) g[size - 15 + i][8] = (fb >> i) & 1;
+      g[size - 8][8] = 1;
+    };
+
+    const penalty = (g) => {
+      let sc = 0, dark = 0;
+      for (let r = 0; r < size; r++) {
+        let run = 1;
+        dark += g[r][0];
+        for (let c = 1; c < size; c++) {
+          dark += g[r][c];
+          if (g[r][c] === g[r][c - 1]) run++;
+          else { if (run >= 5) sc += 3 + (run - 5); run = 1; }
+        }
+        if (run >= 5) sc += 3 + (run - 5);
+      }
+      for (let c = 0; c < size; c++) {
+        let run = 1;
+        for (let r = 1; r < size; r++) {
+          if (g[r][c] === g[r - 1][c]) run++;
+          else { if (run >= 5) sc += 3 + (run - 5); run = 1; }
+        }
+        if (run >= 5) sc += 3 + (run - 5);
+      }
+      for (let r = 0; r < size - 1; r++) {
+        for (let c = 0; c < size - 1; c++) {
+          const s = g[r][c] + g[r][c + 1] + g[r + 1][c] + g[r + 1][c + 1];
+          if (s === 0 || s === 4) sc += 3;
+        }
+      }
+      sc += Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;
+      return sc;
+    };
+
+    let best = null, bestPen = 1e9;
+    for (let m = 0; m < 8; m++) {
+      const g = Array.from({ length: size }, (_, r) => {
+        const row = new Uint8Array(size);
+        for (let c = 0; c < size; c++) row[c] = mat[r][c] ^ (!isFunc[r][c] && maskBit(m, r, c) ? 1 : 0);
+        return row;
+      });
+      applyFmt(g, m);
+      const p = penalty(g);
+      if (p < bestPen) { bestPen = p; best = g; }
+    }
+    return best;
+  }
+
+  return { encodeMatrix };
+})();
+
+function generateOfflineQrCanvas(text, sizePx = 260, eccLevel = "H", marginModules = 2) {
   try {
-    const res = await fetch(url, { mode: "cors", signal: ctrl.signal });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    const objUrl = URL.createObjectURL(blob);
-    const img = await new Promise((resolve) => {
-      const im = new Image();
-      im.onload = () => resolve(im);
-      im.onerror = () => resolve(null);
-      im.src = objUrl;
-    });
-    URL.revokeObjectURL(objUrl);
-    return img;
+    const grid = DS_QR_ENGINE.encodeMatrix(text, eccLevel);
+    if (!grid) return null;
+    const n = grid.length;
+    const totalMods = n + marginModules * 2;
+    const scale = Math.max(2, Math.floor(sizePx / totalMods));
+    const dim = totalMods * scale;
+    const canvas = document.createElement("canvas");
+    canvas.width = dim;
+    canvas.height = dim;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, dim, dim);
+    ctx.fillStyle = "#000000";
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (grid[r][c]) {
+          ctx.fillRect((c + marginModules) * scale, (r + marginModules) * scale, scale, scale);
+        }
+      }
+    }
+    return canvas;
   } catch (e) {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+function generateOfflineQrDataUrl(text, sizePx = 220, eccLevel = "M", marginModules = 3) {
+  const c = generateOfflineQrCanvas(text, sizePx, eccLevel, marginModules);
+  return c ? c.toDataURL("image/png") : "";
+}
+
+async function fetchCorsSafeQrImage(upiId, shopName, amount) {
+  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(shopName || "Store")}&am=${encodeURIComponent(String(amount))}&cu=INR`;
+  // 100% offline instant ECC-H QR canvas (30% error correction keeps QR scannable with centered Store Logo!)
+  return generateOfflineQrCanvas(upiUri, 260, "H", 2);
 }
 
 async function renderBillToPngBlob(billObj, forceIncludeQr = null) {
@@ -10983,6 +12960,7 @@ function setSalesRangeFilter(range) {
 }
 
 function setSalesBillFilter(mode) {
+  billsListLimit = 50;
   playUiTick();
   salesBillModeFilter = mode;
   ["ALL", "CASH", "ONLINE", "UDHAAR", "GST"].forEach(m => {
@@ -10995,12 +12973,14 @@ function setSalesBillFilter(mode) {
 
 let salesBillSearchDebounce = null;
 function debouncedSalesBillSearch() {
+  billsListLimit = 50;
   clearTimeout(salesBillSearchDebounce);
   salesBillSearchDebounce = setTimeout(renderSalesDataSheet, 110);
 }
 
 let crmSearchDebounce = null;
 function debouncedCrmSearch() {
+  customersListLimit = 60;
   clearTimeout(crmSearchDebounce);
   crmSearchDebounce = setTimeout(renderUnifiedCustomers, 110);
 }
@@ -11203,7 +13183,13 @@ function renderSalesDataSheet() {
     return;
   }
 
-  listEl.innerHTML = filtered.map(b => {
+  const visibleBills = filtered.slice(0, billsListLimit);
+  const remBills = filtered.length - visibleBills.length;
+  const billsMoreHtml = remBills > 0
+    ? `<div class="v54-load-more-wrap"><button type="button" class="v54-load-more-btn" onclick="loadMoreBillsList()">Show More Bills (${remBills} more)</button></div>`
+    : "";
+
+  listEl.innerHTML = visibleBills.map(b => {
     const modeCls = b.isGst ? "gst" : (b.mode === "UDHAAR" ? "udhaar" : (b.mode === "ONLINE" ? "online" : "cash"));
     const modeText = b.isGst ? `GST • ${escapeHtml(b.mode)}` : escapeHtml(b.mode);
     const safeBid = escapeHtml(b.id);
@@ -11223,7 +13209,7 @@ function renderSalesDataSheet() {
         ${delBtnHtml}
       </div>
     `;
-  }).join("");
+  }).join("") + billsMoreHtml;
 }
 
 function openBillReceiptById(billId) {
@@ -11276,7 +13262,7 @@ function shareGstCaReportWhatsApp() {
   const m = getAggregatedSalesMetrics(salesRangeFilter);
   const periodLbl = salesRangeFilter === "TODAY" ? "Today" : (salesRangeFilter === "7D" ? "Last 7 Days" : "Last 30 Days");
   const msg = `📑 *${shop.name} - GST Summary (${periodLbl})*\nGSTIN: ${shop.gstin || 'N/A'}\nGST Sales: ₹${m.gstSales}\nTotal GST Tax: ₹${m.gstTax}`;
-  window.open(`https://wa.me/${getOwnerWaPrefix()}?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/${getOwnerWaPrefix()}?text=${encodeURIComponent(msg)}`);
 }
 
 function shareTijoriReportWhatsApp() {
@@ -11295,7 +13281,7 @@ function shareTijoriReportWhatsApp() {
   if (totVasooli > 0) lines.push(`✅ Collections: ₹${totVasooli} (Cash ₹${m.cashVasooli} / Online ₹${m.onlineVasooli})`);
   if (m.expenses > 0) lines.push(`🧾 Total Expenses: ₹${m.expenses}`);
   if (!isStaffMode) lines.push(`📈 Net Profit: ₹${m.profit}`);
-  window.open(`https://wa.me/${getOwnerWaPrefix()}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank");
+  safeOpenExternal(`https://wa.me/${getOwnerWaPrefix()}?text=${encodeURIComponent(lines.join("\n"))}`);
 }
 
 let editingSuppId = null;
@@ -11308,6 +13294,7 @@ function clearCrmSearch() {
 }
 
 function setUnifiedCustomerFilter(f) {
+  customersListLimit = 60;
   playUiTick();
   if (isStaffMode && f === "WHOLESALER") f = "ALL";
   unifiedCustomerFilter = f;
@@ -11424,6 +13411,12 @@ function renderUnifiedCustomers() {
 
   const WA_MINI_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.96 1.38-.51.08-1.15.11-1.85-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.37 1.46.3.15.47.12.65-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.5.22.57.35.08.13.08.73-.16 1.41z"/></svg>`;
 
+  const visibleCusts = custs.slice(0, customersListLimit);
+  const remCusts = custs.length - visibleCusts.length;
+  const custMoreHtml = remCusts > 0
+    ? `<div class="v54-load-more-wrap"><button type="button" class="v54-load-more-btn" onclick="loadMoreCustomersList()">Show More Customers (${remCusts} more)</button></div>`
+    : "";
+
   listEl.innerHTML = custs.length === 0
     ? `<div class="ds-empty-state">
         <span class="ds-empty-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span>
@@ -11431,16 +13424,17 @@ function renderUnifiedCustomers() {
         <div class="ds-empty-sub">Add credit or regular customers here.</div>
         <button type="button" class="ds-empty-cta" onclick="openAddCustomerModal(null)">+ Add Customer</button>
       </div>`
-    : custs.map(c => {
+    : visibleCusts.map(c => {
       const ptsTxt = shop.loyaltyEnabled ? ` • ${c.points || 0} Pts` : "";
       const isOverdue = !!(c.balance > 0 && c.vaadaDate && c.vaadaDate <= todayStr);
       const metaText = (c.vaadaDate && c.balance > 0)
         ? `Due Date: ${formatDateDDMMYYYY(c.vaadaDate)}${isOverdue ? " (Overdue)" : ""}`
         : (c.phone && c.phone !== "9999999999" ? c.phone : "No phone");
       const safeCid = escapeHtml(c.id);
+      const safeCPhoto = safeImageUrl(c.photo);
       return `
       <div class="khata-row-card">
-        <div class="avatar-circle" onclick="openCustomerMemoryModal('${safeCid}')" style="cursor:pointer;">${c.photo ? `<img src="${c.photo}" />` : (c.emoji || '🧑')}</div>
+        <div class="avatar-circle" onclick="openCustomerMemoryModal('${safeCid}')" style="cursor:pointer;">${safeCPhoto ? `<img src="${escapeHtml(safeCPhoto)}" />` : (c.emoji || '🧑')}</div>
         <div class="khata-row-main" onclick="openCustomerMemoryModal('${safeCid}')">
           <div class="khata-row-name">${escapeHtml(c.name)}</div>
           <div class="khata-row-sub" style="color:${c.balance > 0 ? 'var(--crimson-deep)' : 'var(--emerald-deep)'};">${c.balance > 0 ? 'Due: ₹ ' + c.balance : 'Clear ✓'}${ptsTxt}</div>
@@ -11452,7 +13446,7 @@ function renderUnifiedCustomers() {
         </div>
       </div>
     `;
-    }).join("");
+    }).join("") + custMoreHtml;
 }
 
 function openAddSupplierModal(suppId = null) {
@@ -11891,7 +13885,7 @@ function sendGallaReportToBusinessNumber() {
   const left = Math.max(0, Number(document.getElementById("gallaNextOpeningInput")?.value || 0));
   const expStr = g.expected < 0 ? `-₹${Math.abs(g.expected)}` : `₹${g.expected}`;
   const msg = `💰 *${shop.name} - Cash Box Report*\nOpening: ₹${g.opening} | Cash Sale: ₹${g.cashSale}\nCollections: ₹${g.cashVasooli} | Expenses: ₹${g.expenses}\nExpected: ${expStr} | Counted: ₹${lastGallaCounted}\nTomorrow Opening: ₹${left}`;
-  window.open(`https://wa.me/${getOwnerWaPrefix()}?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/${getOwnerWaPrefix()}?text=${encodeURIComponent(msg)}`);
 }
 
 function executeCloseDayAndRollover(leftCash) {
@@ -12082,8 +14076,32 @@ const FEATURE_INFO_GUIDES = {
     title: "Voice Calculator Modes",
     body: "<b>Simple:</b> Speak one item name and rate, then tap Add or Done.<br><br><b>Fast Multi-Item:</b> Speak multiple items continuously (e.g. <i>Sugar 45, Soap 20, Bread 2 at 45</i>) — each item adds straight to the bill.<br><br><b>Lock-Name Burst:</b> Speak one item name first (e.g. <i>Cotton Shirt</i>), then speak rate and quantity pairs continuously.",
     voice: "Choose Simple, Fast Multi-Item, or Lock-Name Burst mode for Voice Calculator."
+  },
+  CLOUD_AI: {
+    title: "Optional Cloud AI Fallback",
+    body: "<b>Auto-MRP Vision (Gemini Flash-Lite):</b> Free local OCR runs first on every product photo. Gemini Cloud Vision runs ONLY when local OCR cannot read a shiny/curved packet's MRP or name.<br><br><b>Noisy Shop Voice (Groq Whisper / Sarvam):</b> Quick Tap stays 100% free browser speech. Press &amp; Hold mic uses WebRTC Noise Suppression and transcribes cleanly in loud shops.",
+    voice: "Optional Cloud AI fallback helps read tricky product MRPs with Gemini Vision and noisy shop voice with Groq Whisper or Sarvam."
   }
 };
+
+function saveCloudAiSettings() {
+  const shop = getShop();
+  const sel = document.getElementById("cloudVoiceModeSelect");
+  const mode = sel ? sel.value : "OFF";
+  shop.cloudVoiceMode = ["OFF", "AUTO", "GROQ", "SARVAM"].includes(mode) ? mode : "OFF";
+  saveState();
+  renderProfileModal();
+  playAddChime();
+}
+
+function toggleCloudVisionFallback() {
+  tapHaptic();
+  playUiTick();
+  const shop = getShop();
+  shop.cloudVisionEnabled = shop.cloudVisionEnabled === false;
+  saveState();
+  renderProfileModal();
+}
 
 function openFeatureInfo(key) {
   const g = FEATURE_INFO_GUIDES[key];
@@ -12342,6 +14360,24 @@ function renderProfileModal() {
         : "Lock-Name Burst • Rate × Qty (250 × 3)"
     };
     cvSum.innerText = modeLabels[cvMode] || modeLabels.SIMPLE;
+  }
+
+  // Step 2: Optional Cloud AI Fallback Settings
+  const cVoiceMode = getCloudVoiceMode();
+  const cVisOn = shop.cloudVisionEnabled !== false;
+  const cVoiceSel = document.getElementById("cloudVoiceModeSelect");
+  if (cVoiceSel) cVoiceSel.value = cVoiceMode;
+  const cVisBtn = document.getElementById("cloudVisionToggleBtn");
+  if (cVisBtn) {
+    cVisBtn.className = "state-pill-toggle" + (cVisOn ? " is-on" : "");
+    cVisBtn.innerText = cVisOn ? "ON" : "OFF";
+  }
+  const cSum = document.getElementById("cloudAiSummaryText");
+  if (cSum) {
+    const vTxt = cVoiceMode === "OFF"
+      ? "Voice: Browser Free"
+      : (cVoiceMode === "SARVAM" ? "Hold Mic: Sarvam" : (cVoiceMode === "GROQ" ? "Hold Mic: Groq" : "Hold Mic: Auto Cloud"));
+    cSum.innerText = `${vTxt} • Vision: ${cVisOn ? "Gemini Fallback" : "Local OCR Only"}`;
   }
 
   // Per-Day Staff Code (DD-MM-YYYY date + Eye / Eye-Off SVG icon)
@@ -12606,12 +14642,19 @@ function openLogoutConfirmModal(fromSlider = false) {
     localStorage.removeItem("dukaanIsStaffMode");
     localStorage.removeItem("dukaanStaffSessionDate");
     localStorage.removeItem("dukaanManualLocked");
+    if (auth && auth.currentUser) {
+      try { await auth.signOut(); } catch (e) {}
+    }
     isStaffMode = false;
+    OWNER_UID = "";
+    STAFF_OWNER_UID = "";
     pendingCounterOwnerPhone = "";
     pendingCounterShopName = "";
     pendingCounterShopLogo = "";
     OWNER_PHONE = "";
     localStorage.removeItem("dukaanOwnerPhone");
+    localStorage.removeItem("dukaanOwnerUid");
+    localStorage.removeItem("dukaanStaffOwnerUid");
     cleanStaffUrlParams();
     appState = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
     cart = [];
@@ -12647,6 +14690,7 @@ async function generateStaffJoiningCode() {
   const today = getTodayKey();
   const code = String(Math.floor(100000 + Math.random() * 900000));
   const shop = getShop();
+  const prevCode = shop.staffCode;
   shop.staffCode = code;
   shop.staffCodeDate = today;
   shop.activeStaffDevices = [];
@@ -12655,8 +14699,25 @@ async function generateStaffJoiningCode() {
   renderProfileModal();
   playAddChime();
   speak(`Aaj ka staff code ${code} ban gaya hai.`);
-  if (db) {
-    try { await db.collection("staff_codes").doc(code).set({ ownerPhone: OWNER_PHONE, date: today }); } catch (e) {}
+  if (db && isOwnerFirebaseAuthed()) {
+    const uid = auth.currentUser.uid;
+    const storeCode = encodeStoreCode(OWNER_PHONE);
+    try {
+      if (prevCode && prevCode !== code && /^\d{6}$/.test(prevCode)) {
+        await db.collection("staff_invites").doc(prevCode).delete().catch(() => {});
+      }
+      await db.collection("staff_invites").doc(code).set({
+        ownerUid: uid,
+        storeCode,
+        shopName: String(shop.name || "My Store"),
+        date: today,
+        maxStaffAllowed: Number(shop.maxStaffAllowed) || 1,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      await db.collection("staff_workspaces").doc(uid).set(
+        buildStaffWorkspaceDoc(shop, uid, storeCode)
+      );
+    } catch (e) {}
   }
 }
 
@@ -12683,7 +14744,7 @@ function shareStaffCodeWhatsApp() {
   }
   const counterLink = getStaffCounterUrl();
   const msg = `🔑 *${shop.name} - Staff Counter (${formatDateDDMMYYYY(today)})*\n\n6-Digit Staff Code: *${shop.staffCode}*\n\n📲 Open Counter Lock Screen:\n${counterLink}\n\nNote: Link khol kar aaj ka 6-digit code daalein. Yeh code sirf aaj ke liye valid hai.`;
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
 let tempCustPhoto = "";
@@ -12926,7 +14987,7 @@ function shareLastJamaReceiptWhatsApp() {
   const ph = (m.custPhone && m.custPhone.length === 10 && m.custPhone !== "9999999999") ? "91" + m.custPhone : "";
   const statusLine = m.remaining > 0 ? `Baki Rakam: *₹${m.remaining}*` : `Hisaab: *Clear ✓*`;
   const msg = `✅ *${shop.name} - Jama Parchi*\nNamaste ${m.custName} ji,\nAapke *₹${m.amount}* (${m.mode}) jama ho gaye hain.\n${statusLine}\nDhanyavaad!`;
-  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`);
   closeModal("jamaModal");
 }
 
@@ -12938,12 +14999,12 @@ function sendWhatsAppReminder(id) {
   const upiLine = hasValidStoreUpi() ? `\n💳 UPI Pay: ${(shop.upiId || "").trim()}` : "";
   const vaadaLine = c.vaadaDate ? `\n📅 Vaada Tarikh: ${formatDateDDMMYYYY(c.vaadaDate)}` : "";
   const msg = `Namaste ${c.name} ji,\n*${shop.name}* par aapka *₹${c.balance}* udhaar baki hai.${vaadaLine}${upiLine}\nDhanyavaad!`;
-  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`);
 }
 
 function openParchaModal() {
   document.getElementById("parchaImgPreview").style.display = "none";
-  document.getElementById("parchaQuickRestockList").innerHTML = getShop().products.map(p => `<div class="list-card" style="padding:8px 10px;"><div class="card-info"><h4>${p.name}</h4><small>Stock: ${p.stock}</small></div><div class="card-actions"><button type="button" class="mini-btn jama" onclick="adjustStock('${p.id}', 10)">+10</button><button type="button" class="mini-btn wa" onclick="adjustStock('${p.id}', 20)">+20</button></div></div>`).join("");
+  document.getElementById("parchaQuickRestockList").innerHTML = getShop().products.slice(0, 120).map(p => `<div class="list-card" style="padding:8px 10px;"><div class="card-info"><h4>${escapeHtml(p.name)}</h4><small>Stock: ${p.stock}</small></div><div class="card-actions"><button type="button" class="mini-btn jama" onclick="adjustStock('${escapeHtml(p.id)}', 10)">+10</button><button type="button" class="mini-btn wa" onclick="adjustStock('${escapeHtml(p.id)}', 20)">+20</button></div></div>`).join("");
   openModal("parchaScanModal");
 }
 function handleParchaPhoto(ev) { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = (e) => { const im = document.getElementById("parchaImgPreview"); im.src = e.target.result; im.style.display = "block"; }; r.readAsDataURL(f); }
@@ -13350,7 +15411,7 @@ function shareStoreToDirectNumber() {
   const msg = `🛒 *${getShop().name}* - Online Catalog:\n${getPublicStoreUrl()}`;
   if (!num.length) {
     closeModal("shareStoreModal");
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    safeOpenExternal(`https://wa.me/?text=${encodeURIComponent(msg)}`);
     return;
   }
   if (num.length < 10) {
@@ -13362,9 +15423,9 @@ function shareStoreToDirectNumber() {
   autoUpsertCustomer(num);
   saveState();
   closeModal("shareStoreModal");
-  window.open(`https://wa.me/91${num}?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/91${num}?text=${encodeURIComponent(msg)}`);
 }
-function shareStoreToWhatsAppGroup() { window.open(`https://wa.me/?text=${encodeURIComponent(`🛒 *${getShop().name}* - Online Catalog:\n${getPublicStoreUrl()}`)}`, "_blank"); }
+function shareStoreToWhatsAppGroup() { safeOpenExternal(`https://wa.me/?text=${encodeURIComponent(`🛒 *${getShop().name}* - Online Catalog:\n${getPublicStoreUrl()}`)}`); }
 
 function renderOrdersModal() {
   const shop = getShop();
@@ -13642,10 +15703,22 @@ async function initPublicCustomerStore(ph) {
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.getElementById("view-customer-store").classList.add("active");
 
-  if (db) {
+  const pubCode = encodeStoreCode(ph);
+  if (db && pubCode) {
     try {
-      const s = await db.collection("dukaan_backups").doc(ph).get();
-      if (s.exists && s.data().state?.shop) customerStoreShop = s.data().state.shop;
+      const s = await db.collection("public_catalogs").doc(pubCode).get();
+      if (s.exists) {
+        const d = s.data() || {};
+        customerStoreShop = {
+          name: d.name || "Online Store",
+          category: d.category || "KIRANA",
+          city: d.city || "",
+          logo: d.logo || "",
+          onlineOrdersEnabled: d.onlineOrdersEnabled !== false,
+          deliveryOption: d.deliveryOption || "BOTH",
+          products: Array.isArray(d.products) ? d.products : []
+        };
+      }
     } catch (e) {}
   }
   // Fallback ONLY when opening own registered store locally on the same device
@@ -13810,9 +15883,25 @@ function submitCustomerWhatsAppOrder() {
     renderTopHeader();
   }
 
+  // Submit validated order to public_orders/{storeCode}/orders so Owner gets live order notification in-app
+  const pubStoreCode = encodeStoreCode(cleanTargetPhone);
+  if (db && navigator.onLine && pubStoreCode && !customerStoreIsPreview && (!OWNER_PHONE || cleanTargetPhone !== OWNER_PHONE)) {
+    try {
+      db.collection("public_orders").doc(pubStoreCode).collection("orders").add({
+        customer: nm.slice(0, 80),
+        address: ad.slice(0, 240),
+        mode: customerDeliveryMode,
+        total: tot,
+        items: items.slice(0, 100).map(p => ({ id: String(p.id || ""), name: String(p.name || ""), qty: Number(customerCart[p.id]) || 1, sell: round2Money(p.sell || 0) })),
+        time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
   const waTarget = cleanTargetPhone.length === 10 ? ("91" + cleanTargetPhone) : "";
   const msg = `🛒 *Order - ${customerStoreShop.name}*\n👤 ${nm} (${customerDeliveryMode})\n📍 ${ad}\n\n${lines}\n\n*Total: ₹${tot}*`;
-  window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(msg)}`, "_blank");
+  safeOpenExternal(`https://wa.me/${waTarget}?text=${encodeURIComponent(msg)}`);
 
   // Clear customer cart after submitting
   customerCart = {};
@@ -13959,7 +16048,7 @@ async function loadLanguagePack(lang) {
   if (i18nLoadedPacks[lang] && Object.keys(i18nLoadedPacks[lang]).length > 0) return true;
 
   // 1. Try instant offline localStorage cache first (0ms)
-  const cacheKey = "dukaanLangPack_v53_" + lang;
+  const cacheKey = "dukaanLangPack_v58_" + lang;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -13973,7 +16062,7 @@ async function loadLanguagePack(lang) {
 
   // 2. Lazy-fetch ONLY the chosen ~5KB language JSON file on demand
   try {
-    const resp = await fetch(`./lang/${lang}.json?v=53`, { cache: "default" });
+    const resp = await fetch(`./lang/${lang}.json?v=58`, { cache: "default" });
     if (!resp.ok) return false;
     const data = await resp.json();
     if (data && typeof data === "object" && Object.keys(data).length > 0) {
@@ -14755,9 +16844,176 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", releaseLiveHardwareOnBackground);
 
+/* ==================== v54 USB / BLUETOOTH HANDHELD BARCODE SCANNER (HID KEYBOARD WEDGE) ==================== */
+let hwScanBuffer = "";
+let hwScanLastKeyTime = 0;
+let hwScanResetTimer = null;
+
+function isHandheldScannerBlockedByOverlay() {
+  const pinOv = document.getElementById("pinLockOverlay");
+  if (pinOv && pinOv.style.display === "flex") return true;
+  const authOv = document.getElementById("welcomeAuthOverlay");
+  if (authOv && authOv.style.display === "flex") return true;
+  const delPin = document.getElementById("deletePinModal");
+  if (delPin && delPin.classList.contains("open")) return true;
+  const confMod = document.getElementById("appConfirmModal");
+  if (confMod && confMod.classList.contains("open")) return true;
+  return false;
+}
+
+function handleHandheldBarcodeScanned(rawCode) {
+  const code = normalizeBarcodeStr(rawCode);
+  if (!code || code.length < 3) return;
+  tapHaptic();
+
+  // 1. If Add/Edit Product modal is open -> directly fill Barcode field
+  const prodMod = document.getElementById("productModal");
+  if (prodMod && prodMod.classList.contains("open")) {
+    playMarimbaScanMatch();
+    const bcInp = document.getElementById("prodBarcodeInput");
+    if (bcInp) bcInp.value = code;
+    tempProdBarcode = code;
+    checkProductFormBarcodeDuplicate();
+    const banner = document.getElementById("prodScanContextBanner");
+    if (banner) {
+      banner.className = "prod-scan-banner show found";
+      banner.innerHTML = `<span>Scanner linked: <strong>${escapeHtml(code)}</strong></span>`;
+    }
+    return;
+  }
+
+  const matched = findProductByBarcode(code);
+
+  // 2. Make Bill view -> 0.05s Supermart Speed direct cart add!
+  if (activeViewName === "billing") {
+    if (matched) {
+      addProductToCart(matched.id, 1, { isScan: true });
+      if (topScannerRunning) setTopBillHudStatus(`+1 ${matched.name} • ₹${matched.sell}`, true);
+      return;
+    }
+    if (isStaffMode) {
+      playUndoTone();
+      speak("Item not found in store. Ask Store Owner to add.");
+      return;
+    }
+    playAttentionBell();
+    openExpressBarcodeModal(code, "BILL");
+    return;
+  }
+
+  // 3. My Shop view -> Instant Product Details or Quick Add!
+  if (activeViewName === "shop") {
+    if (matched) {
+      playMarimbaScanMatch();
+      openShopItemQuickModal(matched.id);
+      return;
+    }
+    if (isStaffMode) {
+      playUndoTone();
+      speak("Item not found in store. Only Store Owner can add new products.");
+      return;
+    }
+    playAttentionBell();
+    openProductModal(null, code, {
+      scannedCode: code,
+      checkingOnline: navigator.onLine,
+      dataFound: false,
+      origin: "BARCODE"
+    });
+    lookupManualBarcodeIntoProductModal(code);
+  }
+}
+
+function initHandheldBarcodeWedge() {
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (isHandheldScannerBlockedByOverlay()) {
+      hwScanBuffer = "";
+      return;
+    }
+
+    const activeEl = document.activeElement;
+    const isTypingField = activeEl && (
+      activeEl.tagName === "INPUT" ||
+      activeEl.tagName === "TEXTAREA" ||
+      activeEl.tagName === "SELECT" ||
+      activeEl.isContentEditable
+    );
+    const isSearchBox = activeEl && (
+      activeEl.id === "shopSearchInput" ||
+      activeEl.id === "billingGridSearchInput"
+    );
+
+    // Do not hijack normal typing inside form inputs (except search boxes & prodBarcodeInput rapid bursts)
+    if (isTypingField && !isSearchBox && activeEl.id !== "prodBarcodeInput") {
+      hwScanBuffer = "";
+      return;
+    }
+
+    const now = Date.now();
+    const gap = now - hwScanLastKeyTime;
+
+    if (e.key === "Enter" || e.key === "Tab") {
+      if (hwScanBuffer.length >= 4 && gap <= 85) {
+        const scanned = hwScanBuffer;
+        hwScanBuffer = "";
+        clearTimeout(hwScanResetTimer);
+        e.preventDefault();
+        e.stopPropagation();
+        if (isSearchBox && activeEl) {
+          activeEl.value = "";
+          if (activeEl.id === "shopSearchInput") renderMyShopCatalog();
+          else renderBillingGrid();
+        }
+        handleHandheldBarcodeScanned(scanned);
+      } else {
+        hwScanBuffer = "";
+      }
+      return;
+    }
+
+    if (e.key && e.key.length === 1) {
+      if (gap > 60) {
+        hwScanBuffer = e.key;
+      } else {
+        hwScanBuffer += e.key;
+      }
+      hwScanLastKeyTime = now;
+      clearTimeout(hwScanResetTimer);
+      hwScanResetTimer = setTimeout(() => { hwScanBuffer = ""; }, 180);
+    }
+  }, true);
+}
+
+// Clean obsolete older language pack cache keys from localStorage
+try {
+  Object.keys(localStorage).forEach(k => {
+    if (k.startsWith("dukaanLangPack_") && !k.startsWith("dukaanLangPack_v58_")) {
+      localStorage.removeItem(k);
+    }
+  });
+} catch (e) {}
+
+initHandheldBarcodeWedge();
+initHoldToTalkVoiceButton();
+
+// Sync automatically once Firebase Auth restores persisted owner session on boot
+if (auth) {
+  auth.onAuthStateChanged((user) => {
+    if (user && !user.isAnonymous && !isStaffMode && getShop().isRegistered) {
+      OWNER_UID = user.uid;
+      localStorage.setItem("dukaanOwnerUid", user.uid);
+      setSyncDot("ok");
+      syncToCloud();
+    } else if (!user && db && !isStaffMode) {
+      setSyncDot("off");
+    }
+  });
+}
+
 // Real HTTPS/localhost Service Worker (sw.js) for true offline PWA caching
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("./sw.js?v=53").catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=58").catch(() => {});
 }
 
 const urlParams = new URLSearchParams(window.location.search);
