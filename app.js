@@ -128,8 +128,20 @@ function setSyncDot(status) {
   if (dot) dot.className = "sync-dot " + status;
 }
 
-function tapHaptic() {
-  if (navigator.vibrate) navigator.vibrate(16);
+function tapHaptic(ms = 8) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+}
+function microHaptic(ms = 6) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+}
+function deleteConfirmHaptic() {
+  try { if (navigator.vibrate) navigator.vibrate([14, 24, 10]); } catch (e) {}
+}
+function successHaptic() {
+  try { if (navigator.vibrate) navigator.vibrate([12, 20, 16]); } catch (e) {}
+}
+function errorHaptic() {
+  try { if (navigator.vibrate) navigator.vibrate([22, 32, 22]); } catch (e) {}
 }
 
 // Always place caret at the right-most end of numeric/text inputs on tap/focus (fixes mid-number tap friction on mobile)
@@ -184,7 +196,51 @@ function playTone(freq, dur = 0.14, vol = 0.08, delay = 0, wave = "sine") {
   } catch (e) {}
 }
 
-const playUiTick = () => playTone(620, 0.055, 0.038, 0, "sine");
+const playUiTick = () => {
+  playTone(740, 0.038, 0.032, 0, "sine");
+  playTone(600, 0.03, 0.018, 0.012, "sine");
+};
+const playSliderRatchetTick = (step = 1) => {
+  const freqs = [500, 620, 760];
+  const f = freqs[Math.max(0, Math.min(2, step - 1))] || 620;
+  playTone(f, 0.032, 0.03, 0, "triangle");
+};
+function playDeleteSweepSound() {
+  if (isAudioMuted) return;
+  try {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (!audioCtx) return;
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(175, now + 0.21);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.075, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  } catch (e) {}
+}
+const playLockLatchSound = (isLocking = true) => {
+  if (isLocking) {
+    playTone(680, 0.045, 0.045, 0, "triangle");
+    playTone(430, 0.07, 0.055, 0.048, "sine");
+  } else {
+    playTone(480, 0.05, 0.045, 0, "sine");
+    playTone(780, 0.09, 0.055, 0.052, "sine");
+  }
+};
+const playErrorThump = () => {
+  playTone(215, 0.09, 0.07, 0, "sine");
+  playTone(165, 0.12, 0.065, 0.085, "sine");
+};
 // Crisp, soothing retail POS scanner ping (warm supermarket beep without harshness)
 const playRetailScanBeep = (freq = 2180, dur = 0.095, vol = 0.085) => {
   playTone(freq, dur, vol, 0, "sine");
@@ -204,6 +260,7 @@ const playAttentionBell = () => {
   playTone(587.33, 0.22, 0.085, 0.11, "sine");
 };
 const playSuccessChord = () => {
+  successHaptic();
   playTone(523.25, 0.2, 0.08, 0, "sine");
   playTone(659.25, 0.22, 0.08, 0.08, "sine");
   playTone(783.99, 0.28, 0.09, 0.16, "sine");
@@ -1001,7 +1058,7 @@ async function syncToCloud() {
 
 function exportStoreJsonBackup() {
   const shop = getShop();
-  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 49, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
+  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 51, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
   const blob = new Blob([payload], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1122,46 +1179,74 @@ function openAppConfirmModal(opts = {}) {
   const inlineBtn = document.getElementById("appConfirmInlineBtn");
   const okBtn = document.getElementById("appConfirmOkBtn");
   const cancelBtn = document.getElementById("appConfirmCancelBtn");
+  const actsRow = document.getElementById("appConfirmActionsRow");
+  const slideWrap = document.getElementById("appConfirmSlideWrap");
+  const slideTrack = document.getElementById("appConfirmSlideTrack");
 
   if (titleEl) titleEl.innerText = opts.title || "Please Confirm";
   if (msgEl) msgEl.innerText = opts.message || "Are you sure you want to continue?";
-  if (okBtn) {
-    configureAppConfirmOkButton(okBtn, opts);
-  }
   if (cancelBtn) cancelBtn.innerText = opts.cancelText || "Cancel";
 
-  const actsRow = document.getElementById("appConfirmActionsRow");
-  if (inpWrap && inpEl) {
-    if (opts.inputMode) {
-      const isNum = opts.inputType === "number";
-      inpWrap.style.display = "flex";
-      inpWrap.classList.toggle("is-text-mode", !isNum);
-      if (actsRow) actsRow.classList.add("v46-hidden");
-      inpEl.type = "text";
-      inpEl.setAttribute("inputmode", isNum ? "decimal" : "text");
-      inpEl.placeholder = opts.placeholder || "";
-      inpEl.value = opts.defaultValue !== undefined ? String(opts.defaultValue) : "";
-      inpEl.oninput = isNum ? () => sanitizeDecimalInput(inpEl) : null;
-      inpEl.onkeydown = (ev) => {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          runAppConfirmAction();
-        }
-      };
-      if (inlineBtn) {
-        inlineBtn.innerText = opts.confirmText || "Confirm";
+  appConfirmCallback = typeof opts.onConfirm === "function" ? opts.onConfirm : null;
+
+  if (opts.inputMode && inpWrap && inpEl) {
+    const isNum = opts.inputType === "number";
+    inpWrap.classList.remove("v51-hidden");
+    inpWrap.style.display = "flex";
+    inpWrap.classList.toggle("is-text-mode", !isNum);
+    if (actsRow) actsRow.classList.add("v46-hidden");
+    if (slideWrap) slideWrap.style.display = "none";
+    inpEl.type = "text";
+    inpEl.setAttribute("inputmode", isNum ? "decimal" : "text");
+    inpEl.placeholder = opts.placeholder || "";
+    inpEl.value = opts.defaultValue !== undefined ? String(opts.defaultValue) : "";
+    inpEl.oninput = isNum ? () => sanitizeDecimalInput(inpEl) : null;
+    inpEl.onkeydown = (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        runAppConfirmAction();
       }
-    } else {
+    };
+    if (inlineBtn) {
+      inlineBtn.innerText = opts.confirmText || "Confirm";
+    }
+  } else if (opts.danger && slideWrap && slideTrack) {
+    if (inpWrap) {
+      inpWrap.classList.add("v51-hidden");
       inpWrap.style.display = "none";
       inpWrap.classList.remove("is-text-mode");
-      if (actsRow) actsRow.classList.remove("v46-hidden");
+    }
+    if (inpEl) {
       inpEl.value = "";
       inpEl.oninput = null;
       inpEl.onkeydown = null;
     }
+    if (actsRow) actsRow.classList.add("v46-hidden");
+    slideWrap.style.display = "block";
+    const actionWord = (opts.confirmText || "Delete").trim();
+    const slideText = opts.slideLabel || `Slide to ${actionWord} →`;
+    bindLiquidSlideTrack(slideTrack, {
+      danger: true,
+      label: slideText,
+      doneLabel: `✓ ${actionWord}...`,
+      onConfirm: () => runAppConfirmAction()
+    });
+  } else {
+    if (inpWrap) {
+      inpWrap.classList.add("v51-hidden");
+      inpWrap.style.display = "none";
+      inpWrap.classList.remove("is-text-mode");
+    }
+    if (inpEl) {
+      inpEl.value = "";
+      inpEl.oninput = null;
+      inpEl.onkeydown = null;
+    }
+    if (slideWrap) slideWrap.style.display = "none";
+    if (actsRow) actsRow.classList.remove("v46-hidden");
+    if (okBtn) configureAppConfirmOkButton(okBtn, opts);
   }
 
-  appConfirmCallback = typeof opts.onConfirm === "function" ? opts.onConfirm : null;
   openModal("appConfirmModal");
 
   if (opts.inputMode && inpEl) {
@@ -1175,7 +1260,8 @@ function openAppConfirmModal(opts = {}) {
 function runAppConfirmAction() {
   const inpWrap = document.getElementById("appConfirmInputWrap");
   const inpEl = document.getElementById("appConfirmInput");
-  const val = (inpWrap && inpWrap.style.display !== "none" && inpEl) ? inpEl.value : true;
+  const isInputOpen = !!(inpWrap && !inpWrap.classList.contains("v51-hidden") && inpWrap.style.display !== "none");
+  const val = (isInputOpen && inpEl) ? inpEl.value : true;
   const cb = appConfirmCallback;
   appConfirmCallback = null;
   closeModal("appConfirmModal");
@@ -1241,6 +1327,7 @@ function openWelcomeAuth(tab = "SIGNUP", allowClose = false) {
   if (sampleChk) sampleChk.checked = false;
 
   if (overlay) overlay.style.display = "flex";
+  clearBootShield();
   switchWelcomeAuthTab(tab, true);
   requestAnimationFrame(() => syncLiquidGlidingTabs(overlay));
 }
@@ -1548,6 +1635,10 @@ async function submitWelcomeStaffLogin() {
   await verifyAndLoginStaffCode(code, false, "welcomeStaffHint");
 }
 
+function clearBootShield() {
+  document.documentElement.classList.remove("v51-boot-shield", "v51-boot-lock", "v51-boot-auth", "v51-boot-lunar");
+}
+
 function checkPinLockOnBoot() {
   const shop = getShop();
   const today = getTodayKey();
@@ -1555,6 +1646,7 @@ function checkPinLockOnBoot() {
 
   if (!shop.isRegistered && !isStaffMode) {
     openWelcomeAuth("SIGNUP", false);
+    clearBootShield();
     return;
   }
 
@@ -1562,12 +1654,17 @@ function checkPinLockOnBoot() {
     isStaffMode = false;
     localStorage.setItem("dukaanIsStaffMode", "false");
     showPinOverlay("Yesterday's staff session expired — enter today's 6-digit code", "STAFF");
+    clearBootShield();
     return;
   }
 
   if (!isStaffMode && shop.appPin && shop.appPin.length === 4) {
     showPinOverlay("Enter 4-Digit Owner PIN to unlock", "OWNER");
+    clearBootShield();
+    return;
   }
+
+  clearBootShield();
 }
 
 function setPinLockMode(mode) {
@@ -1600,23 +1697,26 @@ function showPinOverlay(subtitle = "Enter 4-Digit Owner PIN to unlock", mode = "
   document.getElementById("pinLockLogo").innerHTML = renderStoreLogoHtml(shop);
   document.getElementById("pinLockShopName").innerText = shop.name;
   document.getElementById("pinLockOverlay").style.display = "flex";
+  clearBootShield();
   setPinLockMode(mode);
   if (subtitle) document.getElementById("pinLockSubtitle").innerText = subtitle;
   requestAnimationFrame(() => syncLiquidGlidingTabs(document.getElementById("pinLockOverlay")));
 }
 
 function lockAppFromHeader() {
-  tapHaptic();
-  playUiTick();
+  tapHaptic(10);
   if (isStaffMode) {
+    playLockLatchSound(true);
     showPinOverlay("Enter 4-Digit Owner PIN to unlock Owner Mode", "OWNER");
     return;
   }
   const shop = getShop();
   if (shop.appPin && shop.appPin.length === 4) {
+    playLockLatchSound(true);
     showPinOverlay("Counter Locked • Owner (4-PIN) or Staff (6-Code)", "OWNER");
     return;
   }
+  playUiTick();
   openProfileModal("SETTINGS");
   isUpiPinEditorOpen = true;
   renderProfileModal();
@@ -1671,7 +1771,8 @@ function triggerPinDotsShake(dotsId) {
 
 function recordPinFailure(subElId, baseMsg) {
   pinFailedAttempts++;
-  if (navigator.vibrate) navigator.vibrate([24, 40, 24]);
+  playErrorThump();
+  errorHaptic();
   triggerPinDotsShake(subElId === "deletePinSubtitle" ? "deletePinDotsDisplay" : "pinDotsDisplay");
   const el = document.getElementById(subElId);
   if (pinFailedAttempts >= 5) {
@@ -1721,9 +1822,9 @@ function pressPinKey(d) {
         document.getElementById("pinLockOverlay").style.display = "none";
         pinBuffer = "";
         renderAll();
-        playAddChime();
+        playLockLatchSound(false);
+        successHaptic();
       } else {
-        playUndoTone();
         pinBuffer = "";
         updatePinDots();
         recordPinFailure("pinLockSubtitle", "Incorrect Owner PIN");
@@ -3829,14 +3930,14 @@ function editQuickItemFromShop() {
   openProductModal(activeQuickItemId);
 }
 
-function requestDeleteEditingProduct() {
+function requestDeleteEditingProduct(fromSlider = false) {
   if (isStaffMode || !editingProdId) return;
   activeQuickItemId = editingProdId;
   pendingDeleteProdId = editingProdId;
-  requestDeleteQuickItem();
+  requestDeleteQuickItem(fromSlider);
 }
 
-function requestDeleteQuickItem() {
+function requestDeleteQuickItem(fromSlider = false) {
   if (isStaffMode || !activeQuickItemId) return;
   const shop = getShop();
   const item = shop.products.find(p => p.id === activeQuickItemId);
@@ -3854,10 +3955,16 @@ function requestDeleteQuickItem() {
     return;
   }
 
+  if (fromSlider) {
+    executeDeleteQuickItem();
+    return;
+  }
+
   openAppConfirmModal({
     title: "Delete Product?",
     message: `"${item.name}" will be permanently deleted from your store.`,
     confirmText: "Delete",
+    slideLabel: "Slide to Delete Product →",
     danger: true,
     onConfirm: () => executeDeleteQuickItem()
   });
@@ -3938,7 +4045,7 @@ function executeDeleteQuickItem() {
   closeModal("productModal");
   closeModal("shopItemQuickModal");
   renderAll();
-  playUndoTone();
+  playDeleteSweepSound();
   speak(`${item.name} deleted.`);
 }
 
@@ -7979,7 +8086,7 @@ function removeCartItem(idx) {
 }
 
 function executeClearCartNow() {
-  playUndoTone();
+  playDeleteSweepSound();
   cart = [];
   cartDiscount = 0;
   cartChargeValues = {};
@@ -8608,14 +8715,14 @@ function openProductModal(id = null, code = "", scanMeta = null) {
     document.getElementById("prodPhotoPreview").innerHTML = hasEditPhoto ? `<img src="${p.photo}" />` : PROD_PHOTO_PLACEHOLDER_HTML;
     if (photoLabel) photoLabel.classList.toggle("has-photo", hasEditPhoto);
 
-    const holdDelBtn = document.getElementById("prodHoldDeleteBtn");
-    if (holdDelBtn) holdDelBtn.style.display = isStaffMode ? "none" : "inline-flex";
-    if (actionsRow) actionsRow.className = isStaffMode ? "prod-save-actions single-col" : "prod-save-actions is-edit-split";
+    const delSlideWrap = document.getElementById("prodDeleteSlideWrap");
+    if (delSlideWrap) delSlideWrap.style.display = isStaffMode ? "none" : "block";
+    if (actionsRow) actionsRow.className = "prod-save-actions single-col";
     if (saveNextBtn) saveNextBtn.style.display = "none";
     if (saveDoneLbl) saveDoneLbl.innerText = t("btn_update", "Update");
   } else {
-    const holdDelBtn = document.getElementById("prodHoldDeleteBtn");
-    if (holdDelBtn) holdDelBtn.style.display = "none";
+    const delSlideWrap = document.getElementById("prodDeleteSlideWrap");
+    if (delSlideWrap) delSlideWrap.style.display = "none";
     document.getElementById("prodModalHeading").innerText = t("title_add_prod", "Add Product");
     document.getElementById("prodNameInput").value = (scanMeta && scanMeta.autoName) ? scanMeta.autoName : "";
     document.getElementById("prodSellInput").value = (scanMeta && scanMeta.autoSell) ? scanMeta.autoSell : "";
@@ -9162,6 +9269,7 @@ function finalizeSale(mode, customerId = null) {
       billNo,
       isGst: isGstBill,
       gstBreakdown,
+      createdAt: Date.now(),
       time: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }) + " " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
       total,
       subtotal,
@@ -9344,25 +9452,97 @@ function openThermalReceiptModal(b) {
   openModal("billReceiptModal");
 }
 
+function formatBillWhatsAppDateTime(billObj) {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (billObj && billObj.createdAt) {
+    const d = new Date(billObj.createdAt);
+    if (!isNaN(d.getTime())) {
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mon = months[d.getMonth()];
+      const yyyy = d.getFullYear();
+      let hh = d.getHours();
+      const ampm = hh >= 12 ? "PM" : "AM";
+      hh = hh % 12 || 12;
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${dd} ${mon} ${yyyy} | ${hh}:${mm} ${ampm}`;
+    }
+  }
+  const raw = String((billObj && billObj.time) || "").trim();
+  const m = raw.match(/^(\d{2})\/(\d{2})\/(\d{2})\s+(.+)$/);
+  if (m) {
+    const monIdx = Math.max(0, Math.min(11, parseInt(m[2], 10) - 1));
+    return `${m[1]} ${months[monIdx]} 20${m[3]} | ${m[4].toUpperCase()}`;
+  }
+  return raw || formatDateDDMMYYYY(getTodayKey());
+}
+
 function buildBillTextSummary(billObj) {
   const shop = getShop();
-  const lines = billObj.items.map(i => `• ${i.name} | ${i.qty} ${i.unit || "Pcs"} × ₹${Math.abs(i.sell)}/${i.unit || "Pcs"} = ${i.isExchange ? '-₹' : '₹'}${Math.abs(round2Money(i.sell * i.qty))}`).join("\n");
-  const extraParts = [];
+  const sep = "----------------------------------------";
+  const dateLine = formatBillWhatsAppDateTime(billObj);
+  const items = Array.isArray(billObj.items) ? billObj.items : [];
+  const itemLines = items.map((i, idx) => {
+    const unit = i.unit || "Pcs";
+    const rate = Math.abs(Number(i.sell) || 0);
+    const lineAmt = Math.abs(round2Money((Number(i.sell) || 0) * (Number(i.qty) || 0)));
+    const prefix = i.isExchange ? "↩ " : "";
+    const sign = i.isExchange ? "-₹" : "₹";
+    return `  ${idx + 1}. ${prefix}${i.name} ${i.qty} ${unit} × ₹${rate}/${unit} = ${sign}${lineAmt}`;
+  }).join("\n");
+
+  const parts = [
+    `🏪 *${shop.name} - Invoice ${billObj.billNo || ""}*`,
+    `📅 ${dateLine}`,
+    sep,
+    `*Items (${items.length}):*`,
+    itemLines,
+    sep
+  ];
+
   const appliedCharges = Array.isArray(billObj.appliedCharges) ? billObj.appliedCharges : [];
   const disc = round2Money(billObj.discount || 0);
-  if (appliedCharges.length > 0 || Math.abs(disc) >= 0.01 || (billObj.pointsRedeemed || 0) > 0) {
-    extraParts.push(`Subtotal: ₹${billObj.subtotal !== undefined ? billObj.subtotal : billObj.total}`);
-  }
+  const ptsRed = round2Money(billObj.pointsRedeemed || 0);
+  let totalSaved = 0;
+  if (disc > 0.005) totalSaved = round2Money(totalSaved + disc);
+  if (ptsRed > 0.005) totalSaved = round2Money(totalSaved + ptsRed);
+
+  const extraLines = [];
   appliedCharges.forEach(ch => {
-    extraParts.push(`${ch.label || ch.name}: ${ch.delta >= 0 ? '+₹' + ch.delta : '-₹' + Math.abs(ch.delta)}`);
+    if (ch.delta < -0.005) {
+      totalSaved = round2Money(totalSaved + Math.abs(ch.delta));
+    } else if (ch.delta > 0.005) {
+      extraLines.push(`➕ ${ch.label || ch.name}: +₹${ch.delta}`);
+    }
   });
-  if (disc > 0.005) extraParts.push(`Round Off / Chhoot: -₹${disc}`);
-  else if (disc < -0.005) extraParts.push(`Round Off: +₹${Math.abs(disc)}`);
-  if ((billObj.pointsRedeemed || 0) > 0) extraParts.push(`🎁 Points Redeemed: -₹${billObj.pointsRedeemed}`);
-  const extraBlock = extraParts.length ? `\n\n${extraParts.join("\n")}` : "";
-  const loyLine = (billObj.customerPhone && shop.loyaltyEnabled) ? `\n🎁 Points Balance: ${billObj.pointsBalance || 0} Pts` : "";
-  const upiLine = (hasValidStoreUpi() && billObj.mode === "UDHAAR") ? `\n💳 UPI Pay: ${(shop.upiId || "").trim()}` : "";
-  return `🧾 *${shop.name} - Invoice ${billObj.billNo || ''}*\n${lines}${extraBlock}\n\n*Grand Total: ₹${billObj.total}* (${billObj.mode})${loyLine}${upiLine}`;
+  if (disc < -0.005) {
+    extraLines.push(`➕ Round Off: +₹${Math.abs(disc)}`);
+  }
+  if (totalSaved > 0.005) {
+    extraLines.push(`🎉 *Total Discount Saved:* ₹${totalSaved}`);
+  }
+  if (extraLines.length) {
+    parts.push(extraLines.join("\n"));
+    parts.push(sep);
+  }
+
+  const modeLabel = billObj.mode === "UDHAAR" ? "CREDIT" : (billObj.mode || "CASH");
+  parts.push(`*Total Bill:* ₹${billObj.total} (${modeLabel})`);
+
+  if (billObj.customerPhone && shop.loyaltyEnabled) {
+    parts.push(`🎁 Points Balance: ${billObj.pointsBalance || 0} Pts`);
+  }
+  if (hasValidStoreUpi() && billObj.mode === "UDHAAR") {
+    parts.push(`💳 UPI Pay: ${(shop.upiId || "").trim()}`);
+  }
+
+  parts.push(`🙏 Thank you for shopping`);
+
+  if (shop.onlineOrdersEnabled) {
+    parts.push(sep);
+    parts.push(`🛍️ *Want to order online from home?*\nVisit our online store anytime:\n${getPublicStoreUrl()}`);
+  }
+
+  return parts.join("\n");
 }
 
 function shareLastBillOnWhatsApp() {
@@ -10855,7 +11035,7 @@ function openAddSupplierModal(suppId = null) {
     if (!s) return;
     if (titleEl) titleEl.innerText = "Edit Wholesaler";
     if (saveBtn) saveBtn.innerText = "Update Wholesaler";
-    if (delBtn) delBtn.style.display = "inline-flex";
+    if (delBtn) delBtn.style.display = "block";
     document.getElementById("suppNameInput").value = s.name || "";
     document.getElementById("suppPhoneInput").value = s.phone || "";
     if (dueInp) {
@@ -10914,26 +11094,36 @@ function saveNewSupplier() {
   playAddChime();
 }
 
-function requestDeleteEditingSupplier() {
+function requestDeleteEditingSupplier(fromSlider = false) {
   if (!editingSuppId) return;
   const shop = getShop();
   const s = (shop.suppliers || []).find(x => x.id === editingSuppId);
   if (!s) return;
+  const doDelete = () => {
+    shop.suppliers = (shop.suppliers || []).filter(x => x.id !== s.id);
+    editingSuppId = null;
+    activeSuppId = null;
+    saveState();
+    closeModal("addSupplierModal");
+    closeModal("supplierTxnModal");
+    renderUnifiedCustomers();
+    playDeleteSweepSound();
+  };
+  if (shop.appPin && shop.appPin.length === 4) {
+    openOwnerPinVerifyModal("Confirm Delete", `Enter 4-Digit Owner PIN to delete "${s.name}"`, doDelete);
+    return;
+  }
+  if (fromSlider) {
+    doDelete();
+    return;
+  }
   openAppConfirmModal({
-    title: "Wholesaler Hatayein?",
-    message: `"${s.name}" ko wholesaler list se hata diya jayega.`,
+    title: "Delete Wholesaler?",
+    message: `"${s.name}" will be permanently removed from wholesalers.`,
     confirmText: "Delete",
+    slideLabel: "Slide to Delete Wholesaler →",
     danger: true,
-    onConfirm: () => {
-      shop.suppliers = (shop.suppliers || []).filter(x => x.id !== s.id);
-      editingSuppId = null;
-      activeSuppId = null;
-      saveState();
-      closeModal("addSupplierModal");
-      closeModal("supplierTxnModal");
-      renderUnifiedCustomers();
-      playUndoTone();
-    }
+    onConfirm: doDelete
   });
 }
 
@@ -11989,19 +12179,18 @@ function openLogoutConfirmModal() {
     openWelcomeAuth("LOGIN", false);
   };
 
-  const askLogoutConfirm = () => openAppConfirmModal({
+  if (shop.appPin && shop.appPin.length === 4) {
+    openOwnerPinVerifyModal("Verify Owner PIN", "Enter 4-Digit Owner PIN to log out", executeLogout);
+    return;
+  }
+  openAppConfirmModal({
     title: "Logout / Switch Store",
-    message: "Your store data stays safe. Do you want to log out and return to the Login screen?",
+    message: "Your store data stays safe. Slide below to log out and return to the Login screen.",
     confirmText: "Logout",
+    slideLabel: "Slide to Logout →",
     danger: true,
     onConfirm: executeLogout
   });
-
-  if (shop.appPin && shop.appPin.length === 4) {
-    openOwnerPinVerifyModal("Verify Owner PIN", "Enter 4-Digit Owner PIN to log out or switch store", askLogoutConfirm);
-    return;
-  }
-  askLogoutConfirm();
 }
 
 async function generateStaffJoiningCode() {
@@ -12052,7 +12241,7 @@ function openAddCustomerModal(custId = null) {
     if (!c) return;
     if (titleEl) titleEl.innerText = "Edit Customer";
     if (saveBtn) saveBtn.innerText = "Update Customer";
-    if (delBtn) delBtn.style.display = isStaffMode ? "none" : "inline-flex";
+    if (delBtn) delBtn.style.display = isStaffMode ? "none" : "block";
     document.getElementById("custNameInput").value = c.name || "";
     document.getElementById("custPhoneInput").value = (c.phone && c.phone !== "9999999999") ? c.phone : "";
     document.getElementById("custAddressInput").value = c.address || "";
@@ -12139,26 +12328,36 @@ function saveNewCustomer() {
   playAddChime();
 }
 
-function requestDeleteEditingCustomer() {
+function requestDeleteEditingCustomer(fromSlider = false) {
   if (isStaffMode || !editingCustId) return;
   const shop = getShop();
   const c = (shop.customers || []).find(x => x.id === editingCustId);
   if (!c) return;
+  const doDelete = () => {
+    shop.customers = (shop.customers || []).filter(x => x.id !== c.id);
+    editingCustId = null;
+    activePassbookCustId = null;
+    saveState();
+    closeModal("addCustomerModal");
+    closeModal("customerMemoryModal");
+    renderAll();
+    playDeleteSweepSound();
+  };
+  if (shop.appPin && shop.appPin.length === 4) {
+    openOwnerPinVerifyModal("Confirm Delete", `Enter 4-Digit Owner PIN to delete "${c.name}"`, doDelete);
+    return;
+  }
+  if (fromSlider) {
+    doDelete();
+    return;
+  }
   openAppConfirmModal({
     title: "Delete Customer?",
-    message: `"${c.name}" (Baki ₹${c.balance || 0}) ko customers list se hata diya jayega.`,
+    message: `"${c.name}" (Due ₹${c.balance || 0}) will be permanently removed.`,
     confirmText: "Delete",
+    slideLabel: "Slide to Delete Customer →",
     danger: true,
-    onConfirm: () => {
-      shop.customers = (shop.customers || []).filter(x => x.id !== c.id);
-      editingCustId = null;
-      activePassbookCustId = null;
-      saveState();
-      closeModal("addCustomerModal");
-      closeModal("customerMemoryModal");
-      renderAll();
-      playUndoTone();
-    }
+    onConfirm: doDelete
   });
 }
 
@@ -12651,7 +12850,37 @@ function exportSalesCsvReport() {
 
 function toggleProfitMask() { if (!isStaffMode) { appState.hideProfit = !appState.hideProfit; saveState(); renderSalesDataSheet(); } }
 function openShareStoreModal() { document.getElementById("shareDirectPhoneInput").value = ""; openModal("shareStoreModal"); }
-const getPublicStoreUrl = () => `${window.location.href.split("?")[0]}?store=${OWNER_PHONE}`;
+function encodeStoreCode(phoneRaw) {
+  const ph = String(phoneRaw || "").replace(/\D/g, "");
+  if (ph.length < 10) return "";
+  const num = Number(ph.slice(-10));
+  if (!Number.isFinite(num) || num <= 0) return "";
+  return num.toString(36);
+}
+function decodeStoreCode(rawParam) {
+  const s = String(rawParam || "").trim();
+  if (!s) return "";
+  if (/^\d{10,}$/.test(s)) return s.slice(-10);
+  const lastDot = s.lastIndexOf(".");
+  const codePart = lastDot !== -1 ? s.slice(lastDot + 1) : s;
+  if (!/^[a-z0-9]{4,10}$/i.test(codePart)) return "";
+  const num = parseInt(codePart.toLowerCase(), 36);
+  if (!Number.isFinite(num) || num <= 0) return "";
+  const str = String(num).padStart(10, "0");
+  return str.length === 10 ? str : "";
+}
+const getPublicStoreUrl = () => {
+  const base = window.location.href.split("?")[0].split("#")[0];
+  const shop = getShop();
+  const slug = String((shop && shop.name) || "store")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24) || "store";
+  const code = encodeStoreCode(OWNER_PHONE);
+  return code ? `${base}?s=${slug}.${code}` : base;
+};
 function shareStoreToDirectNumber() {
   const inp = document.getElementById("shareDirectPhoneInput");
   const num = (inp ? inp.value : "").replace(/\D/g, "");
@@ -13267,7 +13496,7 @@ async function loadLanguagePack(lang) {
   if (i18nLoadedPacks[lang] && Object.keys(i18nLoadedPacks[lang]).length > 0) return true;
 
   // 1. Try instant offline localStorage cache first (0ms)
-  const cacheKey = "dukaanLangPack_v49_" + lang;
+  const cacheKey = "dukaanLangPack_v51_" + lang;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -13281,7 +13510,7 @@ async function loadLanguagePack(lang) {
 
   // 2. Lazy-fetch ONLY the chosen ~5KB language JSON file on demand
   try {
-    const resp = await fetch(`./lang/${lang}.json?v=49`, { cache: "default" });
+    const resp = await fetch(`./lang/${lang}.json?v=51`, { cache: "default" });
     if (!resp.ok) return false;
     const data = await resp.json();
     if (data && typeof data === "object" && Object.keys(data).length > 0) {
@@ -13680,19 +13909,25 @@ function configureAppConfirmOkButton(okBtn, opts) {
   }
 }
 
-/* 5. Slide-to-Confirm Emerald Caustic Track (Close Day & Save) */
-function initCloseDaySlideToConfirm() {
-  const track = document.getElementById("closeDaySlideTrack");
-  const puck = document.getElementById("closeDaySlidePuck");
-  const wake = document.getElementById("closeDaySlideWake");
-  const label = document.getElementById("closeDaySlideLabel");
-  if (!track || !puck || !wake || track.dataset.slideInit === "1") return;
-  track.dataset.slideInit = "1";
+/* 5. Unified Slide-to-Confirm & Red Glass Slide-to-Delete Engine (With 25%/50%/75% Mechanical Ratchet Ticks) */
+function bindLiquidSlideTrack(track, opts = {}) {
+  if (!track) return;
+  const puck = track.querySelector(".lg-slide-puck");
+  const wake = track.querySelector(".lg-slide-wake");
+  const label = track.querySelector(".lg-slide-label");
+  if (!puck || !wake) return;
+
+  if (track._lgSlideCleanup) track._lgSlideCleanup();
+
+  const isDanger = !!opts.danger;
+  const getIdleLabel = () => (typeof opts.getLabel === "function" ? opts.getLabel() : (opts.label || (isDanger ? "Slide to Delete →" : "Slide to Confirm →")));
+  const doneLabel = opts.doneLabel || (isDanger ? "✓ Deleting..." : "✓ Done...");
 
   let dragging = false;
   let startX = 0;
   let maxDist = 1;
   let curDist = 0;
+  let lastDetent = 0;
 
   const setVisual = (dist) => {
     const pct = Math.max(0, Math.min(1, dist / maxDist));
@@ -13703,33 +13938,68 @@ function initCloseDaySlideToConfirm() {
     track.setAttribute("aria-valuenow", String(Math.round(pct * 100)));
   };
 
-  const resetSlider = () => {
+  const resetSlider = (instant = false) => {
+    dragging = false;
+    lastDetent = 0;
     track.classList.remove("is-dragging", "is-complete");
-    track.classList.add("is-snapping");
+    if (!instant) track.classList.add("is-snapping");
+    else track.classList.remove("is-snapping");
     curDist = 0;
     setVisual(0);
     if (label) {
-      label.innerText = t("slide_close_day", "Slide to Close Day & Save →");
+      label.innerText = getIdleLabel();
       label.style.opacity = "1";
     }
-    setTimeout(() => track.classList.remove("is-snapping"), 360);
+    if (!instant) setTimeout(() => track.classList.remove("is-snapping"), 360);
+  };
+
+  const triggerConfirm = () => {
+    track.classList.add("is-snapping", "is-complete");
+    curDist = maxDist;
+    setVisual(maxDist);
+    if (label) {
+      label.innerText = doneLabel;
+      label.style.opacity = "1";
+    }
+    if (isDanger) {
+      deleteConfirmHaptic();
+      playDeleteSweepSound();
+    } else {
+      successHaptic();
+      playAddChime();
+    }
+    setTimeout(() => {
+      if (typeof opts.onConfirm === "function") opts.onConfirm();
+      setTimeout(() => resetSlider(false), 380);
+    }, 170);
   };
 
   const onDown = (ev) => {
-    if (isStaffMode) return;
+    if (typeof opts.guard === "function" && !opts.guard()) return;
     dragging = true;
+    lastDetent = 0;
     track.classList.remove("is-snapping", "is-complete");
     track.classList.add("is-dragging");
     maxDist = Math.max(40, track.clientWidth - puck.offsetWidth - 8);
     startX = ev.clientX - curDist;
     try { track.setPointerCapture(ev.pointerId); } catch (e) {}
-    tapHaptic();
+    microHaptic(7);
+    playUiTick();
   };
 
   const onMove = (ev) => {
     if (!dragging) return;
     curDist = Math.max(0, Math.min(maxDist, ev.clientX - startX));
     setVisual(curDist);
+    const pct = curDist / maxDist;
+    const detent = pct >= 0.75 ? 3 : (pct >= 0.50 ? 2 : (pct >= 0.25 ? 1 : 0));
+    if (detent > lastDetent) {
+      lastDetent = detent;
+      microHaptic(6);
+      playSliderRatchetTick(detent);
+    } else if (detent < lastDetent) {
+      lastDetent = detent;
+    }
   };
 
   const onEnd = () => {
@@ -13737,22 +14007,19 @@ function initCloseDaySlideToConfirm() {
     dragging = false;
     track.classList.remove("is-dragging");
     const pct = curDist / maxDist;
-    if (pct >= 0.80) {
-      track.classList.add("is-snapping", "is-complete");
-      curDist = maxDist;
-      setVisual(maxDist);
-      if (label) {
-        label.innerText = "✓ Closing Day...";
-        label.style.opacity = "1";
-      }
-      tapHaptic();
-      playAddChime();
-      setTimeout(() => {
-        requestCloseDayAndRollover();
-        setTimeout(resetSlider, 450);
-      }, 180);
+    if (pct >= 0.78) {
+      triggerConfirm();
     } else {
-      resetSlider();
+      resetSlider(false);
+    }
+  };
+
+  const onKeyDown = (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      if (typeof opts.guard === "function" && !opts.guard()) return;
+      ev.preventDefault();
+      maxDist = Math.max(40, track.clientWidth - puck.offsetWidth - 8);
+      triggerConfirm();
     }
   };
 
@@ -13760,12 +14027,64 @@ function initCloseDaySlideToConfirm() {
   track.addEventListener("pointermove", onMove);
   track.addEventListener("pointerup", onEnd);
   track.addEventListener("pointercancel", onEnd);
-  track.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" || ev.key === " ") {
-      ev.preventDefault();
-      requestCloseDayAndRollover();
-    }
+  track.addEventListener("keydown", onKeyDown);
+
+  track._lgSlideCleanup = () => {
+    track.removeEventListener("pointerdown", onDown);
+    track.removeEventListener("pointermove", onMove);
+    track.removeEventListener("pointerup", onEnd);
+    track.removeEventListener("pointercancel", onEnd);
+    track.removeEventListener("keydown", onKeyDown);
+    track._lgSlideCleanup = null;
+  };
+  track._lgSlideReset = () => resetSlider(true);
+
+  resetSlider(true);
+}
+
+function initCloseDaySlideToConfirm() {
+  const track = document.getElementById("closeDaySlideTrack");
+  if (!track) return;
+  bindLiquidSlideTrack(track, {
+    danger: false,
+    getLabel: () => t("slide_close_day", "Slide to Close Day & Save →"),
+    doneLabel: "✓ Closing Day...",
+    guard: () => !isStaffMode,
+    onConfirm: () => requestCloseDayAndRollover()
   });
+}
+
+function initDangerDeleteSliders() {
+  const prodTrack = document.getElementById("prodDeleteSlideTrack");
+  if (prodTrack) {
+    bindLiquidSlideTrack(prodTrack, {
+      danger: true,
+      label: "Slide to Delete Product →",
+      doneLabel: "✓ Deleting...",
+      guard: () => !isStaffMode && !!editingProdId,
+      onConfirm: () => requestDeleteEditingProduct(true)
+    });
+  }
+  const custTrack = document.getElementById("custDeleteSlideTrack");
+  if (custTrack) {
+    bindLiquidSlideTrack(custTrack, {
+      danger: true,
+      label: "Slide to Delete Customer →",
+      doneLabel: "✓ Deleting...",
+      guard: () => !isStaffMode && !!editingCustId,
+      onConfirm: () => requestDeleteEditingCustomer(true)
+    });
+  }
+  const suppTrack = document.getElementById("suppDeleteSlideTrack");
+  if (suppTrack) {
+    bindLiquidSlideTrack(suppTrack, {
+      danger: true,
+      label: "Slide to Delete Wholesaler →",
+      doneLabel: "✓ Deleting...",
+      guard: () => !isStaffMode && !!editingSuppId,
+      onConfirm: () => requestDeleteEditingSupplier(true)
+    });
+  }
 }
 
 /* 6. Share Bloom Orbs Controller (Bill Receipt) */
@@ -13797,11 +14116,8 @@ function initLiquidGlassInteractions() {
   } else {
     applyTranslationsToDom();
   }
-  const prodHoldBtn = document.getElementById("prodHoldDeleteBtn");
-  if (prodHoldBtn) {
-    bindLiquidHoldButton(prodHoldBtn, () => requestDeleteEditingProduct(), 760);
-  }
   initCloseDaySlideToConfirm();
+  initDangerDeleteSliders();
   requestAnimationFrame(() => syncLiquidGlidingTabs());
 }
 
@@ -13968,15 +14284,17 @@ window.addEventListener("pagehide", releaseLiveHardwareOnBackground);
 
 // Real HTTPS/localhost Service Worker (sw.js) for true offline PWA caching
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("./sw.js?v=49").catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=51").catch(() => {});
 }
 
 const urlParams = new URLSearchParams(window.location.search);
-const storeParam = urlParams.get("store");
+const storeParam = urlParams.get("s") || urlParams.get("store");
+const resolvedStorePhone = decodeStoreCode(storeParam);
 const staffParam = urlParams.get("staff");
 
-if (storeParam && storeParam.replace(/\D/g, "").length >= 10) {
-  initPublicCustomerStore(storeParam.replace(/\D/g, ""));
+if (resolvedStorePhone && resolvedStorePhone.length === 10) {
+  clearBootShield();
+  initPublicCustomerStore(resolvedStorePhone);
 } else {
   if (appState && appState.shop && appState.shop._needsExpiryPersist) {
     delete appState.shop._needsExpiryPersist;
@@ -13987,6 +14305,7 @@ if (storeParam && storeParam.replace(/\D/g, "").length >= 10) {
   renderAll();
   hydrateMediaFromIdb();
   if (staffParam && /^\d{6}$/.test(staffParam.trim())) {
+    clearBootShield();
     verifyAndLoginStaffCode(staffParam.trim(), true);
   } else {
     checkPinLockOnBoot();
