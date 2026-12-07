@@ -759,6 +759,8 @@ const DEFAULT_SINGLE_STATE = {
     city: "",
     appPin: "",
     passwordHash: "",
+    recoveryType: "",
+    recoveryQuestion: "",
     recoveryAnswerHash: "",
     logo: "",
     upiId: "",
@@ -1060,7 +1062,7 @@ async function syncToCloud() {
 
 function exportStoreJsonBackup() {
   const shop = getShop();
-  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 52, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
+  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), version: 53, ownerPhone: OWNER_PHONE, state: appState }, null, 2);
   const blob = new Blob([payload], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1285,6 +1287,24 @@ function setWelcomeInlineMsg(id, text, isOk = false) {
 }
 
 let welcomeOpenedFromPinLock = false;
+let onboardRecoveryMode = "EMAIL"; // "EMAIL" | "QUESTION"
+let activeResetRecord = null;
+let pendingCounterOwnerPhone = "";
+let pendingCounterShopName = "";
+let pendingCounterShopLogo = "";
+
+function cleanStaffUrlParams() {
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.has("staff") || u.searchParams.has("counter") || u.searchParams.has("sn")) {
+      u.searchParams.delete("staff");
+      u.searchParams.delete("counter");
+      u.searchParams.delete("sn");
+      const nextUrl = u.pathname + (u.searchParams.toString() ? "?" + u.searchParams.toString() : "") + u.hash;
+      window.history.replaceState({}, "", nextUrl);
+    }
+  } catch (e) {}
+}
 
 async function hashAuthSecret(raw) {
   const str = String(raw || "");
@@ -1323,28 +1343,51 @@ function toggleAuthPasswordVis(inputId, btnEl) {
   }
 }
 
+function setOnboardRecoveryMode(mode, silent = false) {
+  if (!silent) {
+    tapHaptic();
+    playUiTick();
+  }
+  onboardRecoveryMode = mode === "QUESTION" ? "QUESTION" : "EMAIL";
+  const emailBtn = document.getElementById("recModeEmailBtn");
+  const qBtn = document.getElementById("recModeQuestionBtn");
+  const emailWrap = document.getElementById("onboardRecEmailWrap");
+  const qWrap = document.getElementById("onboardRecQuestionWrap");
+  if (emailBtn) emailBtn.classList.toggle("active", onboardRecoveryMode === "EMAIL");
+  if (qBtn) qBtn.classList.toggle("active", onboardRecoveryMode === "QUESTION");
+  if (emailWrap) emailWrap.style.display = onboardRecoveryMode === "EMAIL" ? "flex" : "none";
+  if (qWrap) qWrap.style.display = onboardRecoveryMode === "QUESTION" ? "flex" : "none";
+  setWelcomeInlineMsg("onboardStep2Err", "");
+}
+
 function openWelcomeAuth(tab = "SIGNUP", allowClose = false) {
   const overlay = document.getElementById("welcomeAuthOverlay");
   const pinOv = document.getElementById("pinLockOverlay");
   welcomeOpenedFromPinLock = !!(pinOv && pinOv.style.display === "flex");
   if (pinOv) pinOv.style.display = "none";
 
-  const canClose = !!(allowClose && getShop().isRegistered);
+  const canClose = !!(allowClose && (getShop().isRegistered || welcomeOpenedFromPinLock));
   const closeBtn = document.getElementById("welcomeAuthCloseBtn");
   if (closeBtn) closeBtn.style.display = canClose ? "inline-flex" : "none";
 
   // Reset signup, login & password recovery states cleanly
   prevOnboardStep(true);
   closeForgotPasswordBox(true);
-  ["onboardShopNameInput", "onboardPhoneInput", "onboardPassInput", "onboardRecoveryInput",
-   "loginPhoneInput", "loginPassInput", "resetPhoneInput", "resetRecoveryInput", "resetNewPassInput",
-   "welcomeStaffCodeInput"].forEach(id => {
+  setOnboardRecoveryMode("EMAIL", true);
+
+  ["onboardShopNameInput", "onboardPhoneInput", "onboardPassInput",
+   "onboardRecoveryEmailInput", "onboardRecoveryAnswerInput",
+   "loginPhoneInput", "loginPassInput",
+   "resetPhoneInput", "resetRecoveryInput", "resetNewPassInput"].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.value = "";
       if (id.includes("Pass")) el.type = "password";
     }
   });
+  const qSel = document.getElementById("onboardRecoveryQuestionSelect");
+  if (qSel) qSel.selectedIndex = 0;
+
   document.querySelectorAll("#welcomeAuthOverlay .welcome-pass-eye").forEach(b => {
     b.classList.remove("is-visible");
     b.innerHTML = MINI_EYE_OPEN_SVG;
@@ -1353,8 +1396,8 @@ function openWelcomeAuth(tab = "SIGNUP", allowClose = false) {
   setWelcomeInlineMsg("onboardStep1Err", "");
   setWelcomeInlineMsg("onboardStep2Err", "");
   setWelcomeInlineMsg("loginStatusHint", "");
+  setWelcomeInlineMsg("resetPhoneHint", "");
   setWelcomeInlineMsg("resetStatusHint", "");
-  setWelcomeInlineMsg("welcomeStaffHint", "");
 
   selectedOnboardCategory = "KIRANA";
   selectBusinessCategory("KIRANA", true);
@@ -1368,45 +1411,47 @@ function openWelcomeAuth(tab = "SIGNUP", allowClose = false) {
 }
 
 function closeWelcomeAuth() {
-  if (!getShop().isRegistered) return;
+  const canReturnToLock = welcomeOpenedFromPinLock && (getShop().isRegistered || !!pendingCounterOwnerPhone || !!pendingCounterShopName);
+  if (!getShop().isRegistered && !canReturnToLock) return;
   const overlay = document.getElementById("welcomeAuthOverlay");
   if (overlay) overlay.style.display = "none";
   const shop = getShop();
   if (welcomeOpenedFromPinLock) {
     welcomeOpenedFromPinLock = false;
+    if (pendingCounterOwnerPhone || pendingCounterShopName) {
+      showPinOverlay(
+        `Enter today's (${formatDateDDMMYYYY(getTodayKey())}) 6-digit staff code`,
+        "STAFF",
+        { name: pendingCounterShopName, logo: pendingCounterShopLogo }
+      );
+      return;
+    }
     if (isStaffMode) {
       showPinOverlay("Enter 4-Digit Owner PIN to unlock Owner Mode", "OWNER");
       return;
     }
-    if (shop.appPin && shop.appPin.length === 4) {
+    if (localStorage.getItem("dukaanManualLocked") === "true" || (shop.appPin && shop.appPin.length === 4)) {
       showPinOverlay("Enter 4-Digit Owner PIN to unlock", "OWNER");
       return;
     }
   }
-  if (shop.appPin && shop.appPin.length === 4 && !isStaffMode) {
+  if (localStorage.getItem("dukaanManualLocked") === "true" || (shop.appPin && shop.appPin.length === 4 && !isStaffMode)) {
     showPinOverlay("Enter 4-Digit Owner PIN to unlock", "OWNER");
   }
 }
 
 function switchWelcomeAuthTab(tab, silent = false) {
   if (!silent) playUiTick();
-  welcomeAuthTab = (tab === "LOGIN" || tab === "STAFF") ? tab : "SIGNUP";
-
-  const segWrap = document.getElementById("welcomeSegTabsWrap");
-  const staffFoot = document.getElementById("welcomeStaffFooterWrap");
-  const isStaffView = welcomeAuthTab === "STAFF";
-  if (segWrap) segWrap.style.display = isStaffView ? "none" : "grid";
-  if (staffFoot) staffFoot.style.display = isStaffView ? "none" : "flex";
+  welcomeAuthTab = tab === "LOGIN" ? "LOGIN" : "SIGNUP";
 
   if (welcomeAuthTab === "LOGIN") closeForgotPasswordBox(true);
 
   const tabs = [
     { key: "SIGNUP", btn: "authTabSignup", pane: "authPaneSignup" },
-    { key: "LOGIN", btn: "authTabLogin", pane: "authPaneLogin" },
-    { key: "STAFF", btn: null, pane: "authPaneStaff" }
+    { key: "LOGIN", btn: "authTabLogin", pane: "authPaneLogin" }
   ];
   tabs.forEach(t => {
-    const b = t.btn ? document.getElementById(t.btn) : null;
+    const b = document.getElementById(t.btn);
     const p = document.getElementById(t.pane);
     if (b) b.classList.toggle("active", t.key === welcomeAuthTab);
     if (p) p.style.display = t.key === welcomeAuthTab ? "flex" : "none";
@@ -1415,11 +1460,9 @@ function switchWelcomeAuthTab(tab, silent = false) {
   setWelcomeInlineMsg("onboardStep1Err", "");
   setWelcomeInlineMsg("onboardStep2Err", "");
   setWelcomeInlineMsg("loginStatusHint", "");
+  setWelcomeInlineMsg("resetPhoneHint", "");
   setWelcomeInlineMsg("resetStatusHint", "");
-  setWelcomeInlineMsg("welcomeStaffHint", "");
-  if (!isStaffView) {
-    requestAnimationFrame(() => syncLiquidGlidingTabs(document.getElementById("welcomeAuthOverlay")));
-  }
+  requestAnimationFrame(() => syncLiquidGlidingTabs(document.getElementById("welcomeAuthOverlay")));
 }
 
 function nextOnboardStep() {
@@ -1494,7 +1537,6 @@ async function completeStoreOnboarding() {
   const ph = (document.getElementById("onboardPhoneInput")?.value || "").replace(/\D/g, "");
   const name = toHinglishText((document.getElementById("onboardShopNameInput")?.value || "").trim());
   const passRaw = (document.getElementById("onboardPassInput")?.value || "").trim();
-  const recRaw = (document.getElementById("onboardRecoveryInput")?.value || "").trim().toLowerCase();
   const loadSample = !!document.getElementById("onboardLoadSampleCheck")?.checked;
 
   if (ph.length !== 10 || !name || passRaw.length < 4) {
@@ -1503,17 +1545,52 @@ async function completeStoreOnboarding() {
     return;
   }
 
+  // Compulsory Recovery Validation: Email ID OR Security Question + Answer
+  let recType = onboardRecoveryMode === "QUESTION" ? "QUESTION" : "EMAIL";
+  let recQuestion = "";
+  let recSecretNormalized = "";
+
+  if (recType === "EMAIL") {
+    const emailRaw = (document.getElementById("onboardRecoveryEmailInput")?.value || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailRaw)) {
+      playErrorThump();
+      errorHaptic();
+      setWelcomeInlineMsg("onboardStep2Err", "Please enter a valid recovery Email ID (or switch to Security Question)");
+      document.getElementById("onboardRecoveryEmailInput")?.focus();
+      return;
+    }
+    recSecretNormalized = emailRaw;
+  } else {
+    recQuestion = (document.getElementById("onboardRecoveryQuestionSelect")?.value || "").trim();
+    const ansRaw = (document.getElementById("onboardRecoveryAnswerInput")?.value || "").trim().toLowerCase();
+    if (!recQuestion || ansRaw.length < 1) {
+      playErrorThump();
+      errorHaptic();
+      setWelcomeInlineMsg("onboardStep2Err", "Please enter your answer for the selected security question");
+      document.getElementById("onboardRecoveryAnswerInput")?.focus();
+      return;
+    }
+    recSecretNormalized = ansRaw;
+  }
+
+  setWelcomeInlineMsg("onboardStep2Err", "");
   const passHash = await hashAuthSecret(passRaw);
-  const recHash = recRaw ? await hashAuthSecret(recRaw) : "";
+  const recHash = await hashAuthSecret(recSecretNormalized);
 
   const preset = BUSINESS_CATEGORY_PRESETS[selectedOnboardCategory] || BUSINESS_CATEGORY_PRESETS.KIRANA;
   OWNER_PHONE = ph;
   isStaffMode = false;
+  welcomeOpenedFromPinLock = false;
+  pendingCounterOwnerPhone = "";
+  pendingCounterShopName = "";
+  pendingCounterShopLogo = "";
   previousModalBeforeOnboarding = null;
   parentModalStack = [];
   localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
   localStorage.setItem("dukaanIsStaffMode", "false");
   localStorage.removeItem("dukaanStaffSessionDate");
+  localStorage.removeItem("dukaanManualLocked");
+  cleanStaffUrlParams();
 
   const fresh = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
   fresh.shop.isRegistered = true;
@@ -1522,6 +1599,8 @@ async function completeStoreOnboarding() {
   fresh.shop.city = "";
   fresh.shop.appPin = "";
   fresh.shop.passwordHash = passHash;
+  fresh.shop.recoveryType = recType;
+  fresh.shop.recoveryQuestion = recQuestion;
   fresh.shop.recoveryAnswerHash = recHash;
   fresh.shop.upiId = "";
   fresh.shop.defaultGstRate = preset.defaultGst;
@@ -1639,9 +1718,15 @@ async function handleLoginPrimaryAction() {
   OWNER_PHONE = ph;
   isStaffMode = false;
   welcomeOpenedFromPinLock = false;
+  pendingCounterOwnerPhone = "";
+  pendingCounterShopName = "";
+  pendingCounterShopLogo = "";
   localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
   localStorage.setItem("dukaanIsStaffMode", "false");
   localStorage.removeItem("dukaanStaffSessionDate");
+  localStorage.removeItem("dukaanManualLocked");
+  cleanStaffUrlParams();
+
   if (found.source !== "active") {
     localStorage.setItem("dukaanSathiState", found.rawJson);
     appState = loadAndMigrateState();
@@ -1667,57 +1752,78 @@ async function handleLoginPrimaryAction() {
   );
 }
 
+function showResetStep(step) {
+  const sPhone = document.getElementById("resetStepPhone");
+  const sVerify = document.getElementById("resetStepVerify");
+  const backTxt = document.getElementById("resetBackBtnText");
+  const badge = document.getElementById("resetStoreMetaBadge");
+  if (sPhone) sPhone.style.display = step === "VERIFY" ? "none" : "flex";
+  if (sVerify) sVerify.style.display = step === "VERIFY" ? "flex" : "none";
+  if (backTxt) backTxt.innerText = step === "VERIFY" ? "Change Number" : "Back to Login";
+  if (badge && step !== "VERIFY") badge.innerText = "Reset Password";
+  setWelcomeInlineMsg("resetPhoneHint", "");
+  setWelcomeInlineMsg("resetStatusHint", "");
+}
+
+function onResetBackTap() {
+  tapHaptic();
+  playUiTick();
+  const sVerify = document.getElementById("resetStepVerify");
+  if (sVerify && sVerify.style.display !== "none") {
+    activeResetRecord = null;
+    showResetStep("PHONE");
+    document.getElementById("resetPhoneInput")?.focus();
+  } else {
+    closeForgotPasswordBox(true);
+  }
+}
+
 function openForgotPasswordBox() {
   tapHaptic();
   playUiTick();
+  activeResetRecord = null;
   const norm = document.getElementById("loginNormalBox");
   const rst = document.getElementById("loginResetBox");
   if (norm) norm.style.display = "none";
   if (rst) rst.style.display = "flex";
+  showResetStep("PHONE");
   const curPh = (document.getElementById("loginPhoneInput")?.value || "").replace(/\D/g, "");
   const rPh = document.getElementById("resetPhoneInput");
   if (rPh && curPh) rPh.value = curPh;
-  setWelcomeInlineMsg("resetStatusHint", "");
+  const rRec = document.getElementById("resetRecoveryInput");
+  const rNew = document.getElementById("resetNewPassInput");
+  if (rRec) rRec.value = "";
+  if (rNew) rNew.value = "";
+  setTimeout(() => rPh?.focus(), 80);
 }
 
 function closeForgotPasswordBox(silent = false) {
   if (!silent) playUiTick();
+  activeResetRecord = null;
   const norm = document.getElementById("loginNormalBox");
   const rst = document.getElementById("loginResetBox");
   if (norm) norm.style.display = "flex";
   if (rst) rst.style.display = "none";
-  setWelcomeInlineMsg("resetStatusHint", "");
+  showResetStep("PHONE");
 }
 
-async function submitPasswordReset() {
+async function findAccountForPasswordReset() {
+  tapHaptic();
   const ph = (document.getElementById("resetPhoneInput")?.value || "").replace(/\D/g, "");
-  const recRaw = (document.getElementById("resetRecoveryInput")?.value || "").trim().toLowerCase();
-  const newPass = (document.getElementById("resetNewPassInput")?.value || "").trim();
-
   if (ph.length !== 10) {
     playErrorThump();
     errorHaptic();
-    setWelcomeInlineMsg("resetStatusHint", "Enter your registered 10-digit mobile number");
-    return;
-  }
-  if (!recRaw) {
-    playErrorThump();
-    errorHaptic();
-    setWelcomeInlineMsg("resetStatusHint", "Enter your recovery word (or tap Need Help)");
-    return;
-  }
-  if (newPass.length < 4) {
-    playErrorThump();
-    errorHaptic();
-    setWelcomeInlineMsg("resetStatusHint", "New password must be at least 4 characters");
+    setWelcomeInlineMsg("resetPhoneHint", "Enter your registered 10-digit mobile number");
+    document.getElementById("resetPhoneInput")?.focus();
     return;
   }
 
+  setWelcomeInlineMsg("resetPhoneHint", "Looking up your store...", true);
   const found = await fetchStoredStateForPhone(ph);
   if (!found || !found.stateObj) {
     playErrorThump();
     errorHaptic();
-    setWelcomeInlineMsg("resetStatusHint", "No store found on this mobile number");
+    setWelcomeInlineMsg("resetPhoneHint", "No store found on this mobile number");
     return;
   }
 
@@ -1725,7 +1831,67 @@ async function submitPasswordReset() {
   if (!targetShop.recoveryAnswerHash) {
     playErrorThump();
     errorHaptic();
-    setWelcomeInlineMsg("resetStatusHint", "No recovery word was saved for this store • Tap Need Help below");
+    setWelcomeInlineMsg("resetPhoneHint", "No recovery Email or Question saved for this store • Tap Need Help below");
+    return;
+  }
+
+  activeResetRecord = { ph, found, targetShop };
+  showResetStep("VERIFY");
+
+  const badge = document.getElementById("resetStoreMetaBadge");
+  if (badge) badge.innerText = `${targetShop.name || "Store"} • ${ph}`;
+
+  const qBox = document.getElementById("resetQuestionDisplay");
+  const lbl = document.getElementById("resetRecoveryPromptLabel");
+  const inp = document.getElementById("resetRecoveryInput");
+  const newPassInp = document.getElementById("resetNewPassInput");
+  if (inp) inp.value = "";
+  if (newPassInp) newPassInp.value = "";
+
+  const rType = targetShop.recoveryType || "";
+  if (rType === "EMAIL") {
+    if (qBox) { qBox.style.display = "none"; qBox.innerText = ""; }
+    if (lbl) lbl.innerText = "Registered Recovery Email ID";
+    if (inp) { inp.type = "email"; inp.placeholder = "Enter your saved email ID"; }
+  } else if (rType === "QUESTION" && targetShop.recoveryQuestion) {
+    if (qBox) { qBox.style.display = "block"; qBox.innerText = `Question: ${targetShop.recoveryQuestion}`; }
+    if (lbl) lbl.innerText = "Your Security Answer";
+    if (inp) { inp.type = "text"; inp.placeholder = "Enter your saved answer"; }
+  } else {
+    // Legacy v52 Recovery Word fallback
+    if (qBox) { qBox.style.display = "none"; qBox.innerText = ""; }
+    if (lbl) lbl.innerText = "Your Recovery Word";
+    if (inp) { inp.type = "text"; inp.placeholder = "Enter the recovery word you saved"; }
+  }
+
+  playUiTick();
+  setTimeout(() => inp?.focus(), 80);
+}
+
+async function submitPasswordReset() {
+  if (!activeResetRecord) {
+    showResetStep("PHONE");
+    return;
+  }
+  const { ph, found, targetShop } = activeResetRecord;
+  const recRaw = (document.getElementById("resetRecoveryInput")?.value || "").trim().toLowerCase();
+  const newPass = (document.getElementById("resetNewPassInput")?.value || "").trim();
+
+  if (!recRaw) {
+    playErrorThump();
+    errorHaptic();
+    const promptMsg = targetShop.recoveryType === "EMAIL"
+      ? "Enter your registered recovery Email ID"
+      : "Enter your saved security answer";
+    setWelcomeInlineMsg("resetStatusHint", promptMsg);
+    document.getElementById("resetRecoveryInput")?.focus();
+    return;
+  }
+  if (newPass.length < 4) {
+    playErrorThump();
+    errorHaptic();
+    setWelcomeInlineMsg("resetStatusHint", "New password must be at least 4 characters");
+    document.getElementById("resetNewPassInput")?.focus();
     return;
   }
 
@@ -1733,7 +1899,11 @@ async function submitPasswordReset() {
   if (recHash !== targetShop.recoveryAnswerHash) {
     playErrorThump();
     errorHaptic();
-    setWelcomeInlineMsg("resetStatusHint", "Recovery word did not match • Check spelling");
+    const mismatchMsg = targetShop.recoveryType === "EMAIL"
+      ? "Email ID did not match our records"
+      : "Security answer did not match • Check spelling";
+    setWelcomeInlineMsg("resetStatusHint", mismatchMsg);
+    document.getElementById("resetRecoveryInput")?.focus();
     return;
   }
 
@@ -1770,28 +1940,79 @@ function openPasswordSupportWhatsApp() {
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
 }
 
-async function submitWelcomeStaffLogin() {
-  const code = (document.getElementById("welcomeStaffCodeInput")?.value || "").replace(/\D/g, "");
-  if (code.length !== 6) {
-    playErrorThump();
-    errorHaptic();
-    setWelcomeInlineMsg("welcomeStaffHint", "Enter today's 6-digit staff code from the Owner");
-    document.getElementById("welcomeStaffCodeInput")?.focus();
-    return;
-  }
-  await verifyAndLoginStaffCode(code, false, "welcomeStaffHint");
-}
-
 function clearBootShield() {
   document.documentElement.classList.remove("v51-boot-shield", "v51-boot-lock", "v51-boot-auth", "v51-boot-lunar");
+}
+
+async function openStaffCounterFromLink(counterParam, snParam = "", isLegacyStaffParam = false) {
+  // Security: NEVER auto-login from URL! Always require 6-digit Staff Code or 4-digit Owner PIN on Lock Screen.
+  if (isLegacyStaffParam) {
+    cleanStaffUrlParams();
+  }
+  localStorage.setItem("dukaanManualLocked", "true");
+
+  const resolvedPhone = decodeStoreCode(counterParam);
+  pendingCounterOwnerPhone = resolvedPhone || "";
+  pendingCounterShopName = (snParam || "").trim();
+  pendingCounterShopLogo = "";
+
+  const shop = getShop();
+  let previewName = pendingCounterShopName || (shop.isRegistered ? shop.name : "Staff Counter");
+  let previewLogo = (shop.isRegistered && (!resolvedPhone || OWNER_PHONE === resolvedPhone)) ? (shop.logo || "") : "";
+
+  // Check local same-device cache for instant logo/name
+  if (resolvedPhone && resolvedPhone !== OWNER_PHONE) {
+    try {
+      const cachedRaw = localStorage.getItem("dukaanStoreCache_" + resolvedPhone);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        const cs = parsed && (parsed.shop || (Array.isArray(parsed.shops) && parsed.shops[0]));
+        if (cs) {
+          if (cs.name) previewName = cs.name;
+          if (cs.logo) previewLogo = cs.logo;
+        }
+      }
+    } catch (e) {}
+  }
+
+  pendingCounterShopName = previewName;
+  pendingCounterShopLogo = previewLogo;
+
+  showPinOverlay(
+    `Enter today's (${formatDateDDMMYYYY(getTodayKey())}) 6-digit staff code`,
+    "STAFF",
+    { name: previewName, logo: previewLogo }
+  );
+
+  // Quietly fetch fresh store name & logo from Firestore if online on a separate staff device
+  if (resolvedPhone && db && navigator.onLine) {
+    try {
+      const snap = await db.collection("dukaan_backups").doc(resolvedPhone).get();
+      if (snap.exists) {
+        const d = snap.data() || {};
+        const cloudShop = (d.state && d.state.shop) || {};
+        const cName = cloudShop.name || d.shopName || previewName;
+        const cLogo = cloudShop.logo || previewLogo;
+        pendingCounterShopName = cName;
+        pendingCounterShopLogo = cLogo;
+        const pinOv = document.getElementById("pinLockOverlay");
+        if (pinOv && pinOv.style.display === "flex") {
+          document.getElementById("pinLockLogo").innerHTML = renderStoreLogoHtml({ name: cName, logo: cLogo });
+          document.getElementById("pinLockShopName").innerText = cName;
+        }
+      }
+    } catch (e) {}
+  }
 }
 
 function checkPinLockOnBoot() {
   const shop = getShop();
   const today = getTodayKey();
   const staffSessionDate = localStorage.getItem("dukaanStaffSessionDate") || "";
+  const isManualLocked = localStorage.getItem("dukaanManualLocked") === "true";
 
   if (!shop.isRegistered && !isStaffMode) {
+    localStorage.removeItem("dukaanManualLocked");
     openWelcomeAuth("SIGNUP", false);
     clearBootShield();
     return;
@@ -1800,7 +2021,18 @@ function checkPinLockOnBoot() {
   if (isStaffMode && staffSessionDate !== today) {
     isStaffMode = false;
     localStorage.setItem("dukaanIsStaffMode", "false");
+    localStorage.setItem("dukaanManualLocked", "true");
     showPinOverlay("Yesterday's staff session expired — enter today's 6-digit code", "STAFF");
+    clearBootShield();
+    return;
+  }
+
+  if (isManualLocked) {
+    const startMode = (shop.appPin && shop.appPin.length === 4) ? "OWNER" : (isStaffMode ? "OWNER" : "STAFF");
+    const subMsg = startMode === "OWNER"
+      ? (isStaffMode ? "Enter 4-Digit Owner PIN or switch to Staff Code" : "Counter Locked • Owner (4-PIN) or Staff (6-Code)")
+      : `Enter today's (${formatDateDDMMYYYY(today)}) 6-digit staff code`;
+    showPinOverlay(subMsg, startMode);
     clearBootShield();
     return;
   }
@@ -1839,10 +2071,14 @@ function setPinLockMode(mode) {
   syncLiquidGlidingTabs();
 }
 
-function showPinOverlay(subtitle = "Enter 4-Digit Owner PIN to unlock", mode = "OWNER") {
+function showPinOverlay(subtitle = "Enter 4-Digit Owner PIN to unlock", mode = "OWNER", brandOverride = null) {
   const shop = getShop();
-  document.getElementById("pinLockLogo").innerHTML = renderStoreLogoHtml(shop);
-  document.getElementById("pinLockShopName").innerText = shop.name;
+  const displayShop = {
+    name: (brandOverride && brandOverride.name) ? brandOverride.name : (pendingCounterShopName || shop.name),
+    logo: (brandOverride && brandOverride.logo !== undefined) ? brandOverride.logo : (pendingCounterShopLogo || shop.logo)
+  };
+  document.getElementById("pinLockLogo").innerHTML = renderStoreLogoHtml(displayShop);
+  document.getElementById("pinLockShopName").innerText = displayShop.name;
   document.getElementById("pinLockOverlay").style.display = "flex";
   clearBootShield();
   setPinLockMode(mode);
@@ -1852,13 +2088,16 @@ function showPinOverlay(subtitle = "Enter 4-Digit Owner PIN to unlock", mode = "
 
 function lockAppFromHeader() {
   tapHaptic(10);
+  cleanStaffUrlParams();
   if (isStaffMode) {
+    localStorage.setItem("dukaanManualLocked", "true");
     playLockLatchSound(true);
     showPinOverlay("Enter 4-Digit Owner PIN to unlock Owner Mode", "OWNER");
     return;
   }
   const shop = getShop();
   if (shop.appPin && shop.appPin.length === 4) {
+    localStorage.setItem("dukaanManualLocked", "true");
     playLockLatchSound(true);
     showPinOverlay("Counter Locked • Owner (4-PIN) or Staff (6-Code)", "OWNER");
     return;
@@ -1887,6 +2126,8 @@ function lockAppPinNow() {
     speak("Please set a 4-digit PIN first.");
     return;
   }
+  cleanStaffUrlParams();
+  localStorage.setItem("dukaanManualLocked", "true");
   parentModalStack = [];
   closeModal("profileModal");
   showPinOverlay("Counter Locked • Owner (4-PIN) or Staff (6-Code)", "OWNER");
@@ -1932,7 +2173,7 @@ function recordPinFailure(subElId, baseMsg) {
   }
 }
 
-function pressPinKey(d) {
+async function pressPinKey(d) {
   if (checkPinCooldown("pinLockSubtitle")) return;
   tapHaptic();
   playUiTick();
@@ -1944,18 +2185,56 @@ function pressPinKey(d) {
   if (pinBuffer.length === maxLen) {
     const entered = pinBuffer;
     if (pinLockMode === "OWNER") {
+      // If opened via ?counter= link for another store on this phone, verify against that store!
+      if (pendingCounterOwnerPhone && pendingCounterOwnerPhone !== OWNER_PHONE) {
+        const found = await fetchStoredStateForPhone(pendingCounterOwnerPhone);
+        const targetShop = found && found.stateObj && (found.stateObj.shop || (Array.isArray(found.stateObj.shops) && found.stateObj.shops[0]));
+        if (targetShop && targetShop.appPin && targetShop.appPin.length === 4 && entered === targetShop.appPin) {
+          pinFailedAttempts = 0;
+          OWNER_PHONE = pendingCounterOwnerPhone;
+          isStaffMode = false;
+          pendingCounterOwnerPhone = "";
+          pendingCounterShopName = "";
+          pendingCounterShopLogo = "";
+          localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
+          localStorage.setItem("dukaanIsStaffMode", "false");
+          localStorage.removeItem("dukaanManualLocked");
+          localStorage.setItem("dukaanSathiState", found.rawJson);
+          cleanStaffUrlParams();
+          appState = loadAndMigrateState();
+          appState.shop.isRegistered = true;
+          document.getElementById("pinLockOverlay").style.display = "none";
+          pinBuffer = "";
+          renderAll();
+          await hydrateMediaFromIdb();
+          playLockLatchSound(false);
+          successHaptic();
+          return;
+        }
+        pinBuffer = "";
+        updatePinDots();
+        if (!targetShop || !targetShop.appPin || targetShop.appPin.length !== 4) {
+          playUndoTone();
+          document.getElementById("pinLockSubtitle").innerText = "Owner PIN not set • Use Password Login below";
+        } else {
+          recordPinFailure("pinLockSubtitle", "Incorrect Owner PIN");
+        }
+        return;
+      }
+
       const expected = getShop().appPin;
-      // Security: Never allow arbitrary 4 digits to bypass Staff Mode when Owner PIN is not set!
+      // Security: Never allow arbitrary 4 digits to bypass Staff Mode or Lock Screen when Owner PIN is not set!
       if (!expected || expected.length !== 4) {
-        if (isStaffMode) {
+        if (isStaffMode || localStorage.getItem("dukaanManualLocked") === "true" || !getShop().isRegistered) {
           playUndoTone();
           pinBuffer = "";
           updatePinDots();
           document.getElementById("pinLockSubtitle").innerText = "Owner PIN not set • Use Password Login below to unlock Owner Mode";
           return;
         }
-        // Not in staff mode & no PIN configured -> safe unlock
         pinFailedAttempts = 0;
+        localStorage.removeItem("dukaanManualLocked");
+        cleanStaffUrlParams();
         document.getElementById("pinLockOverlay").style.display = "none";
         pinBuffer = "";
         renderAll();
@@ -1965,7 +2244,12 @@ function pressPinKey(d) {
       if (entered === expected) {
         pinFailedAttempts = 0;
         isStaffMode = false;
+        pendingCounterOwnerPhone = "";
+        pendingCounterShopName = "";
+        pendingCounterShopLogo = "";
         localStorage.setItem("dukaanIsStaffMode", "false");
+        localStorage.removeItem("dukaanManualLocked");
+        cleanStaffUrlParams();
         document.getElementById("pinLockOverlay").style.display = "none";
         pinBuffer = "";
         renderAll();
@@ -1982,106 +2266,110 @@ function pressPinKey(d) {
   }
 }
 
-async function verifyAndLoginStaffCode(code, fromDirectLink = false, inlineHintId = "") {
+async function verifyAndLoginStaffCode(code) {
   const cleanCode = String(code || "").replace(/\D/g, "");
   if (cleanCode.length !== 6) return;
   const today = getTodayKey();
   const shop = getShop();
   const subEl = document.getElementById("pinLockSubtitle");
 
-  const showErr = (msg) => {
-    if (inlineHintId) setWelcomeInlineMsg(inlineHintId, msg, false);
-    else if (subEl) subEl.innerText = msg;
-  };
-
-  // 1. Check same-device / local store code for today
-  if (shop.staffCode === cleanCode && shop.staffCodeDate === today) {
-    const maxS = shop.maxStaffAllowed || 1;
-    if (!shop.activeStaffDevices) shop.activeStaffDevices = [];
-    shop.activeStaffDevices = shop.activeStaffDevices.filter(d => d.date === today);
-    const exists = shop.activeStaffDevices.some(d => d.deviceId === DEVICE_ID);
-    if (!exists && shop.activeStaffDevices.length >= maxS) {
+  const completeStaffUnlock = async (targetShopRef, loadedFromExternal = false) => {
+    const maxS = targetShopRef.maxStaffAllowed || 1;
+    if (!targetShopRef.activeStaffDevices) targetShopRef.activeStaffDevices = [];
+    targetShopRef.activeStaffDevices = targetShopRef.activeStaffDevices.filter(d => d.date === today);
+    const exists = targetShopRef.activeStaffDevices.some(d => d.deviceId === DEVICE_ID);
+    if (!exists && targetShopRef.activeStaffDevices.length >= maxS) {
       playUndoTone();
       pinBuffer = "";
       updatePinDots();
       const msg = `Active staff limit (${maxS}) reached on this plan.`;
-      showErr(msg);
+      if (subEl) subEl.innerText = msg;
       speak(msg);
-      return;
+      return false;
     }
-    if (!exists) shop.activeStaffDevices.push({ deviceId: DEVICE_ID, date: today });
+    if (!exists) targetShopRef.activeStaffDevices.push({ deviceId: DEVICE_ID, date: today });
     isStaffMode = true;
+    pendingCounterOwnerPhone = "";
+    pendingCounterShopName = "";
+    pendingCounterShopLogo = "";
     localStorage.setItem("dukaanIsStaffMode", "true");
     localStorage.setItem("dukaanStaffSessionDate", today);
+    localStorage.removeItem("dukaanManualLocked");
+    cleanStaffUrlParams();
     saveState();
+    pinFailedAttempts = 0;
     document.getElementById("pinLockOverlay").style.display = "none";
     const wOv = document.getElementById("welcomeAuthOverlay");
     if (wOv) wOv.style.display = "none";
     pinBuffer = "";
     renderAll();
+    if (loadedFromExternal) await hydrateMediaFromIdb();
     playSuccessChord();
-    speak(`${shop.name} opened in Staff Mode.`);
+    speak(`${targetShopRef.name} opened in Staff Mode.`);
+    return true;
+  };
+
+  // 1. Check same-device active store code for today
+  if ((!pendingCounterOwnerPhone || pendingCounterOwnerPhone === OWNER_PHONE) && shop.staffCode === cleanCode && shop.staffCodeDate === today) {
+    await completeStaffUnlock(shop, false);
     return;
   }
 
-  // 2. Check cloud Firestore staff_codes/{code} (for separate staff mobile device)
-  if (db) {
-    if (inlineHintId) setWelcomeInlineMsg(inlineHintId, "Verifying staff code...", true);
-    else if (subEl) subEl.innerText = "Verifying staff code...";
+  // 2. Check local device snapshot for pendingCounterOwnerPhone (e.g. testing another store on same phone)
+  if (pendingCounterOwnerPhone) {
     try {
-      const s = await db.collection("staff_codes").doc(cleanCode).get();
-      if (s.exists && s.data().date === today) {
-        const o = await db.collection("dukaan_backups").doc(s.data().ownerPhone).get();
-        if (o.exists && o.data().state) {
-          OWNER_PHONE = s.data().ownerPhone;
+      const cachedRaw = localStorage.getItem("dukaanStoreCache_" + pendingCounterOwnerPhone);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        const cs = parsed && (parsed.shop || (Array.isArray(parsed.shops) && parsed.shops[0]));
+        if (cs && cs.staffCode === cleanCode && cs.staffCodeDate === today) {
+          OWNER_PHONE = pendingCounterOwnerPhone;
           localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
-          localStorage.setItem("dukaanSathiState", JSON.stringify(o.data().state));
+          localStorage.setItem("dukaanSathiState", cachedRaw);
           appState = loadAndMigrateState();
-          const loadedShop = getShop();
-          loadedShop.isRegistered = true;
-          const maxS = loadedShop.maxStaffAllowed || 1;
-          loadedShop.activeStaffDevices = (loadedShop.activeStaffDevices || []).filter(d => d.date === today);
-          const exists = loadedShop.activeStaffDevices.some(d => d.deviceId === DEVICE_ID);
-          if (!exists && loadedShop.activeStaffDevices.length >= maxS) {
-            playUndoTone();
-            pinBuffer = "";
-            updatePinDots();
-            const msg = `Active staff limit (${maxS}) reached on this plan.`;
-            showErr(msg);
-            speak(msg);
-            return;
-          }
-          if (!exists) loadedShop.activeStaffDevices.push({ deviceId: DEVICE_ID, date: today });
-          isStaffMode = true;
-          localStorage.setItem("dukaanIsStaffMode", "true");
-          localStorage.setItem("dukaanStaffSessionDate", today);
-          saveState();
-          pinFailedAttempts = 0;
-          document.getElementById("pinLockOverlay").style.display = "none";
-          const wOv = document.getElementById("welcomeAuthOverlay");
-          if (wOv) wOv.style.display = "none";
-          pinBuffer = "";
-          renderAll();
-          await hydrateMediaFromIdb();
-          playSuccessChord();
-          speak(`${loadedShop.name} opened in Staff Mode.`);
+          appState.shop.isRegistered = true;
+          await completeStaffUnlock(getShop(), true);
           return;
         }
       }
     } catch (e) {}
   }
 
-  playUndoTone();
+  // 3. Check Cloud Firestore (staff_codes/{code} OR direct dukaan_backups/{pendingCounterOwnerPhone})
+  if (db && navigator.onLine) {
+    if (subEl) subEl.innerText = "Verifying staff code...";
+    try {
+      let targetOwnerPhone = "";
+      const s = await db.collection("staff_codes").doc(cleanCode).get();
+      if (s.exists && s.data().date === today) {
+        targetOwnerPhone = s.data().ownerPhone || "";
+      } else if (pendingCounterOwnerPhone) {
+        targetOwnerPhone = pendingCounterOwnerPhone;
+      }
+
+      if (targetOwnerPhone) {
+        const o = await db.collection("dukaan_backups").doc(targetOwnerPhone).get();
+        if (o.exists && o.data().state) {
+          const stObj = o.data().state;
+          const stShop = stObj.shop || (Array.isArray(stObj.shops) && stObj.shops[0]) || {};
+          const codeMatches = (s && s.exists && s.data().date === today) || (stShop.staffCode === cleanCode && stShop.staffCodeDate === today);
+          if (codeMatches) {
+            OWNER_PHONE = targetOwnerPhone;
+            localStorage.setItem("dukaanOwnerPhone", OWNER_PHONE);
+            localStorage.setItem("dukaanSathiState", JSON.stringify(stObj));
+            appState = loadAndMigrateState();
+            appState.shop.isRegistered = true;
+            await completeStaffUnlock(getShop(), true);
+            return;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
   pinBuffer = "";
   updatePinDots();
-  const failMsg = "Invalid or expired staff code — ask Owner for today's code";
-  if (fromDirectLink) {
-    showPinOverlay(failMsg, "STAFF");
-  } else if (inlineHintId) {
-    showErr(failMsg);
-  } else {
-    recordPinFailure("pinLockSubtitle", "Invalid or expired staff code");
-  }
+  recordPinFailure("pinLockSubtitle", "Invalid or expired staff code");
 }
 
 function clearPinInput() {
@@ -12317,9 +12605,14 @@ function openLogoutConfirmModal(fromSlider = false) {
     localStorage.removeItem("dukaanSathiState");
     localStorage.removeItem("dukaanIsStaffMode");
     localStorage.removeItem("dukaanStaffSessionDate");
+    localStorage.removeItem("dukaanManualLocked");
     isStaffMode = false;
+    pendingCounterOwnerPhone = "";
+    pendingCounterShopName = "";
+    pendingCounterShopLogo = "";
     OWNER_PHONE = "";
     localStorage.removeItem("dukaanOwnerPhone");
+    cleanStaffUrlParams();
     appState = JSON.parse(JSON.stringify(DEFAULT_SINGLE_STATE));
     cart = [];
     cartDiscount = 0;
@@ -12367,6 +12660,20 @@ async function generateStaffJoiningCode() {
   }
 }
 
+function getStaffCounterUrl() {
+  const base = window.location.href.split("?")[0].split("#")[0];
+  const shop = getShop();
+  const slug = String((shop && shop.name) || "store")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24) || "store";
+  const code = encodeStoreCode(OWNER_PHONE);
+  const sn = encodeURIComponent((shop && shop.name) || "Store");
+  return code ? `${base}?counter=${slug}.${code}&sn=${sn}` : `${base}?counter=local&sn=${sn}`;
+}
+
 function shareStaffCodeWhatsApp() {
   const shop = getShop();
   const today = getTodayKey();
@@ -12374,9 +12681,8 @@ function shareStaffCodeWhatsApp() {
     speak("Pehle aaj ka naya code banayein.");
     return;
   }
-  const baseUrl = window.location.href.split("?")[0];
-  const staffDirectLink = `${baseUrl}?staff=${shop.staffCode}`;
-  const msg = `🔑 *${shop.name} - Aaj Ka Staff Code (${formatDateDDMMYYYY(today)})*\nCode: *${shop.staffCode}*\n\n📲 1-Tap Staff Login Link:\n${staffDirectLink}\n\nNote: Yeh code sirf aaj ke liye valid hai.`;
+  const counterLink = getStaffCounterUrl();
+  const msg = `🔑 *${shop.name} - Staff Counter (${formatDateDDMMYYYY(today)})*\n\n6-Digit Staff Code: *${shop.staffCode}*\n\n📲 Open Counter Lock Screen:\n${counterLink}\n\nNote: Link khol kar aaj ka 6-digit code daalein. Yeh code sirf aaj ke liye valid hai.`;
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
 }
 
@@ -13653,7 +13959,7 @@ async function loadLanguagePack(lang) {
   if (i18nLoadedPacks[lang] && Object.keys(i18nLoadedPacks[lang]).length > 0) return true;
 
   // 1. Try instant offline localStorage cache first (0ms)
-  const cacheKey = "dukaanLangPack_v52_" + lang;
+  const cacheKey = "dukaanLangPack_v53_" + lang;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -13667,7 +13973,7 @@ async function loadLanguagePack(lang) {
 
   // 2. Lazy-fetch ONLY the chosen ~5KB language JSON file on demand
   try {
-    const resp = await fetch(`./lang/${lang}.json?v=52`, { cache: "default" });
+    const resp = await fetch(`./lang/${lang}.json?v=53`, { cache: "default" });
     if (!resp.ok) return false;
     const data = await resp.json();
     if (data && typeof data === "object" && Object.keys(data).length > 0) {
@@ -14451,12 +14757,14 @@ window.addEventListener("pagehide", releaseLiveHardwareOnBackground);
 
 // Real HTTPS/localhost Service Worker (sw.js) for true offline PWA caching
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("./sw.js?v=52").catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=53").catch(() => {});
 }
 
 const urlParams = new URLSearchParams(window.location.search);
 const storeParam = urlParams.get("s") || urlParams.get("store");
 const resolvedStorePhone = decodeStoreCode(storeParam);
+const counterParam = urlParams.get("counter");
+const snParam = urlParams.get("sn") || "";
 const staffParam = urlParams.get("staff");
 
 if (resolvedStorePhone && resolvedStorePhone.length === 10) {
@@ -14471,9 +14779,11 @@ if (resolvedStorePhone && resolvedStorePhone.length === 10) {
   initLiquidGlassInteractions();
   renderAll();
   hydrateMediaFromIdb();
-  if (staffParam && /^\d{6}$/.test(staffParam.trim())) {
-    clearBootShield();
-    verifyAndLoginStaffCode(staffParam.trim(), true);
+  if (counterParam) {
+    openStaffCounterFromLink(counterParam, snParam, false);
+  } else if (staffParam) {
+    // Legacy ?staff= URLs are stripped immediately and routed to Lock Screen (ZERO auto-login bypass!)
+    openStaffCounterFromLink("", snParam, true);
   } else {
     checkPinLockOnBoot();
   }
