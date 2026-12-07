@@ -1,10 +1,10 @@
-/* DukaanSathi Smart Retail POS — Production Service Worker (v49) */
-const CACHE = 'dukaansathi-modular-v49';
+/* DukaanSathi Smart Retail POS — Production Service Worker (v50) */
+const CACHE = 'dukaansathi-modular-v50';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=49',
-  './app.js?v=49'
+  './style.css',
+  './app.js'
 ];
 
 self.addEventListener('install', (event) => {
