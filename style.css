@@ -1,3 +1,4 @@
+/* DukaanSathi Smart Retail POS — Stylesheet (v50) */
 :root {
   --bg: #f8fafc;
   --surface: #ffffff;
@@ -12981,4 +12982,37 @@ body.voice-spotlight-open #parchiBox {
 
 body.calc-spotlight-open #parchiBox {
   max-height: max(150px, calc(100dvh - 456px - env(safe-area-inset-top) - env(safe-area-inset-bottom))) !important;
+}
+
+/* ==========================================================================================
+   v50 FIX: PREVENT FLEXBOX COLLAPSE OF TOP SCANNER CAMERA STAGE IN SPOTLIGHT SCROLL-LOCK
+   ========================================================================================== */
+body.scanner-spotlight-open #topSplitScannerBox {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  min-height: calc(240px + env(safe-area-inset-top)) !important;
+}
+
+body.scanner-spotlight-open .bill-scanner-stage {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  height: calc(196px + env(safe-area-inset-top)) !important;
+  min-height: 196px !important;
+}
+
+body.scanner-spotlight-open .bill-scanner-bar,
+body.scanner-spotlight-open #topBillVisualMatches {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+}
+
+body.v49-spotlight-locked #billingInlineBar,
+body.v49-spotlight-locked #billingPhotoGrid,
+body.scanner-spotlight-open #billingInlineBar,
+body.scanner-spotlight-open #billingPhotoGrid,
+body.voice-spotlight-open #billingInlineBar,
+body.voice-spotlight-open #billingPhotoGrid,
+body.calc-spotlight-open #billingInlineBar,
+body.calc-spotlight-open #billingPhotoGrid {
+  flex-shrink: 0 !important;
 }
