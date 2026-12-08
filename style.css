@@ -15481,16 +15481,16 @@ body.top-scanner-fullscreen .spotlight-dark-layer {
 }
 body.top-scanner-fullscreen #topSplitScannerBox {
   position: fixed !important;
-  top: calc(12px + env(safe-area-inset-top)) !important;
-  bottom: calc(12px + env(safe-area-inset-bottom)) !important;
-  left: 12px !important;
-  right: 12px !important;
-  margin: 0 auto !important;
+  top: calc(8px + env(safe-area-inset-top)) !important;
+  bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+  left: 8px !important;
+  right: 8px !important;
+  margin: 0 !important;
   width: auto !important;
-  max-width: 456px !important;
+  max-width: none !important;
   height: auto !important;
   min-height: 0 !important;
-  border-radius: 26px !important;
+  border-radius: 22px !important;
   border: 1.5px solid rgba(255, 255, 255, 0.18) !important;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
   background: #000000 !important;
