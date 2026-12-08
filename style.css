@@ -11084,7 +11084,7 @@ body.scanner-spotlight-open #billingFloatingTools {
   z-index: 225 !important;
 }
 body.scanner-spotlight-open #billingBottomDock {
-  z-index: 220 !important;
+  z-index: 226 !important; /* Floating tools (225) ke upar rahe taaki X tap block na ho */
 }
 /* Override v38 faded-white opacity: let the clean dark spotlight layer dim the grid naturally! */
 #view-billing.scanner-focus-mode #billingInlineBar,
@@ -15470,7 +15470,10 @@ body.scanner-spotlight-open #parchiBox {
 
 /* 4. Shift Cross (×) Button Next to CLICK Photo Slightly Right (+18px Further Right) */
 .v67-inline-dismiss-btn {
-  left: calc(50% + 31px + 70px) !important;
+  left: calc(50% + 31px + 58px) !important;
+  z-index: 40 !important;
+  pointer-events: auto !important;
+  touch-action: manipulation;
 }
 
 /* 5. Full-Screen Photo Camera: Equal Spacing on Left, Right, Top & Bottom + Subtle Rounded Corners */
