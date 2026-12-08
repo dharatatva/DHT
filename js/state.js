@@ -136,12 +136,12 @@ export const MINI_TRASH_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" f
 /* ==================== 0. FIREBASE CLOUD SYNC, LAZY LOADER & DEVICE IDENTITY ==================== */
 // YAHAN_APNA_FIREBASE_CONFIG_DAALEIN
 const firebaseConfig = {
-  apiKey: "YAHAN_APNA_API_KEY_DAALEIN",
+  apiKey: "AIzaSyAstiYKLzuxMRrXlwdpj4jr7ooMrqNmwyY",
   authDomain: "dukaansathi-trial.firebaseapp.com",
   projectId: "dukaansathi-trial",
   storageBucket: "dukaansathi-trial.firebasestorage.app",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abcdef"
+  messagingSenderId: "381595168245",
+  appId: "1:381595168245:web:2430df859224f5d9f704bc"
 };
 
 const CLOUD_FUNCTIONS_REGION = "asia-south1";
