@@ -1617,10 +1617,17 @@ export async function onTopBillUnknownPillClick() {
 }
 
 export function dismissTopBillUnknownObject(ev) {
-  if (ev) ev.stopPropagation();
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
   tapHaptic();
   playUiTick();
   resetTopBillUnknownObjectState(5500);
+  // Sticky visual match bhi clear karein taaki koi purana chip na atke
+  topBillStickyMatchesUntil = 0;
+  topBillLastVisualId = null;
+  topBillLastRenderedMatchIds = "";
 }
 
 export function hideTopBillCountdownOverlay() {
