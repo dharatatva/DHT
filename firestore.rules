@@ -19,7 +19,7 @@ service cloud.firestore {
     function isSuperAdmin() {
       return isNonAnonymous()
         && request.auth.token.email in [
-          "dipesh@example.com"
+          "dipeshksuryavanshi@gmail.com"
         ];
     }
 
