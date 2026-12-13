@@ -22293,7 +22293,7 @@ body[data-theme="solar"][data-palette] #view-sales .v97-sales-hero-bleed::before
 :root,
 body[data-palette="quiet-luxury"] {
   --p-canvas: #FAF6F0;
-  --p-hero-light-a: #F7E6CA;
+  --p-hero-light-a: #bf9858;
   --p-hero-light-rgb: 247, 230, 202;
   --p-hero-ink: #2E2620;
   --p-hero-muted: #6E6157;
@@ -22315,7 +22315,7 @@ body[data-palette="quiet-luxury"] {
 
 body[data-palette="morning-dew"] {
   --p-canvas: #F3FAFA;
-  --p-hero-light-a: #E0F7F6;
+  --p-hero-light-a: #9bbcbb;
   --p-hero-light-rgb: 224, 247, 246;
   --p-hero-ink: #163030;
   --p-hero-muted: #4A6D6C;
@@ -22337,7 +22337,7 @@ body[data-palette="morning-dew"] {
 
 body[data-palette="beachfront-views"] {
   --p-canvas: #F8F6EE;
-  --p-hero-light-a: #EDE8D0;
+  --p-hero-light-a: #c8bd87;
   --p-hero-light-rgb: 237, 232, 208;
   --p-hero-ink: #2B2714;
   --p-hero-muted: #605939;
@@ -22381,7 +22381,7 @@ body[data-palette="mossy-hollow"] {
 
 body[data-palette="eucalyptus-grove"] {
   --p-canvas: #F5F6F4;
-  --p-hero-light-a: #E6ECE4;
+  --p-hero-light-a: #d7e4d3;
   --p-hero-light-rgb: 230, 236, 228;
   --p-hero-ink: #1E2D1E;
   --p-hero-muted: #536652;
@@ -22403,7 +22403,7 @@ body[data-palette="eucalyptus-grove"] {
 
 body[data-palette="ink-wash"] {
   --p-canvas: #F4F7FA;
-  --p-hero-light-a: #E6EDF4;
+  --p-hero-light-a: #b8c8d8;
   --p-hero-light-rgb: 230, 237, 244;
   --p-hero-ink: #212A34;
   --p-hero-muted: #536476;
@@ -22425,7 +22425,7 @@ body[data-palette="ink-wash"] {
 
 body[data-palette="old-photograph"] {
   --p-canvas: #FAF9F0;
-  --p-hero-light-a: #F2EED6;
+  --p-hero-light-a: #d9d5be;
   --p-hero-light-rgb: 242, 238, 214;
   --p-hero-ink: #2D2C1A;
   --p-hero-muted: #64634E;
@@ -22447,7 +22447,7 @@ body[data-palette="old-photograph"] {
 
 body[data-palette="golden-taupe"] {
   --p-canvas: #FBF8EE;
-  --p-hero-light-a: #F7ECCD;
+  --p-hero-light-a: #e1d5b3;
   --p-hero-light-rgb: 247, 236, 205;
   --p-hero-ink: #332512;
   --p-hero-muted: #6E5835;
@@ -22469,7 +22469,7 @@ body[data-palette="golden-taupe"] {
 
 body[data-palette="salt-and-pepper"] {
   --p-canvas: #F6F6F6;
-  --p-hero-light-a: #ECECEC;
+  --p-hero-light-a: #cecece;
   --p-hero-light-rgb: 236, 236, 236;
   --p-hero-ink: #1A1A1A;
   --p-hero-muted: #5C5C5C;
@@ -22491,7 +22491,7 @@ body[data-palette="salt-and-pepper"] {
 
 body[data-palette="peach-skyline"] {
   --p-canvas: #FBF6F1;
-  --p-hero-light-a: #FDE4CE;
+  --p-hero-light-a: #d9c4b2;
   --p-hero-light-rgb: 253, 228, 206;
   --p-hero-ink: #362216;
   --p-hero-muted: #75533E;
@@ -22536,8 +22536,8 @@ body[data-theme="solar"][data-palette].tab-billing.calc-spotlight-open #parchiBo
 body[data-theme="solar"][data-palette].tab-billing.voice-spotlight-open #parchiBox.parchi-modern,
 body[data-theme="solar"][data-palette].v102-catalog-hero-header #ownerTopbar.topbar {
   background: var(--p-hero-light-a) !important;
-  border-bottom: 1px solid rgb(37 40 23 / 28%) !important;
-  box-shadow: 0 16px 32px -16px rgb(0 0 0 / 52%) !important;
+  border-bottom: 1px solid rgb(0 0 0 / 52%) !important;
+  box-shadow: 0 16px 32px -16px rgb(0 0 0 / 41%) !important;
   color: var(--p-hero-ink) !important;
 }
 
@@ -22725,7 +22725,7 @@ body[data-theme="solar"][data-palette] .v81-hero-hdiv,
 body[data-theme="solar"][data-palette].v91-hero-bleed-active #view-sales .v97-sales-hero-bleed .v95-card-hdiv,
 body[data-theme="solar"][data-palette].tab-billing:not(.scanner-spotlight-open) #parchiBox.parchi-modern:not(.is-empty) .parchi-header-strip::after,
 body[data-theme="solar"][data-palette].tab-billing:not(.scanner-spotlight-open) #parchiBox.parchi-modern:not(.is-empty) .parchi-row + .parchi-row::before {
-  background: linear-gradient(90deg, rgba(var(--p-ink-rgb), 0.02) 0%, rgba(var(--p-ink-rgb), 0.16) 50%, rgba(var(--p-ink-rgb), 0.02) 100%) !important;
+  background: linear-gradient(90deg, rgba(var(--p-ink-rgb), 0.02) 0%, rgb(247 244 244 / 82%) 50%, rgba(var(--p-ink-rgb), 0.02) 100%) !important;
 }
 body[data-theme="solar"][data-palette] .v81-hero-vdiv,
 body[data-theme="solar"][data-palette] .v81-stat-vdiv,
@@ -22740,7 +22740,7 @@ body[data-theme="solar"][data-palette] #salesHeroTopShell .v88-period-chips .sal
 body[data-theme="solar"][data-palette] #salesHeroTopShell .v88-icon-act + .v88-icon-act::before,
 body[data-theme="solar"][data-palette].tab-billing:not(.scanner-spotlight-open) #parchiBox.parchi-modern:not(.is-empty) .parchi-head-actions > button + button::before,
 body[data-theme="solar"][data-palette].tab-billing:not(.scanner-spotlight-open) #parchiBox.parchi-modern.is-empty .parchi-empty-held-btn::before {
-  background: linear-gradient(180deg, rgba(var(--p-ink-rgb), 0.02) 0%, rgba(var(--p-ink-rgb), 0.18) 50%, rgba(var(--p-ink-rgb), 0.02) 100%) !important;
+  background: linear-gradient(180deg, rgba(var(--p-ink-rgb), 0.02) 0%, rgb(255 255 255 / 67%) 50%, rgba(var(--p-ink-rgb), 0.02) 100%) !important;
 }
 body[data-theme="solar"][data-palette] #salesHeroTopShell .v88-period-chips .sales-chip.active::after {
   background: var(--p-acc-bot) !important;
