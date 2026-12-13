@@ -22359,7 +22359,7 @@ body[data-palette="beachfront-views"] {
 
 body[data-palette="mossy-hollow"] {
   --p-canvas: #F6F7F0;
-  --p-hero-light-a: #E5EAD2;
+  --p-hero-light-a: #c7ceae;
   --p-hero-light-rgb: 229, 234, 210;
   --p-hero-ink: #252817;
   --p-hero-muted: #525836;
@@ -22536,8 +22536,8 @@ body[data-theme="solar"][data-palette].tab-billing.calc-spotlight-open #parchiBo
 body[data-theme="solar"][data-palette].tab-billing.voice-spotlight-open #parchiBox.parchi-modern,
 body[data-theme="solar"][data-palette].v102-catalog-hero-header #ownerTopbar.topbar {
   background: var(--p-hero-light-a) !important;
-  border-bottom: 1px solid rgba(var(--p-ink-rgb), 0.10) !important;
-  box-shadow: 0 16px 32px -16px rgba(var(--p-ink-rgb), 0.14) !important;
+  border-bottom: 1px solid rgb(37 40 23 / 28%) !important;
+  box-shadow: 0 16px 32px -16px rgb(0 0 0 / 52%) !important;
   color: var(--p-hero-ink) !important;
 }
 
@@ -22712,7 +22712,7 @@ body[data-theme="solar"][data-palette].tab-billing:not(.scanner-spotlight-open) 
 
 /* 10. Solar Mode Frosted Inner Pills, Chart Bars, Dot Matrix & Crisp Dark Ink Fade Dividers */
 body[data-theme="solar"][data-palette] .v70-hero-pulse .v70-sub-pill {
-  background: rgba(255, 255, 255, 0.68) !important;
+  background: rgb(255 255 255 / 29%) !important;
   border: 1px solid rgba(var(--p-ink-rgb), 0.08) !important;
   box-shadow: 0 2px 8px -4px rgba(var(--p-ink-rgb), 0.08) !important;
 }
