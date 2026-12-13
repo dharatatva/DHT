@@ -1,13 +1,13 @@
 /* DukaanSathi Smart Retail POS + Super Admin — Shared Firebase & Platform Config (v105 ES Module) */
 
 // 1. YAHAN APNA FIREBASE PROJECT CONFIG DAALEIN (Store App aur Super Admin dono yahin se read karenge!)
-export const FIREBASE_CONFIG = {
-  apiKey: "YAHAN_APNA_API_KEY_DAALEIN",
+const firebaseConfig = {
+  apiKey: "AIzaSyAstiYKLzuxMRrXlwdpj4jr7ooMrqNmwyY",
   authDomain: "dukaansathi-trial.firebaseapp.com",
   projectId: "dukaansathi-trial",
   storageBucket: "dukaansathi-trial.firebasestorage.app",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abcdef"
+  messagingSenderId: "381595168245",
+  appId: "1:381595168245:web:2430df859224f5d9f704bc"
 };
 
 export const CLOUD_FUNCTIONS_REGION = "asia-south1";
