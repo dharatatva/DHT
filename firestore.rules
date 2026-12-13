@@ -1,0 +1,285 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ==================== HELPER FUNCTIONS ====================
+    function isAuthed() {
+      return request.auth != null;
+    }
+
+    function isNonAnonymous() {
+      return isAuthed() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isOwner(uid) {
+      return isNonAnonymous() && request.auth.uid == uid;
+    }
+
+    // SUPER ADMIN ALLOWLIST (Apna Super Admin Email ID lowercase mein daalein — Email+Password login par turant kaam karega!)
+    function isSuperAdmin() {
+      return isNonAnonymous()
+        && request.auth.token.email in [
+          "dipesh@example.com"
+        ];
+    }
+
+    // Anti-resurrection guard: once Super Admin permanently deletes a store, old devices cannot re-upload data
+    function isAccountPurged(uid) {
+      return exists(/databases/$(database)/documents/deleted_accounts/$(uid));
+    }
+
+    function subPath(ownerUid) {
+      return /databases/$(database)/documents/stores/$(ownerUid)/meta/subscription;
+    }
+
+    function hasValidStaffGrant(ownerUid, activeDate) {
+      return isAuthed()
+        && activeDate is string
+        && activeDate.size() == 10
+        && exists(/databases/$(database)/documents/staff_grants/$(ownerUid + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/staff_grants/$(ownerUid + '_' + request.auth.uid)).data.ownerUid == ownerUid
+        && get(/databases/$(database)/documents/staff_grants/$(ownerUid + '_' + request.auth.uid)).data.staffUid == request.auth.uid
+        && get(/databases/$(database)/documents/staff_grants/$(ownerUid + '_' + request.auth.uid)).data.date == activeDate;
+    }
+
+    // Hard guard: public collections can NEVER contain private/sensitive keys
+    function hasNoSensitivePublicKeys(d) {
+      return !d.keys().hasAny([
+        'appPin', 'passwordHash', 'recoveryAnswerHash', 'recoveryQuestion',
+        'staffCode', 'profitToday', 'customers', 'suppliers', 'billsToday',
+        'expensesToday', 'dailyHistory', 'state'
+      ]);
+    }
+
+    function isValidPublicOrder(d) {
+      return d.keys().hasOnly(['customer', 'address', 'mode', 'total', 'items', 'time', 'createdAt'])
+        && d.customer is string && d.customer.size() >= 1 && d.customer.size() <= 80
+        && d.address is string && d.address.size() <= 240
+        && d.mode in ['HOME', 'PICKUP']
+        && d.total is number && d.total > 0 && d.total < 10000000
+        && d.items is list && d.items.size() >= 1 && d.items.size() <= 100;
+    }
+
+    // ==================== 0. SERVER-ONLY & LEGACY LOCKDOWN ====================
+    match /_server_rate_limits/{docId} {
+      allow read, write: if false;
+    }
+    match /dukaan_backups/{phone} {
+      allow read, write: if false;
+    }
+    match /staff_codes/{code} {
+      allow read, write: if false;
+    }
+
+    // ==================== 1. SUPER ADMIN PLATFORM, SECURITY PIN, HOLD & PURGE ====================
+
+    // 1A. Super Admin Private Security Doc (SHA-256 Master Delete PIN — NEVER readable by normal users!)
+    match /app_config/admin_security {
+      allow read, write: if isSuperAdmin();
+    }
+
+    // 1B. Platform Config (Dynamic Plan Rates, Admin UPI/QR, In-App Announcement Banner)
+    match /app_config/{docId} {
+      allow get: if docId != 'admin_security';
+      allow list: if isSuperAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    // 1C. Zero-PII Remote Device Wipe Flag ({ purged: true } only — owner deletes it right after wiping device)
+    match /deleted_accounts/{uid} {
+      allow get, delete: if isSuperAdmin() || isOwner(uid);
+      allow list, create, update: if isSuperAdmin();
+    }
+
+    // 1D. Super Admin Lightweight Store Directory Telemetry
+    match /admin_stores/{uid} {
+      allow get: if isSuperAdmin() || isOwner(uid);
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin() || (
+        isOwner(uid)
+        && !isAccountPurged(uid)
+        && !('suspended' in request.resource.data)
+        && !('onHold' in request.resource.data)
+      );
+      allow update: if isSuperAdmin() || (
+        isOwner(uid)
+        && !isAccountPurged(uid)
+        && (!('suspended' in request.resource.data) || request.resource.data.suspended == resource.data.suspended)
+        && (!('onHold' in request.resource.data) || request.resource.data.onHold == resource.data.onHold)
+        && (!('holdReason' in request.resource.data) || request.resource.data.holdReason == resource.data.holdReason)
+        && (!('adminNotes' in request.resource.data) || request.resource.data.adminNotes == resource.data.adminNotes)
+        && (!('agentSource' in request.resource.data) || request.resource.data.agentSource == resource.data.agentSource)
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    // 1E. UPI QR Subscription Payment Requests
+    match /payment_requests/{reqId} {
+      allow read: if isSuperAdmin() || (isNonAnonymous() && resource.data.uid == request.auth.uid);
+      allow create: if isNonAnonymous()
+        && !isAccountPurged(request.auth.uid)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'PENDING';
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // 1F. Subscription Revenue Ledger (Strictly Super Admin only)
+    match /subscription_payments/{payId} {
+      allow read, write: if isSuperAdmin();
+    }
+
+    // ==================== 2. PRIVATE OWNER STORE (UID-LOCKED + SUB-COLLECTIONS) ====================
+    match /stores/{uid} {
+      allow read: if isOwner(uid) || isSuperAdmin();
+      allow create, update: if isSuperAdmin() || (
+        isOwner(uid)
+        && !isAccountPurged(uid)
+        && request.resource.data.ownerUid == uid
+      );
+      allow delete: if isOwner(uid) || isSuperAdmin();
+
+      match /meta/subscription {
+        allow read: if isOwner(uid) || isSuperAdmin();
+        allow write: if isSuperAdmin();
+      }
+      match /meta/{metaId} {
+        allow read, write: if isSuperAdmin();
+      }
+
+      match /products/{prodId} {
+        allow read: if isOwner(uid) || isSuperAdmin();
+        allow write: if isSuperAdmin() || (isOwner(uid) && !isAccountPurged(uid));
+      }
+
+      match /customers/{custId} {
+        allow read: if isOwner(uid) || isSuperAdmin();
+        allow write: if isSuperAdmin() || (isOwner(uid) && !isAccountPurged(uid));
+      }
+
+      match /audit_logs/{logId} {
+        allow read: if isOwner(uid) || isSuperAdmin();
+        allow create: if isOwner(uid)
+          && !isAccountPurged(uid)
+          && request.resource.data.action is string
+          && request.resource.data.action.size() >= 2
+          && request.resource.data.action.size() <= 40;
+        allow update: if false;
+        allow delete: if isSuperAdmin();
+      }
+    }
+
+    // ==================== 3. PUBLIC ONLINE CATALOG ====================
+    match /public_catalogs/{storeCode} {
+      allow get: if true;
+      allow list: if isSuperAdmin();
+      allow create: if isNonAnonymous()
+        && !isAccountPurged(request.auth.uid)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.storeCode == storeCode
+        && hasNoSensitivePublicKeys(request.resource.data);
+      allow update: if isNonAnonymous()
+        && !isAccountPurged(request.auth.uid)
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.storeCode == storeCode
+        && hasNoSensitivePublicKeys(request.resource.data);
+      allow delete: if isSuperAdmin()
+        || (isNonAnonymous() && resource.data.ownerUid == request.auth.uid);
+    }
+
+    // ==================== 4. PUBLIC ONLINE ORDERS ====================
+    match /public_orders/{storeCode} {
+      allow read, delete: if isSuperAdmin();
+
+      match /orders/{orderId} {
+        allow create: if exists(/databases/$(database)/documents/public_catalogs/$(storeCode))
+          && get(/databases/$(database)/documents/public_catalogs/$(storeCode)).data.onlineOrdersEnabled == true
+          && isValidPublicOrder(request.resource.data);
+        allow read, update, delete: if isSuperAdmin() || (
+          isNonAnonymous()
+          && exists(/databases/$(database)/documents/public_catalogs/$(storeCode))
+          && get(/databases/$(database)/documents/public_catalogs/$(storeCode)).data.ownerUid == request.auth.uid
+        );
+      }
+    }
+
+    // ==================== 5. COUNTER LOCK SCREEN PREVIEW ====================
+    match /counter_previews/{storeCode} {
+      allow get: if true;
+      allow list: if isSuperAdmin();
+      allow create, update: if isNonAnonymous()
+        && !isAccountPurged(request.auth.uid)
+        && request.resource.data.ownerUid == request.auth.uid
+        && (resource == null || resource.data.ownerUid == request.auth.uid)
+        && request.resource.data.keys().hasOnly(['ownerUid', 'storeCode', 'shopName', 'logo', 'updatedAt']);
+      allow delete: if isSuperAdmin()
+        || (isNonAnonymous() && resource.data.ownerUid == request.auth.uid);
+    }
+
+    // ==================== 6. DAILY STAFF INVITE CODES ====================
+    match /staff_invites/{code} {
+      allow get: if isSuperAdmin() || (isAuthed() && code.matches('^[0-9]{6}$'));
+      allow list: if isSuperAdmin();
+      allow create, update: if isNonAnonymous()
+        && !isAccountPurged(request.auth.uid)
+        && code.matches('^[0-9]{6}$')
+        && request.resource.data.ownerUid == request.auth.uid
+        && (resource == null || resource.data.ownerUid == request.auth.uid)
+        && request.resource.data.date is string
+        && request.resource.data.date.size() == 10
+        && (!exists(subPath(request.auth.uid))
+            || (request.resource.data.maxStaffAllowed is number
+                && request.resource.data.maxStaffAllowed <= get(subPath(request.auth.uid)).data.maxStaffAllowed));
+      allow delete: if isSuperAdmin()
+        || (isNonAnonymous() && resource.data.ownerUid == request.auth.uid);
+    }
+
+    // ==================== 7. CRYPTOGRAPHICALLY VERIFIED STAFF GRANTS ====================
+    match /staff_grants/{grantId} {
+      allow get: if isSuperAdmin() || (isAuthed() && (
+        grantId.matches('^.+_' + request.auth.uid + '$')
+        || (resource != null && resource.data.ownerUid == request.auth.uid)
+      ));
+      allow list: if isSuperAdmin();
+      allow create, update: if isAuthed()
+        && request.resource.data.staffUid == request.auth.uid
+        && request.resource.data.ownerUid is string
+        && request.resource.data.code is string
+        && request.resource.data.date is string
+        && grantId == (request.resource.data.ownerUid + '_' + request.auth.uid)
+        && exists(/databases/$(database)/documents/staff_invites/$(request.resource.data.code))
+        && get(/databases/$(database)/documents/staff_invites/$(request.resource.data.code)).data.ownerUid == request.resource.data.ownerUid
+        && get(/databases/$(database)/documents/staff_invites/$(request.resource.data.code)).data.date == request.resource.data.date;
+      allow delete: if isSuperAdmin() || (isAuthed() && (
+        resource.data.staffUid == request.auth.uid
+        || resource.data.ownerUid == request.auth.uid
+      ));
+    }
+
+    // ==================== 8. SANITIZED STAFF WORKSPACE & APPEND-ONLY STAFF BILLS ====================
+    match /staff_workspaces/{ownerUid} {
+      allow read: if isSuperAdmin()
+        || isOwner(ownerUid)
+        || hasValidStaffGrant(ownerUid, resource.data.staffCodeDate);
+      allow create, update: if isOwner(ownerUid)
+        && !isAccountPurged(ownerUid)
+        && request.resource.data.ownerUid == ownerUid
+        && !request.resource.data.keys().hasAny(['appPin', 'passwordHash', 'recoveryAnswerHash', 'profitToday', 'suppliers']);
+      allow delete: if isSuperAdmin() || isOwner(ownerUid);
+
+      match /staff_bills/{billId} {
+        allow create: if isAuthed()
+          && !isAccountPurged(ownerUid)
+          && request.resource.data.staffUid == request.auth.uid
+          && exists(/databases/$(database)/documents/staff_workspaces/$(ownerUid))
+          && hasValidStaffGrant(ownerUid, get(/databases/$(database)/documents/staff_workspaces/$(ownerUid)).data.staffCodeDate);
+        allow read, update, delete: if isSuperAdmin() || isOwner(ownerUid);
+      }
+    }
+
+    // ==================== DEFAULT DENY ALL ====================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
