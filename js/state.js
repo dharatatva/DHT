@@ -4107,34 +4107,16 @@ const LG_SUN_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" 
 const LG_MOON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
 
 const COLOR_PALETTES = {
-  "quiet-luxury":     { label: "Quiet luxury",     shortName: "Quiet luxury",  swA: "#F7E6CA", swB: "#AD9C8E", metaHeroLight: "#F7E6CA", metaHeroDark: "#26201C", metaSolar: "#FAF6F0", metaLunar: "#0A0908" },
-  "morning-dew":      { label: "Morning dew",      shortName: "Morning dew",   swA: "#AFEEEE", swB: "#5AA8A3", metaHeroLight: "#E0F7F6", metaHeroDark: "#132628", metaSolar: "#F3FAFA", metaLunar: "#070C0D" },
-  "beachfront-views": { label: "Beachfront views", shortName: "Beachfront",    swA: "#EDE8D0", swB: "#6E632E", metaHeroLight: "#F0ECE0", metaHeroDark: "#232116", metaSolar: "#F8F6EE", metaLunar: "#0B0B08" },
-  "mossy-hollow":     { label: "Mossy hollow",     shortName: "Mossy hollow",  swA: "#BAC095", swB: "#636B2F", metaHeroLight: "#E8ECD6", metaHeroDark: "#222516", metaSolar: "#F6F7F0", metaLunar: "#0A0B07" },
-  "eucalyptus-grove": { label: "Eucalyptus grove", shortName: "Eucalyptus",    swA: "#DDE4DA", swB: "#4B6E48", metaHeroLight: "#ECF0EA", metaHeroDark: "#1A271B", metaSolar: "#F5F6F4", metaLunar: "#080C09" },
-  "ink-wash":         { label: "Ink wash",         shortName: "Ink wash",      swA: "#DCE4EC", swB: "#6D8196", metaHeroLight: "#ECF1F6", metaHeroDark: "#1E242C", metaSolar: "#F4F7FA", metaLunar: "#090B0E" },
-  "old-photograph":   { label: "Old photograph",   shortName: "Old photo",     swA: "#D9D7B6", swB: "#878672", metaHeroLight: "#F5F3DE", metaHeroDark: "#242317", metaSolar: "#FAF9F0", metaLunar: "#0B0B08" },
-  "golden-taupe":     { label: "Golden taupe",     shortName: "Golden taupe",  swA: "#EFE2BC", swB: "#C48B45", metaHeroLight: "#F9F1D8", metaHeroDark: "#272014", metaSolar: "#FBF8EE", metaLunar: "#0C0A07" },
-  "salt-and-pepper":  { label: "Salt and pepper",  shortName: "Salt & pepper", swA: "#E3E3E3", swB: "#4A4A4A", metaHeroLight: "#F2F2F2", metaHeroDark: "#212121", metaSolar: "#F6F6F6", metaLunar: "#0A0A0A" },
-  "peach-skyline":    { label: "Peach skyline",    shortName: "Peach skyline", swA: "#FFDBBB", swB: "#C4825A", metaHeroLight: "#FFEAD8", metaHeroDark: "#241914", metaSolar: "#FBF6F1", metaLunar: "#0B0807" }
+  "obsidian-emerald":    { label: "Deep Slate & Sage",     shortName: "Sage",       swA: "#18222c", swB: "#52a882", metaHero: "#18222c", metaSolar: "#f4f6f9", metaLunar: "#060910" },
+  "midnight-royal":      { label: "Midnight Navy & Mist",  shortName: "Mist Blue",  swA: "#162238", swB: "#5c95d6", metaHero: "#162238", metaSolar: "#f4f6f9", metaLunar: "#060910" },
+  "charcoal-amber":      { label: "Forest Pine & Mint",    shortName: "Pine Mint",  swA: "#14241e", swB: "#5db58c", metaHero: "#14241e", metaSolar: "#f4f6f9", metaLunar: "#060910" },
+  "graphite-teal":       { label: "Graphite & Soft Teal",  shortName: "Soft Teal",  swA: "#152429", swB: "#3ba8a4", metaHero: "#152429", metaSolar: "#f4f6f9", metaLunar: "#060910" },
+  "espresso-terracotta": { label: "Warm Espresso & Sand",  shortName: "Sand Gold",  swA: "#261d19", swB: "#d4945a", metaHero: "#261d19", metaSolar: "#f4f6f9", metaLunar: "#060910" },
+  "ink-crimson":         { label: "Smoked Plum & Rose",    shortName: "Dusty Rose", swA: "#241c29", swB: "#cc6f87", metaHero: "#241c29", metaSolar: "#f4f6f9", metaLunar: "#060910" }
 };
 
-const LEGACY_PALETTE_MAP = {
-  "obsidian-emerald": "quiet-luxury",
-  "midnight-royal": "peach-skyline",
-  "charcoal-amber": "mossy-hollow",
-  "graphite-teal": "morning-dew",
-  "espresso-terracotta": "golden-taupe",
-  "ink-crimson": "beachfront-views"
-};
-
-function resolvePaletteKey(rawKey) {
-  if (COLOR_PALETTES[rawKey]) return rawKey;
-  if (LEGACY_PALETTE_MAP[rawKey]) return LEGACY_PALETTE_MAP[rawKey];
-  return "quiet-luxury";
-}
-
-let activeColorPalette = resolvePaletteKey(localStorage.getItem("dukaanColorPalette") || "quiet-luxury");
+let activeColorPalette = localStorage.getItem("dukaanColorPalette") || "obsidian-emerald";
+if (!COLOR_PALETTES[activeColorPalette]) activeColorPalette = "obsidian-emerald";
 
 export function closeColorPaletteDropdown() {
   const menu = document.getElementById("colorPaletteGrid");
@@ -4169,7 +4151,7 @@ document.addEventListener("click", (ev) => {
 });
 
 export function applyColorPaletteUI() {
-  const key = resolvePaletteKey(activeColorPalette);
+  const key = COLOR_PALETTES[activeColorPalette] ? activeColorPalette : "obsidian-emerald";
   activeColorPalette = key;
   document.body.setAttribute("data-palette", key);
   const info = COLOR_PALETTES[key];
@@ -4182,8 +4164,7 @@ export function applyColorPaletteUI() {
   document.body.classList.toggle("v102-catalog-hero-header", isCatalogHeaderHero);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    const heroMeta = isLunar ? info.metaHeroDark : info.metaHeroLight;
-    metaTheme.setAttribute("content", (isHeroBleed || isCatalogHeaderHero || isBillingHero) ? heroMeta : (isLunar ? info.metaLunar : info.metaSolar));
+    metaTheme.setAttribute("content", (isHeroBleed || isCatalogHeaderHero || isBillingHero) ? info.metaHero : (isLunar ? info.metaLunar : info.metaSolar));
   }
 
   const subLbl = document.getElementById("paletteActiveSubLabel");
@@ -4194,7 +4175,6 @@ export function applyColorPaletteUI() {
 
   const swEl = document.getElementById("paletteActiveSwatch");
   if (swEl) {
-    swEl.classList.remove("is-quad");
     swEl.style.setProperty("--sw-a", info.swA);
     swEl.style.setProperty("--sw-b", info.swB);
   }
@@ -4207,14 +4187,13 @@ export function applyColorPaletteUI() {
 }
 
 export function selectColorPalette(paletteKey) {
-  const key = resolvePaletteKey(paletteKey);
-  if (!COLOR_PALETTES[key]) return;
+  if (!COLOR_PALETTES[paletteKey]) return;
   tapHaptic();
   playUiTick();
-  activeColorPalette = key;
-  try { localStorage.setItem("dukaanColorPalette", key); } catch (e) {}
+  activeColorPalette = paletteKey;
+  try { localStorage.setItem("dukaanColorPalette", paletteKey); } catch (e) {}
   if (S.appState && S.appState.shop) {
-    S.appState.shop.colorPalette = key;
+    S.appState.shop.colorPalette = paletteKey;
     saveState();
   }
   applyColorPaletteUI();
@@ -4362,13 +4341,12 @@ export function syncHeroBleedTheme() {
   const isBillingHero = (S.activeViewName === "billing");
   document.body.classList.toggle("v91-hero-bleed-active", isBleed);
   document.body.classList.toggle("v102-catalog-hero-header", isCatalogHeaderHero);
-  const key = resolvePaletteKey(activeColorPalette);
+  const key = COLOR_PALETTES[activeColorPalette] ? activeColorPalette : "obsidian-emerald";
   const info = COLOR_PALETTES[key];
   const isLunar = liquidThemeMode === "lunar";
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme && info) {
-    const heroMeta = isLunar ? info.metaHeroDark : info.metaHeroLight;
-    metaTheme.setAttribute("content", (isBleed || isCatalogHeaderHero || isBillingHero) ? heroMeta : (isLunar ? info.metaLunar : info.metaSolar));
+    metaTheme.setAttribute("content", (isBleed || isCatalogHeaderHero || isBillingHero) ? info.metaHero : (isLunar ? info.metaLunar : info.metaSolar));
   }
   const topbar = document.getElementById("ownerTopbar");
   if (topbar) {
@@ -4938,8 +4916,8 @@ export function toggleReceiptShareBloom(forceState = null) {
 
 export function initLiquidGlassInteractions() {
   const shop = getShop();
-  if (shop && shop.colorPalette && !localStorage.getItem("dukaanColorPalette")) {
-    activeColorPalette = resolvePaletteKey(shop.colorPalette);
+  if (shop && shop.colorPalette && COLOR_PALETTES[shop.colorPalette] && !localStorage.getItem("dukaanColorPalette")) {
+    activeColorPalette = shop.colorPalette;
   }
   if (shop && shop.appLang && APP_LANGUAGES[shop.appLang] && !localStorage.getItem("dukaanAppLang")) {
     S.activeAppLang = shop.appLang;
