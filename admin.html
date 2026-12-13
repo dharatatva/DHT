@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#18222c" />
   <title>DukaanSathi — Super Admin Console</title>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="admin.css?v=107" />
+  <link rel="stylesheet" href="admin.css?v=109" />
 </head>
 <body>
 
@@ -37,6 +37,13 @@
       <button type="submit" id="admLoginSubmitBtn" class="adm-btn primary" style="width:100%; height:46px; font-size:14px;">Sign In</button>
       <button type="button" id="admForgotBtn" class="adm-link-btn" onclick="sendSuperAdminResetEmail()">Forgot Password? Reset via Email</button>
     </form>
+
+    <!-- Auto-shown ONLY if no real Firebase API key is found in js/firebase-config.js, firebase-config.js, or js/state.js -->
+    <div id="admQuickConfigBox" style="display:none; text-align:left; border-top:1px solid var(--border); padding-top:12px; margin-top:4px;">
+      <div style="font-size:11.5px; font-weight:800; color:var(--ink); margin-bottom:6px;">One-Time Quick Connect (Paste Firebase Config)</div>
+      <textarea id="admQuickConfigInput" class="adm-textarea" rows="4" placeholder='Firebase Console ka config paste karein (e.g. apiKey: "AIza...", authDomain: "...", projectId: "...")'></textarea>
+      <button type="button" class="adm-btn accent" style="width:100%; height:40px; margin-top:8px;" onclick="saveQuickFirebaseConfig()">Save &amp; Connect</button>
+    </div>
   </div>
 </section>
 
@@ -397,16 +404,8 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>
-  window.addEventListener("error", function (ev) {
-    if (ev && ev.filename && ev.filename.indexOf("firebase-config") !== -1) {
-      window.__dsConfigError = (ev.message || "Syntax error") + " (line " + (ev.lineno || "?") + ")";
-    }
-  });
-</script>
-<script defer src="js/firebase-config.js?v=108" onerror="window.__dsConfigError='js/firebase-config.js file missing in js/ folder (404)'"></script>
 <script type="module">
-  import("./js/admin.js?v=108").catch(function (err) {
+  import("./js/admin.js?v=109").catch(function (err) {
     var el = document.getElementById("admAuthMsg");
     if (el) {
       var msg = (err && err.message) ? err.message : String(err);
