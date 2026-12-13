@@ -15,7 +15,7 @@ window.DUKAAN_CLOUD_FUNCTIONS_REGION = "asia-south1";
 
 // Apna Super Admin Email ID (lowercase mein — yahi same email firestore.rules mein bhi daalein!)
 window.DUKAAN_SUPER_ADMIN_EMAILS = [
-  "dipesh@example.com"
+  "dipeshksuryavanshi@gmail.com"
 ];
 
 // Default Super Admin Security PIN (Permanent Store Delete ke liye — Admin Panel se kabhi bhi change kar sakte hain)
