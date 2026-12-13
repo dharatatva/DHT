@@ -2,13 +2,13 @@
    SIRF NICHE APNA FIREBASE CONFIG AUR ADMIN EMAIL DAALEIN.
    (Store App aur Super Admin dono automatic yahin se read kar lenge!) */
 
-window.DUKAAN_FIREBASE_CONFIG = {
-  apiKey: "YAHAN_APNA_API_KEY_DAALEIN",
+const firebaseConfig = {
+  apiKey: "AIzaSyAstiYKLzuxMRrXlwdpj4jr7ooMrqNmwyY",
   authDomain: "dukaansathi-trial.firebaseapp.com",
   projectId: "dukaansathi-trial",
   storageBucket: "dukaansathi-trial.firebasestorage.app",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abcdef"
+  messagingSenderId: "381595168245",
+  appId: "1:381595168245:web:2430df859224f5d9f704bc"
 };
 
 window.DUKAAN_CLOUD_FUNCTIONS_REGION = "asia-south1";
