@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#F7E6CA" />
+  <meta name="theme-color" content="#18222c" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -33,57 +33,21 @@
         var q = new URLSearchParams(window.location.search);
         var isPublic = !!(q.get("s") || q.get("store"));
         var savedTheme = (localStorage.getItem("dukaanThemeMode") === "lunar" || localStorage.getItem("dukaanTheme") === "lunar") ? "lunar" : "solar";
-        var HERO_LIGHT_MAP = {
-          "quiet-luxury": "#F7E6CA",
-          "morning-dew": "#E0F7F6",
-          "beachfront-views": "#F0ECE0",
-          "mossy-hollow": "#E8ECD6",
-          "eucalyptus-grove": "#ECF0EA",
-          "ink-wash": "#ECF1F6",
-          "old-photograph": "#F5F3DE",
-          "golden-taupe": "#F9F1D8",
-          "salt-and-pepper": "#F2F2F2",
-          "peach-skyline": "#FFEAD8"
-        };
-        var HERO_DARK_MAP = {
-          "quiet-luxury": "#26201C",
-          "morning-dew": "#132628",
-          "beachfront-views": "#232116",
-          "mossy-hollow": "#222516",
-          "eucalyptus-grove": "#1A271B",
-          "ink-wash": "#1E242C",
-          "old-photograph": "#242317",
-          "golden-taupe": "#272014",
-          "salt-and-pepper": "#212121",
-          "peach-skyline": "#1A2633"
-        };
-        var CANVAS_LIGHT_MAP = {
-          "quiet-luxury": "#FAF6F0",
-          "morning-dew": "#F3F9F8",
-          "beachfront-views": "#F8F6EE",
-          "mossy-hollow": "#F6F7EE",
-          "eucalyptus-grove": "#F5F4F2",
-          "ink-wash": "#F7F7F0",
-          "old-photograph": "#FAF9EC",
-          "golden-taupe": "#FBF9EE",
-          "salt-and-pepper": "#F5F5F5",
-          "peach-skyline": "#F6F8FB"
-        };
-        var LEGACY_PAL = {
-          "obsidian-emerald": "quiet-luxury",
-          "midnight-royal": "peach-skyline",
-          "charcoal-amber": "mossy-hollow",
-          "graphite-teal": "morning-dew",
-          "espresso-terracotta": "golden-taupe",
-          "ink-crimson": "beachfront-views"
+        var HERO_MAP = {
+          "obsidian-emerald": "#18222c",
+          "midnight-royal": "#162238",
+          "charcoal-amber": "#14241e",
+          "graphite-teal": "#152429",
+          "espresso-terracotta": "#261d19",
+          "ink-crimson": "#241c29"
         };
         var raw = localStorage.getItem("dukaanSathiState");
         var parsed = raw ? JSON.parse(raw) : null;
         var shop = parsed && (parsed.shop || (Array.isArray(parsed.shops) && parsed.shops[0]));
-        var rawPal = localStorage.getItem("dukaanColorPalette") || (shop && shop.colorPalette) || "quiet-luxury";
-        var savedPal = LEGACY_PAL[rawPal] || (HERO_LIGHT_MAP[rawPal] ? rawPal : "quiet-luxury");
-        var heroHex = savedTheme === "lunar" ? HERO_DARK_MAP[savedPal] : HERO_LIGHT_MAP[savedPal];
-        var canvasHex = savedTheme === "lunar" ? "#060910" : (CANVAS_LIGHT_MAP[savedPal] || "#FAF6F0");
+        var savedPal = localStorage.getItem("dukaanColorPalette") || (shop && shop.colorPalette) || "obsidian-emerald";
+        if (!HERO_MAP[savedPal]) savedPal = "obsidian-emerald";
+        var heroHex = HERO_MAP[savedPal];
+        var canvasHex = savedTheme === "lunar" ? "#060910" : "#f4f6f9";
 
         root.style.setProperty("--v103-boot-hero", heroHex);
         root.style.setProperty("--v103-boot-canvas", canvasHex);
@@ -93,7 +57,7 @@
         window.__dsBootMeta = { theme: savedTheme, palette: savedPal, isStaff: isStaff, isPublic: isPublic };
 
         var mt = document.querySelector('meta[name="theme-color"]');
-        if (mt) mt.setAttribute("content", isPublic ? canvasHex : heroHex);
+        if (mt) mt.setAttribute("content", isPublic ? (savedTheme === "lunar" ? "#060910" : "#f4f6f9") : heroHex);
 
         if (isPublic) return;
         if (q.get("counter") || q.get("staff")) {
@@ -121,9 +85,9 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=115" />
+  <link rel="stylesheet" href="style.css?v=112" />
 </head>
-<body data-category="KIRANA" data-theme="solar" data-palette="quiet-luxury" class="v91-hero-bleed-active">
+<body data-category="KIRANA" data-theme="solar" data-palette="obsidian-emerald" class="v91-hero-bleed-active">
 <script>
   (function () {
     try {
@@ -2414,10 +2378,10 @@
     </div>
 
     <div class="numpad-4 calc-pad-modern" id="slipCalcPad">
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key" onclick="pressCalc('7')">7</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key" onclick="pressCalc('8')">8</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key" onclick="pressCalc('9')">9</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key op" onclick="backspaceCalc()" aria-label="Backspace">
+      <button type="button" class="num-key" onclick="pressCalc('7')">7</button>
+      <button type="button" class="num-key" onclick="pressCalc('8')">8</button>
+      <button type="button" class="num-key" onclick="pressCalc('9')">9</button>
+      <button type="button" class="num-key op" onclick="backspaceCalc()" aria-label="Backspace">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
           <line x1="18" y1="9" x2="12" y2="15"></line>
@@ -2425,28 +2389,28 @@
         </svg>
       </button>
 
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key" onclick="pressCalc('4')">4</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key" onclick="pressCalc('5')">5</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key" onclick="pressCalc('6')">6</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key op" onclick="pressCalcMultiply()" title="Rate × Qty">×</button>
+      <button type="button" class="num-key" onclick="pressCalc('4')">4</button>
+      <button type="button" class="num-key" onclick="pressCalc('5')">5</button>
+      <button type="button" class="num-key" onclick="pressCalc('6')">6</button>
+      <button type="button" class="num-key op" onclick="pressCalcMultiply()" title="Rate × Qty">×</button>
 
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key" onclick="pressCalc('1')">1</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key" onclick="pressCalc('2')">2</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key" onclick="pressCalc('3')">3</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="num-key clr" onclick="clearCalc()">C</button>
+      <button type="button" class="num-key" onclick="pressCalc('1')">1</button>
+      <button type="button" class="num-key" onclick="pressCalc('2')">2</button>
+      <button type="button" class="num-key" onclick="pressCalc('3')">3</button>
+      <button type="button" class="num-key clr" onclick="clearCalc()">C</button>
     </div>
 
     <!-- Compact Row 4: Done | 0 | . | + Add (Decimal-ready!) -->
     <div id="calcActionRow" class="calc-row4-actions v43-has-dot">
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" id="calcDoneBtn" class="calc-capsule-btn done" onclick="confirmCalc('DONE')">
+      <button type="button" id="calcDoneBtn" class="calc-capsule-btn done" onclick="confirmCalc('DONE')">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
         <span data-i18n="btn_done">Done</span>
       </button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" id="calcZeroBtn" class="num-key calc-zero-center" onclick="pressCalc('0')">0</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" id="calcDotBtn" class="num-key calc-zero-center" onclick="pressCalc('.')" aria-label="Decimal Point">.</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" id="calcAddBtn" class="calc-capsule-btn add" onclick="confirmCalc('ADD_MORE')">
+      <button type="button" id="calcZeroBtn" class="num-key calc-zero-center" onclick="pressCalc('0')">0</button>
+      <button type="button" id="calcDotBtn" class="num-key calc-zero-center" onclick="pressCalc('.')" aria-label="Decimal Point">.</button>
+      <button type="button" id="calcAddBtn" class="calc-capsule-btn add" onclick="confirmCalc('ADD_MORE')">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -2456,9 +2420,9 @@
     </div>
 
     <div id="directKachchaPayRow" style="display:none; grid-template-columns:repeat(3, 1fr); gap:8px;">
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="pay-btn pay-pill online" style="justify-content:center; padding:12px;" onclick="confirmCalc('ONLINE')">Online</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="pay-btn pay-pill cash" style="justify-content:center; padding:12px;" onclick="confirmCalc('CASH')">Cash</button>
-      <button type="button" onpointerdown="if(navigator.vibrate)navigator.vibrate(8)" class="pay-btn pay-pill udhaar" style="justify-content:center; padding:12px;" onclick="confirmCalc('UDHAAR')">Credit</button>
+      <button type="button" class="pay-btn pay-pill online" style="justify-content:center; padding:12px;" onclick="confirmCalc('ONLINE')">Online</button>
+      <button type="button" class="pay-btn pay-pill cash" style="justify-content:center; padding:12px;" onclick="confirmCalc('CASH')">Cash</button>
+      <button type="button" class="pay-btn pay-pill udhaar" style="justify-content:center; padding:12px;" onclick="confirmCalc('UDHAAR')">Credit</button>
     </div>
   </div>
 </div>
@@ -2807,56 +2771,40 @@
               </span>
               <div>
                 <div class="minimal-toggle-label" data-i18n="set_palette">Color Palette</div>
-                <div id="paletteActiveSubLabel" class="setting-row-sub">Quiet luxury</div>
+                <div id="paletteActiveSubLabel" class="setting-row-sub">Deep Slate &amp; Sage</div>
               </div>
             </div>
             <button type="button" id="paletteDropdownTrigger" class="v78-pal-dropdown-btn" onclick="toggleColorPaletteDropdown(event)" aria-haspopup="menu" aria-expanded="false" aria-controls="colorPaletteGrid">
-              <span id="paletteActiveSwatch" class="v42-pal-swatch" style="--sw-a:#F7E6CA; --sw-b:#AD9C8E;"></span>
-              <span id="paletteActiveShortName" class="v78-pal-btn-name">Quiet luxury</span>
+              <span id="paletteActiveSwatch" class="v42-pal-swatch" style="--sw-a:#18222c; --sw-b:#52a882;"></span>
+              <span id="paletteActiveShortName" class="v78-pal-btn-name">Sage</span>
               <svg class="v78-pal-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
             </button>
             <div id="colorPaletteGrid" class="v42-palette-grid v78-pal-popup" role="menu" aria-label="Color Palette">
-              <button type="button" class="v42-pal-pill active" data-palette-key="quiet-luxury" onclick="selectColorPalette('quiet-luxury')" role="menuitemradio" aria-checked="true">
-                <span class="v42-pal-swatch" style="--sw-a:#F7E6CA; --sw-b:#AD9C8E;"></span>
-                <span class="v42-pal-name">Quiet luxury</span>
+              <button type="button" class="v42-pal-pill active" data-palette-key="obsidian-emerald" onclick="selectColorPalette('obsidian-emerald')" role="menuitemradio" aria-checked="true">
+                <span class="v42-pal-swatch" style="--sw-a:#18222c; --sw-b:#52a882;"></span>
+                <span class="v42-pal-name">Sage</span>
               </button>
-              <button type="button" class="v42-pal-pill" data-palette-key="morning-dew" onclick="selectColorPalette('morning-dew')" role="menuitemradio" aria-checked="false">
-                <span class="v42-pal-swatch" style="--sw-a:#AFEEEE; --sw-b:#5AA8A3;"></span>
-                <span class="v42-pal-name">Morning dew</span>
+              <button type="button" class="v42-pal-pill" data-palette-key="midnight-royal" onclick="selectColorPalette('midnight-royal')" role="menuitemradio" aria-checked="false">
+                <span class="v42-pal-swatch" style="--sw-a:#162238; --sw-b:#5c95d6;"></span>
+                <span class="v42-pal-name">Mist Blue</span>
               </button>
-              <button type="button" class="v42-pal-pill" data-palette-key="beachfront-views" onclick="selectColorPalette('beachfront-views')" role="menuitemradio" aria-checked="false">
-                <span class="v42-pal-swatch" style="--sw-a:#EDE8D0; --sw-b:#6E632E;"></span>
-                <span class="v42-pal-name">Beachfront</span>
+              <button type="button" class="v42-pal-pill" data-palette-key="charcoal-amber" onclick="selectColorPalette('charcoal-amber')" role="menuitemradio" aria-checked="false">
+                <span class="v42-pal-swatch" style="--sw-a:#14241e; --sw-b:#5db58c;"></span>
+                <span class="v42-pal-name">Pine Mint</span>
               </button>
-              <button type="button" class="v42-pal-pill" data-palette-key="mossy-hollow" onclick="selectColorPalette('mossy-hollow')" role="menuitemradio" aria-checked="false">
-                <span class="v42-pal-swatch" style="--sw-a:#BAC095; --sw-b:#636B2F;"></span>
-                <span class="v42-pal-name">Mossy hollow</span>
+              <button type="button" class="v42-pal-pill" data-palette-key="graphite-teal" onclick="selectColorPalette('graphite-teal')" role="menuitemradio" aria-checked="false">
+                <span class="v42-pal-swatch" style="--sw-a:#152429; --sw-b:#3ba8a4;"></span>
+                <span class="v42-pal-name">Soft Teal</span>
               </button>
-              <button type="button" class="v42-pal-pill" data-palette-key="eucalyptus-grove" onclick="selectColorPalette('eucalyptus-grove')" role="menuitemradio" aria-checked="false">
-                <span class="v42-pal-swatch" style="--sw-a:#DDE4DA; --sw-b:#4B6E48;"></span>
-                <span class="v42-pal-name">Eucalyptus</span>
+              <button type="button" class="v42-pal-pill" data-palette-key="espresso-terracotta" onclick="selectColorPalette('espresso-terracotta')" role="menuitemradio" aria-checked="false">
+                <span class="v42-pal-swatch" style="--sw-a:#261d19; --sw-b:#d4945a;"></span>
+                <span class="v42-pal-name">Sand Gold</span>
               </button>
-              <button type="button" class="v42-pal-pill" data-palette-key="ink-wash" onclick="selectColorPalette('ink-wash')" role="menuitemradio" aria-checked="false">
-                <span class="v42-pal-swatch" style="--sw-a:#DCE4EC; --sw-b:#6D8196;"></span>
-                <span class="v42-pal-name">Ink wash</span>
-              </button>
-              <button type="button" class="v42-pal-pill" data-palette-key="old-photograph" onclick="selectColorPalette('old-photograph')" role="menuitemradio" aria-checked="false">
-                <span class="v42-pal-swatch" style="--sw-a:#D9D7B6; --sw-b:#878672;"></span>
-                <span class="v42-pal-name">Old photo</span>
-              </button>
-              <button type="button" class="v42-pal-pill" data-palette-key="golden-taupe" onclick="selectColorPalette('golden-taupe')" role="menuitemradio" aria-checked="false">
-                <span class="v42-pal-swatch" style="--sw-a:#EFE2BC; --sw-b:#C48B45;"></span>
-                <span class="v42-pal-name">Golden taupe</span>
-              </button>
-              <button type="button" class="v42-pal-pill" data-palette-key="salt-and-pepper" onclick="selectColorPalette('salt-and-pepper')" role="menuitemradio" aria-checked="false">
-                <span class="v42-pal-swatch" style="--sw-a:#E3E3E3; --sw-b:#4A4A4A;"></span>
-                <span class="v42-pal-name">Salt &amp; pepper</span>
-              </button>
-              <button type="button" class="v42-pal-pill" data-palette-key="peach-skyline" onclick="selectColorPalette('peach-skyline')" role="menuitemradio" aria-checked="false">
-                <span class="v42-pal-swatch" style="--sw-a:#FFDBBB; --sw-b:#C4825A;"></span>
-                <span class="v42-pal-name">Peach skyline</span>
+              <button type="button" class="v42-pal-pill" data-palette-key="ink-crimson" onclick="selectColorPalette('ink-crimson')" role="menuitemradio" aria-checked="false">
+                <span class="v42-pal-swatch" style="--sw-a:#241c29; --sw-b:#cc6f87;"></span>
+                <span class="v42-pal-name">Dusty Rose</span>
               </button>
             </div>
           </div>
