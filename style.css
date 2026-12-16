@@ -22966,7 +22966,7 @@ body[data-theme="lunar"] #mainBottomNav.v89-float-nav.v96-main-slide-dock .v89-n
   font-size: 11px !important;
   font-weight: 800 !important;
   text-transform: uppercase !important;
-  letter-spacing: 1.15px !important;
+  letter-spacing: 2.15px !important;
   line-height: 1 !important;
   transition: flex-basis 0.22s cubic-bezier(0.22, 1, 0.36, 1), max-width 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.08s ease !important;
 }
@@ -23294,7 +23294,7 @@ body[data-theme="solar"][data-palette].tab-billing:not(.scanner-spotlight-open) 
 
 /* 10. Solar Mode Frosted Inner Pills, Chart Bars, Dot Matrix & Crisp Dark Ink Fade Dividers */
 body[data-theme="solar"][data-palette] .v70-hero-pulse .v70-sub-pill {
-  background: rgba(255, 255, 255, 0.80) !important;
+  background: rgb(255 255 255 / 48%) !important;
   border: 1px solid rgba(var(--p-ink-rgb), 0.10) !important;
   box-shadow: 0 2px 8px -4px rgba(var(--p-ink-rgb), 0.10) !important;
 }
